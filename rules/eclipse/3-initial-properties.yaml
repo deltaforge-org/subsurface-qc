@@ -1,0 +1,39 @@
+# Pack eclipse, subgroup Initial properties. The pack's title and description are in 1-grid.yaml.
+pack: eclipse
+formats: [eclipse]
+group: 'ECLIPSE output'
+subgroup: 'Initial properties'
+status: development
+rules:
+  - id: eclipse.init.porosity
+    title: Every porosity of an INIT file is a fraction from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE INIT, PORO
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [INIT, FINIT]
+    check: { kind: value_range, columns: [value], min: 0, max: 1, part: { keywords: PORO } }
+
+  - id: eclipse.init.net_to_gross
+    title: Every net-to-gross ratio of an INIT file is from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE INIT, NTG
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [INIT, FINIT]
+    check: { kind: value_range, columns: [value], min: 0, max: 1, part: { keywords: NTG } }
+
+  - id: eclipse.init.permeability
+    title: No permeability of an INIT file is negative
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE INIT, PERMX, PERMY and PERMZ
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [INIT, FINIT]
+    check: { kind: value_range, columns: [value], min: 0, part: { keywords: 'PERMX,PERMY,PERMZ' } }
