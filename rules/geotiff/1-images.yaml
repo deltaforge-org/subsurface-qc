@@ -1,0 +1,40 @@
+# What GeoTIFF and the cloud optimised GeoTIFF profile ask of a raster's
+# image directories.
+#
+# A rule passes over a value that is not there, so a directory the file gives
+# no pixel scale or EPSG code is not held to these.
+pack: geotiff
+group: 'GeoTIFF'
+version: '1'
+title: GeoTIFF rasters
+description: >
+  Strips or tiles that are all present, a positive pixel scale, coordinate
+  reference codes in the range EPSG codes take, and tiled images.
+formats: [geotiff]
+status: development
+subgroup: 'Images'
+rules:
+  - id: geotiff.images.readable
+    title: Every strip or tile of every image is present
+    severity: error
+    category: data
+    dimension: integrity
+    reference: TIFF 6.0, StripOffsets and StripByteCounts, TileOffsets and TileByteCounts
+    check: { kind: data_readable }
+
+  - id: geotiff.images.pixel_scale
+    title: Every pixel scale is positive
+    severity: error
+    category: header
+    dimension: validity
+    reference: OGC GeoTIFF 1.1, ModelPixelScaleTag
+    check: { kind: value_range, columns: [pixel_scale_x, pixel_scale_y], min: 0.000000000001 }
+
+  - id: geotiff.images.epsg_range
+    title: Every coordinate reference code is an EPSG code or user defined
+    severity: warning
+    category: header
+    dimension: validity
+    description: EPSG codes run from 1024 to 32766, and 32767 is user defined; 1 to 1023 are reserved.
+    reference: OGC GeoTIFF 1.1, coded GeoKey values
+    check: { kind: value_range, columns: [epsg], min: 1024, max: 32767 }
