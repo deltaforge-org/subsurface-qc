@@ -69,3 +69,27 @@ rules:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [EGRID, FEGRID]
     check: { kind: part_present, part: ENDGRID }
+
+  - id: eclipse.grid.map_units
+    title: MAPUNITS, where given, is METRES, FEET or CM
+    severity: error
+    category: header
+    dimension: validity
+    reference: ECLIPSE EGRID, MAPUNITS
+    check:
+      kind: value_in
+      columns: [text]
+      in: [METRES, FEET, CM]
+      where: { column: keyword, in: [MAPUNITS] }
+
+  - id: eclipse.grid.grid_units
+    title: GRIDUNIT, where given, is METRES, FEET or CM
+    severity: error
+    category: header
+    dimension: validity
+    reference: ECLIPSE EGRID and GRID, GRIDUNIT
+    check:
+      kind: value_in
+      columns: [text]
+      in: [METRES, FEET, CM]
+      where: { column: keyword, in: [GRIDUNIT] }

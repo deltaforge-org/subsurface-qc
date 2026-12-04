@@ -76,3 +76,27 @@ rules:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
     check: { kind: part_present, part: SCHEDULE }
+
+  - id: eclipsedeck.keywords.length
+    title: No keyword is longer than eight characters
+    severity: warning
+    category: structure
+    dimension: conformity
+    description: A longer keyword is read by its first eight characters, which may be another keyword.
+    reference: ECLIPSE keyword syntax (keywords of up to eight characters)
+    check:
+      kind: value_matches
+      columns: [keyword]
+      pattern: '^.{1,8}$'
+
+  - id: eclipsedeck.keywords.unit_system_in_runspec
+    title: The unit system is given in RUNSPEC
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: ECLIPSE RUNSPEC section, METRIC, FIELD, LAB and PVT-M
+    check:
+      kind: value_in
+      columns: [section]
+      in: [RUNSPEC]
+      where: { column: keyword, in: [METRIC, FIELD, LAB, PVT-M] }

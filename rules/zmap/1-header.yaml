@@ -54,3 +54,27 @@ rules:
       kind: header_field_in
       field: { section: grid, name: start_column }
       in: [1]
+
+  - id: zmap.header.x_extent
+    title: The grid's least X is less than its greatest
+    severity: error
+    category: header
+    dimension: consistency
+    reference: ZMAP+ header, third line (x min, x max)
+    check:
+      kind: header_fields_compare
+      left: { section: grid, name: x_min }
+      compare: less
+      right: { section: grid, name: x_max }
+
+  - id: zmap.header.y_extent
+    title: The grid's least Y is less than its greatest
+    severity: error
+    category: header
+    dimension: consistency
+    reference: ZMAP+ header, third line (y min, y max)
+    check:
+      kind: header_fields_compare
+      left: { section: grid, name: y_min }
+      compare: less
+      right: { section: grid, name: y_max }
