@@ -1,0 +1,35 @@
+# What IOGP P2/11 asks of a raw positioning file: the format version it
+# declares, and records that read to their end.
+pack: p2nav
+group: 'P2/11 positioning'
+version: '1'
+title: IOGP P2/11 raw positioning
+description: >
+  The format identification record and the records of the file.
+formats: [p2nav]
+status: development
+subgroup: 'Format'
+rules:
+  - id: p2nav.structure.version_declared
+    title: The file declares its format version
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: IOGP P2/11, format identification record HC,0,0,0 field 7
+    check: { kind: version_declared }
+
+  - id: p2nav.structure.version
+    title: The file is P2/11 version 1.1
+    severity: warning
+    category: structure
+    dimension: conformity
+    reference: IOGP P2/11, format identification record HC,0,0,0 field 7
+    check: { kind: version_in, versions: ['1.1'] }
+
+  - id: p2nav.data.readable
+    title: Every record reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    reference: IOGP P2/11 record layout
+    check: { kind: data_readable }
