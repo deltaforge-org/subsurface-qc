@@ -1,0 +1,43 @@
+# Pack ags4, subgroup Names and types. The pack's title and description are in 1-file.yaml.
+pack: ags4
+formats: [ags4]
+group: 'AGS4'
+subgroup: 'Names and types'
+status: development
+rules:
+  - id: ags4.names.group
+    title: Every group name is four upper case letters or digits
+    severity: error
+    category: data
+    dimension: conformity
+    reference: AGS4 rule 19
+    check:
+      kind: value_matches
+      columns: [group]
+      pattern: '^[A-Z0-9]{4}$'
+
+  - id: ags4.names.heading
+    title: Every heading is a group name, an underscore and up to four upper case letters or digits
+    severity: error
+    category: data
+    dimension: conformity
+    reference: AGS4 rules 19a and 19b
+    check:
+      kind: value_matches
+      columns: [heading]
+      pattern: '^[A-Z0-9]{4}_[A-Z0-9]{1,4}$'
+
+  - id: ags4.names.data_type
+    title: Every heading's data type is one AGS4 defines
+    severity: error
+    category: data
+    dimension: validity
+    description: >
+      DT, DMS, ID, MC, PA, PT, PU, RL, T, U, X, XN and YN, and nDP, nSF and
+      nSCI for a number given to n decimal places, significant figures or
+      scientific notation.
+    reference: AGS4 rule 8 and the TYPE list
+    check:
+      kind: value_matches
+      columns: [data_type]
+      pattern: '^([0-9]+(DP|SF|SCI)|DT|DMS|ID|MC|PA|PT|PU|RL|T|U|X|XN|YN)$'

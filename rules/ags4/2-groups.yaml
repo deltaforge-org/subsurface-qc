@@ -1,0 +1,54 @@
+# Pack ags4, subgroup Groups. The pack's title and description are in 1-file.yaml.
+pack: ags4
+formats: [ags4]
+group: 'AGS4'
+subgroup: 'Groups'
+status: development
+rules:
+  - id: ags4.groups.proj
+    title: The file has a PROJ group
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: AGS4 rule 13
+    check: { kind: part_present, part: PROJ }
+
+  - id: ags4.groups.proj_one_row
+    title: The PROJ group has exactly one data row
+    severity: error
+    category: data
+    dimension: validity
+    reference: AGS4 rule 13
+    check: { kind: row_count, min: 1, max: 1, part: { group: PROJ } }
+
+  - id: ags4.groups.tran
+    title: The file has a TRAN group
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: AGS4 rule 14
+    check: { kind: part_present, part: TRAN }
+
+  - id: ags4.groups.tran_one_row
+    title: The TRAN group has exactly one data row
+    severity: error
+    category: data
+    dimension: validity
+    reference: AGS4 rule 14
+    check: { kind: row_count, min: 1, max: 1, part: { group: TRAN } }
+
+  - id: ags4.groups.unit
+    title: The file has a UNIT group listing the units it uses
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: AGS4 rule 15
+    check: { kind: part_present, part: UNIT }
+
+  - id: ags4.groups.type
+    title: The file has a TYPE group listing the data types it uses
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: AGS4 rule 17
+    check: { kind: part_present, part: TYPE }
