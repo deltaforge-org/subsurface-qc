@@ -1,0 +1,43 @@
+# What LIS-79 asks of the frames of a well log: frames that read to their
+# end, a depth that runs one way, and curves that say their units.
+#
+# A record type, a representation code or a data format specification the
+# standard does not define is refused by the reader itself, and so fails
+# core.structure.readable.
+pack: lis
+group: 'LIS'
+version: '1'
+title: LIS-79 well logs
+description: >
+  The frames of the data format specification a file reads by default.
+formats: [lis]
+status: development
+subgroup: 'Frames'
+rules:
+  - id: lis.frames.readable
+    title: Every frame reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    reference: LIS-79, data records and the data format specification record
+    check: { kind: data_readable }
+
+  - id: lis.frames.depth_in_order
+    title: The depth runs one way, all the way
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The direction flag of the data format specification says whether a log
+      was recorded going down or coming up; either way the depth does not turn
+      back.
+    reference: LIS-79 data format specification record, up/down flag (1 up, 255 down)
+    check: { kind: monotonic, column: dept, direction: either, strict: true }
+
+  - id: lis.frames.units_declared
+    title: Every curve declares its unit
+    severity: info
+    category: data
+    dimension: completeness
+    reference: LIS-79 data format specification record, datum specification block units
+    check: { kind: column_unit_declared, columns: ['$numeric_except_first'] }
