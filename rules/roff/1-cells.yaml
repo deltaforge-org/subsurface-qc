@@ -1,0 +1,52 @@
+# What a ROFF grid or parameter file asks of its tags and its cells.
+pack: roff
+group: 'ROFF'
+version: '1'
+title: ROFF grids and parameters
+description: >
+  The version tag, cells that read to their end, and porosity,
+  net-to-gross and permeability values within their ranges.
+formats: [roff]
+status: development
+subgroup: 'Cells'
+rules:
+  - id: roff.structure.version_declared
+    title: The file has its version tag
+    severity: warning
+    category: structure
+    dimension: completeness
+    reference: ROFF version tag (major and minor)
+    check: { kind: version_declared }
+
+  - id: roff.cells.readable
+    title: Every cell reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: The dimensions, corner lines and z values of a grid, and each parameter's array, have the sizes the dimensions call for.
+    reference: ROFF dimensions, cornerLines, zvalues and parameter tags
+    check: { kind: data_readable }
+
+  - id: roff.cells.porosity
+    title: Every porosity is a fraction from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: Porosity, a fraction of the bulk volume
+    check: { kind: value_range, columns: [poro], min: 0, max: 1 }
+
+  - id: roff.cells.net_to_gross
+    title: Every net-to-gross ratio is from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: Net-to-gross, a fraction of the gross thickness
+    check: { kind: value_range, columns: [ntg], min: 0, max: 1 }
+
+  - id: roff.cells.permeability
+    title: No permeability is negative
+    severity: error
+    category: data
+    dimension: validity
+    reference: Permeability, a non-negative property of the rock
+    check: { kind: value_range, columns: [permx, permy, permz], min: 0 }
