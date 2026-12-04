@@ -1,0 +1,15 @@
+# Pack zmap, subgroup Nodes. The pack's title and description are in 1-header.yaml.
+pack: zmap
+formats: [zmap]
+group: 'ZMAP+'
+subgroup: 'Nodes'
+status: development
+rules:
+  - id: zmap.nodes.readable
+    title: The node block reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: Every line of nodes is whole fields of the declared width, and the grid gets the nodes its rows and columns call for.
+    reference: ZMAP+ node block
+    check: { kind: data_readable }
