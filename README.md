@@ -83,10 +83,16 @@ refuses a pack that is wrong before it reaches a delivery.
 
 The rules under `rules/` are the ones every `subsurface-qc` release runs when
 no pack is named: each release embeds the library as it stood when the release
-was built, and `subsurface-qc --version` names the commit it was taken from. A pack is a folder, and each file in it holds the rules of one
-subgroup, so `rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS`
-group. The number in front of a file's name only keeps the files in the order
-a run reports them.
+was built, and `subsurface-qc --version` names the commit it was taken from.
+A pack is a folder, and each file in it holds the rules of one subgroup, so
+`rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS` group. The
+number in front of a file's name only keeps the files in the order a run
+reports them.
+
+Every format QC reads has a pack. The `core`, `las`, `segy` and `dlis` packs
+are active. The packs of the other formats are in development: a run leaves
+them out unless it asks for `--status development` (or `all`), until they
+have been run against real deliveries.
 
 | Pack | For | Group, and its subgroups | What it holds |
 | --- | --- | --- | --- |
@@ -94,6 +100,26 @@ a run reports them.
 | `las` | LAS 1.2, 2.0 and 3.0 | LAS: ~Version section, ~Well section, ~Curve section, ~A section, File | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
 | `segy` | SEG-Y | SEG-Y: Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
 | `dlis` | DLIS (API RP66 V1) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set naming the well, field and company, frames that read to their end, and no duplicate files |
+| `segd` | SEG-D rev 1 to 3 | SEG-D: General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks and scan types a revision requires, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
+| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | P1 navigation: Positions | A line name and point number on every position, latitudes and longitudes within range, a day of the year and a valid time of day |
+| `bingrid` | IOGP P6/11 | P6/11 bin grid: Format, Positions | The declared format version, bin grid and map coordinates on every position, a header that says which is which, defined perimeter segment methods, and no position given twice |
+| `p2nav` | IOGP P2/11 | P2/11 positioning: Format | The declared format version, and records that read to their end |
+| `lis` | LIS-79 | LIS: Frames | Frames that read to their end, a depth that runs one way, and curves that declare their units |
+| `witsml` | WITSML 1.3.1.1, 1.4.1.1 and 2.0 | WITSML: Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
+| `resqml` | RESQML 2.0.1 and 2.2 | RESQML: Objects | A published version, canonical and unique uuids, and a citation title, originator and creation time on every object |
+| `zmap` | ZMAP+ | ZMAP+: Header, Nodes | More than one row and column, a valid field width, nodes starting in column 1, and a node block that reads |
+| `irap` | Irap binary and ASCII | Irap surface: Surface | A Y increment that is not negative, and nodes that read |
+| `rmswell` | RMS well | RMS well: Well | Format version 1.0, a well head that names and places the well, and samples that read |
+| `zgy` | ZGY | ZGY: Traces | Bricks that decode, and one trace for each inline and crossline |
+| `sgz` | SGZ | SGZ: Traces | Compressed blocks that decode |
+| `vds` | VDS | VDS: Traces | Chunks that decode, and one trace for each inline and crossline |
+| `ags4` | AGS4 | AGS4: File, Groups, Names and types | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row), group and heading names of the AGS4 form, and AGS4 data types |
+| `grdecl` | ECLIPSE GRDECL | GRDECL: Cells | Cells that read, the corner-point geometry, and porosity, net-to-gross, permeability and active cell values within range |
+| `roff` | ROFF binary and ASCII | ROFF: Cells | The version tag, cells that read, and porosity, net-to-gross and permeability within range |
+| `eclipse` | ECLIPSE binary output | ECLIPSE output: Grid, Summary specification, Initial properties | Arrays that read, the keywords an EGRID and an SMSPEC are built from, and INIT porosity, net-to-gross and permeability within range |
+| `eclipsedeck` | ECLIPSE input deck | ECLIPSE deck: Sections | Records that read, and the RUNSPEC, GRID, PROPS, SOLUTION and SCHEDULE sections of a .DATA deck |
+| `shapefile` | ESRI Shapefile | Shapefile: Features | Shapes and attribute records that read, and no record left marked deleted |
+| `geotiff` | GeoTIFF and BigTIFF | GeoTIFF: Images, Cloud optimised | Strips or tiles all present, a positive pixel scale, EPSG codes in range, and (as information) tiled images |
 
 The library holds only what follows from a published standard or from the
 file's own declarations. Naming conventions, curve lists and plausible ranges
