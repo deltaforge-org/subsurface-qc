@@ -1,0 +1,19 @@
+# What an SGZ cube asks of its compressed blocks.
+pack: sgz
+group: 'SGZ'
+version: '1'
+title: SGZ seismic cubes
+description: >
+  Compressed blocks that are all inside the file and decode.
+formats: [sgz]
+status: development
+subgroup: 'Traces'
+rules:
+  - id: sgz.traces.readable
+    title: Every trace reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: The compressed data starts after the header blocks the file declares, and every block of it decodes.
+    reference: SGZ header (header block count, dimensions, block shape) and compressed blocks
+    check: { kind: data_readable }

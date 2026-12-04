@@ -1,0 +1,29 @@
+# What the ESRI Shapefile technical description asks of a shapefile's shapes
+# and attribute records.
+pack: shapefile
+group: 'Shapefile'
+version: '1'
+title: ESRI shapefiles
+description: >
+  Shapes and attribute records that read to their end, and no attribute
+  record left marked deleted.
+formats: [shapefile]
+status: development
+subgroup: 'Features'
+rules:
+  - id: shapefile.features.readable
+    title: Every shape and its attribute record read to their end
+    severity: error
+    category: data
+    dimension: integrity
+    reference: ESRI Shapefile technical description (July 1998), main file records; dBASE records
+    check: { kind: data_readable }
+
+  - id: shapefile.features.none_deleted
+    title: No attribute record is marked deleted
+    severity: info
+    category: data
+    dimension: consistency
+    description: A record marked deleted still holds its shape, so a reader that ignores the flag reads a feature the file meant to remove.
+    reference: dBASE record deletion flag ('*' deleted, space active)
+    check: { kind: value_in, columns: [dbf_deleted], in: ['false'] }

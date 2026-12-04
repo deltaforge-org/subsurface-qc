@@ -1,0 +1,95 @@
+# What ECLIPSE output files ask of their keyword arrays: the keywords an
+# EGRID and an SMSPEC are built from, and initial properties within their
+# ranges.
+#
+# Which kind of file it is comes from its extension, so each rule names the
+# extensions it holds for and comes to not_applicable for the others. An
+# array type the format does not define is refused by the reader itself, and
+# so fails core.structure.readable.
+pack: eclipse
+group: 'ECLIPSE output'
+version: '1'
+title: ECLIPSE binary output
+description: >
+  The keywords an EGRID and a summary specification carry, arrays that read
+  to their end, and the porosity, net-to-gross and permeability of an INIT
+  file within their ranges.
+formats: [eclipse]
+status: development
+subgroup: 'Grid'
+rules:
+  - id: eclipse.arrays.readable
+    title: Every keyword array reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    reference: ECLIPSE binary output, keyword header and data records
+    check: { kind: data_readable }
+
+  - id: eclipse.egrid.gridhead
+    title: An EGRID file has its GRIDHEAD
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE EGRID, global grid keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [EGRID, FEGRID]
+    check: { kind: part_present, part: GRIDHEAD }
+
+  - id: eclipse.egrid.coord
+    title: An EGRID file has its COORD pillars
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE EGRID, global grid keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [EGRID, FEGRID]
+    check: { kind: part_present, part: COORD }
+
+  - id: eclipse.egrid.zcorn
+    title: An EGRID file has its ZCORN corner depths
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE EGRID, global grid keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [EGRID, FEGRID]
+    check: { kind: part_present, part: ZCORN }
+
+  - id: eclipse.egrid.endgrid
+    title: An EGRID file closes its global grid with ENDGRID
+    severity: warning
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE EGRID, global grid keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [EGRID, FEGRID]
+    check: { kind: part_present, part: ENDGRID }
+
+  - id: eclipse.grid.map_units
+    title: MAPUNITS, where given, is METRES, FEET or CM
+    severity: error
+    category: header
+    dimension: validity
+    reference: ECLIPSE EGRID, MAPUNITS
+    check:
+      kind: value_in
+      columns: [text]
+      in: [METRES, FEET, CM]
+      where: { column: keyword, in: [MAPUNITS] }
+
+  - id: eclipse.grid.grid_units
+    title: GRIDUNIT, where given, is METRES, FEET or CM
+    severity: error
+    category: header
+    dimension: validity
+    reference: ECLIPSE EGRID and GRID, GRIDUNIT
+    check:
+      kind: value_in
+      columns: [text]
+      in: [METRES, FEET, CM]
+      where: { column: keyword, in: [GRIDUNIT] }

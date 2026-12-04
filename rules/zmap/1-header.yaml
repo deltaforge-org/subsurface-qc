@@ -1,0 +1,80 @@
+# What a ZMAP+ grid asks of its header and its nodes.
+pack: zmap
+group: 'ZMAP+'
+version: '1'
+title: ZMAP+ grids
+description: >
+  The grid geometry the header declares, and a node block that reads to its
+  end.
+formats: [zmap]
+status: development
+subgroup: 'Header'
+rules:
+  - id: zmap.header.rows
+    title: The grid has more than one row
+    severity: error
+    category: header
+    dimension: validity
+    reference: ZMAP+ header, third line (rows)
+    check:
+      kind: header_field_range
+      field: { section: grid, name: rows }
+      min: 2
+
+  - id: zmap.header.columns
+    title: The grid has more than one column
+    severity: error
+    category: header
+    dimension: validity
+    reference: ZMAP+ header, third line (columns)
+    check:
+      kind: header_field_range
+      field: { section: grid, name: columns }
+      min: 2
+
+  - id: zmap.header.field_width
+    title: A node's field is from 1 to 39 characters wide
+    severity: error
+    category: header
+    dimension: validity
+    reference: ZMAP+ header, second line (field width)
+    check:
+      kind: header_field_range
+      field: { section: grid, name: field_width }
+      min: 1
+      max: 39
+
+  - id: zmap.header.start_column
+    title: The nodes start in column 1
+    severity: warning
+    category: header
+    dimension: conformity
+    reference: ZMAP+ header, second line (start column)
+    check:
+      kind: header_field_in
+      field: { section: grid, name: start_column }
+      in: [1]
+
+  - id: zmap.header.x_extent
+    title: The grid's least X is less than its greatest
+    severity: error
+    category: header
+    dimension: consistency
+    reference: ZMAP+ header, third line (x min, x max)
+    check:
+      kind: header_fields_compare
+      left: { section: grid, name: x_min }
+      compare: less
+      right: { section: grid, name: x_max }
+
+  - id: zmap.header.y_extent
+    title: The grid's least Y is less than its greatest
+    severity: error
+    category: header
+    dimension: consistency
+    reference: ZMAP+ header, third line (y min, y max)
+    check:
+      kind: header_fields_compare
+      left: { section: grid, name: y_min }
+      compare: less
+      right: { section: grid, name: y_max }

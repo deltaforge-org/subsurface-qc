@@ -1,0 +1,102 @@
+# What an ECLIPSE input deck asks of its sections.
+#
+# Only a whole deck, a .DATA file, has to hold every section a model is built
+# from; a file it includes holds a part of one. Each section rule therefore
+# names the .DATA extension, and comes to not_applicable for an include file.
+pack: eclipsedeck
+group: 'ECLIPSE deck'
+version: '1'
+title: ECLIPSE input decks
+description: >
+  Keywords that read to their end, and the RUNSPEC, GRID, PROPS, SOLUTION and
+  SCHEDULE sections a simulation model is built from.
+formats: [eclipsedeck]
+status: development
+subgroup: 'Sections'
+rules:
+  - id: eclipsedeck.items.readable
+    title: Every keyword's records read to their end
+    severity: error
+    category: data
+    dimension: integrity
+    reference: ECLIPSE keyword syntax (records closed by /, n*value repeats)
+    check: { kind: data_readable }
+
+  - id: eclipsedeck.sections.runspec
+    title: The deck has a RUNSPEC section
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE data file sections
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [DATA]
+    check: { kind: part_present, part: RUNSPEC }
+
+  - id: eclipsedeck.sections.grid
+    title: The deck has a GRID section
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE data file sections
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [DATA]
+    check: { kind: part_present, part: GRID }
+
+  - id: eclipsedeck.sections.props
+    title: The deck has a PROPS section
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE data file sections
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [DATA]
+    check: { kind: part_present, part: PROPS }
+
+  - id: eclipsedeck.sections.solution
+    title: The deck has a SOLUTION section
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE data file sections
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [DATA]
+    check: { kind: part_present, part: SOLUTION }
+
+  - id: eclipsedeck.sections.schedule
+    title: The deck has a SCHEDULE section
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE data file sections
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [DATA]
+    check: { kind: part_present, part: SCHEDULE }
+
+  - id: eclipsedeck.keywords.length
+    title: No keyword is longer than eight characters
+    severity: warning
+    category: structure
+    dimension: conformity
+    description: A longer keyword is read by its first eight characters, which may be another keyword.
+    reference: ECLIPSE keyword syntax (keywords of up to eight characters)
+    check:
+      kind: value_matches
+      columns: [keyword]
+      pattern: '^.{1,8}$'
+
+  - id: eclipsedeck.keywords.unit_system_in_runspec
+    title: The unit system is given in RUNSPEC
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: ECLIPSE RUNSPEC section, METRIC, FIELD, LAB and PVT-M
+    check:
+      kind: value_in
+      columns: [section]
+      in: [RUNSPEC]
+      where: { column: keyword, in: [METRIC, FIELD, LAB, PVT-M] }

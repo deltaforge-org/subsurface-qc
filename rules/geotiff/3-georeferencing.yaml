@@ -1,0 +1,35 @@
+# Pack geotiff, subgroup Georeferencing. The pack's title and description are in 1-images.yaml.
+#
+# The tags view lists every tag of every image directory, one a row, so a
+# rule is about one tag by choosing its rows with `where`.
+pack: geotiff
+formats: [geotiff]
+group: 'GeoTIFF'
+subgroup: 'Georeferencing'
+status: development
+rules:
+  - id: geotiff.georeferencing.key_directory
+    title: The file holds a GeoKeyDirectory tag
+    severity: error
+    category: header
+    dimension: completeness
+    description: Without it the file is a TIFF, not a GeoTIFF.
+    reference: OGC GeoTIFF 1.1, requirement /req/DataGeoTags, GeoKeyDirectoryTag (34735)
+    check:
+      kind: row_count
+      min: 1
+      part: { tags: 'true' }
+      where: { column: tag, in: [34735] }
+
+  - id: geotiff.georeferencing.raster_to_model
+    title: The file ties the raster to the model space
+    severity: error
+    category: header
+    dimension: completeness
+    description: A ModelTiepointTag or a ModelTransformationTag.
+    reference: OGC GeoTIFF 1.1, requirement /req/DataGeoTags, ModelTiepointTag (33922) and ModelTransformationTag (34264)
+    check:
+      kind: row_count
+      min: 1
+      part: { tags: 'true' }
+      where: { column: tag, in: [33922, 34264] }

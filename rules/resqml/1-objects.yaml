@@ -1,0 +1,75 @@
+# What RESQML and the Energistics common model ask of every object of a
+# package: a schema version, a canonical and unique uuid, and a citation that
+# says what the object is, who made it and when.
+pack: resqml
+group: 'RESQML'
+version: '1'
+title: RESQML models
+description: >
+  The schema version of the package and the identity and citation of each
+  object in it.
+formats: [resqml]
+status: development
+subgroup: 'Objects'
+rules:
+  - id: resqml.structure.version
+    title: The objects are of a published RESQML version
+    severity: warning
+    category: structure
+    dimension: conformity
+    reference: RESQML 2.0.1 and 2.2, the schemaVersion attribute of each object
+    check: { kind: version_in, versions: ['2.0', '2.0.1', '2.2'] }
+
+  - id: resqml.objects.uuid_form
+    title: Every object's uuid is a canonical UUID
+    severity: error
+    category: data
+    dimension: validity
+    reference: Energistics common, the uuid attribute (RFC 4122 form)
+    check:
+      kind: value_matches
+      columns: [uuid]
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+
+  - id: resqml.objects.uuid_unique
+    title: No two objects share a uuid
+    severity: error
+    category: data
+    dimension: uniqueness
+    reference: Energistics packaging conventions, one part for each uuid
+    check: { kind: unique, columns: [uuid] }
+
+  - id: resqml.objects.title
+    title: Every object's citation has a title
+    severity: error
+    category: data
+    dimension: completeness
+    reference: Energistics common, Citation/Title
+    check: { kind: null_fraction, columns: [title], max: 0 }
+
+  - id: resqml.objects.originator
+    title: Every object's citation names its originator
+    severity: warning
+    category: data
+    dimension: completeness
+    reference: Energistics common, Citation/Originator
+    check: { kind: null_fraction, columns: [originator], max: 0 }
+
+  - id: resqml.objects.creation
+    title: Every object's citation says when it was created, as a date and time
+    severity: warning
+    category: data
+    dimension: validity
+    reference: Energistics common, Citation/Creation (xsd:dateTime)
+    check:
+      kind: value_matches
+      columns: [creation]
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})?$'
+
+  - id: resqml.objects.creation_given
+    title: Every object's citation has a creation time
+    severity: warning
+    category: data
+    dimension: completeness
+    reference: Energistics common, Citation/Creation
+    check: { kind: null_fraction, columns: [creation], max: 0 }

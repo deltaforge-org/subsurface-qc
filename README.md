@@ -83,10 +83,16 @@ refuses a pack that is wrong before it reaches a delivery.
 
 The rules under `rules/` are the ones every `subsurface-qc` release runs when
 no pack is named: each release embeds the library as it stood when the release
-was built, and `subsurface-qc --version` names the commit it was taken from. A pack is a folder, and each file in it holds the rules of one
-subgroup, so `rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS`
-group. The number in front of a file's name only keeps the files in the order
-a run reports them.
+was built, and `subsurface-qc --version` names the commit it was taken from.
+A pack is a folder, and each file in it holds the rules of one subgroup, so
+`rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS` group. The
+number in front of a file's name only keeps the files in the order a run
+reports them.
+
+Every format QC reads has a pack. The `core`, `las`, `segy` and `dlis` packs
+are active. The packs of the other formats are in development: a run leaves
+them out unless it asks for `--status development` (or `all`), until they
+have been run against real deliveries.
 
 | Pack | For | Group, and its subgroups | What it holds |
 | --- | --- | --- | --- |
@@ -94,6 +100,26 @@ a run reports them.
 | `las` | LAS 1.2, 2.0 and 3.0 | LAS: ~Version section, ~Well section, ~Curve section, ~A section, File | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
 | `segy` | SEG-Y | SEG-Y: Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
 | `dlis` | DLIS (API RP66 V1) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set naming the well, field and company, frames that read to their end, and no duplicate files |
+| `segd` | SEG-D rev 1 to 3 | SEG-D: General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks and scan types a revision requires, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
+| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | P1 navigation: Positions | A line name and point number on every position, latitudes and longitudes within range, a day of the year and a valid time of day |
+| `bingrid` | IOGP P6/11 | P6/11 bin grid: Format, Positions | The declared format version, bin grid and map coordinates on every position, a header that says which is which, defined perimeter segment methods, and no position given twice |
+| `p2nav` | IOGP P2/11 | P2/11 positioning: Format | The declared format version, and records that read to their end |
+| `lis` | LIS-79 | LIS: Frames | Frames that read to their end, a depth that runs one way, and curves that declare their units |
+| `witsml` | WITSML 1.3.1.1, 1.4.1.1 and 2.0 | WITSML: Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
+| `resqml` | RESQML 2.0.1 and 2.2 | RESQML: Objects | A published version, canonical and unique uuids, and a citation title, originator and creation time on every object |
+| `zmap` | ZMAP+ | ZMAP+: Header, Nodes | More than one row and column, a valid field width, nodes starting in column 1, an X and a Y extent the right way round, and a node block that reads |
+| `irap` | Irap binary and ASCII | Irap surface: Surface | A Y increment that is not negative, and nodes that read |
+| `rmswell` | RMS well | RMS well: Well | Format version 1.0, a well head that names and places the well, and samples that read |
+| `zgy` | ZGY | ZGY: Traces | Bricks that decode, and one trace for each inline and crossline |
+| `sgz` | SGZ | SGZ: Traces | Compressed blocks that decode |
+| `vds` | VDS | VDS: Traces | Chunks that decode, and one trace for each inline and crossline |
+| `ags4` | AGS4 | AGS4: File, Groups, Names and types, References | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row), group and heading names of the AGS4 form, AGS4 data types, every unit, data type and pick-list value listed in its group, and the record link delimiter and concatenator |
+| `grdecl` | ECLIPSE GRDECL | GRDECL: Cells | Cells that read, the corner-point geometry, and porosity, net-to-gross, permeability and active cell values within range |
+| `roff` | ROFF binary and ASCII | ROFF: Cells, Tags | The version tag, cells that read, porosity, net-to-gross and permeability within range, a file type of grid or parameter, and corner splits of 1, 2, 4 or 8 |
+| `eclipse` | ECLIPSE binary output | ECLIPSE output: Grid, Summary specification, Initial properties | Arrays that read, the keywords an EGRID and an SMSPEC are built from, MAPUNITS and GRIDUNIT of METRES, FEET or CM, and INIT porosity, net-to-gross and permeability within range |
+| `eclipsedeck` | ECLIPSE input deck | ECLIPSE deck: Sections | Records that read, the RUNSPEC, GRID, PROPS, SOLUTION and SCHEDULE sections of a .DATA deck, keywords of up to eight characters, and the unit system given in RUNSPEC |
+| `shapefile` | ESRI Shapefile | Shapefile: Features | Shapes and attribute records that read, and no record left marked deleted |
+| `geotiff` | GeoTIFF and BigTIFF | GeoTIFF: Images, Cloud optimised, Georeferencing | Strips or tiles all present, a positive pixel scale, EPSG codes in range, a GeoKeyDirectory and a tie to model space, and (as information) tiled images with square tiles |
 
 The library holds only what follows from a published standard or from the
 file's own declarations. Naming conventions, curve lists and plausible ranges
@@ -169,7 +195,7 @@ A rule has these fields:
 | `reference` | Optional: the standard or convention it comes from, carried into each finding |
 | `remediation` | Optional: what to do when it fails, carried into each finding |
 | `formats`, `versions` | Optional: the formats and format versions the rule is for |
-| `when` | Optional: a condition on a header field, or on a named part of the file name |
+| `when` | Optional: a condition on a header field, on a named part of the file name, or on whether the file holds a part (`when: { part: GRIDHEAD }`, with `negate: true` for a file that does not) |
 | `check` | The check: a `kind` and its arguments |
 
 YAML is read strictly. `true` and `false` are the only booleans, so a country
@@ -183,12 +209,48 @@ does not have.
 | --- | --- |
 | File and name | `file_name_matches`, `file_name_forbids`, `path_matches`, `file_size`, `extension_in`, `unique_in_folder`, `ends_with_line_end` |
 | Structure | `readable`, `version_declared`, `version_in`, `part_present` |
-| Header | `header_field_present`, `header_field_absent`, `header_field_matches`, `header_field_range`, `header_field_in`, `header_field_date`, `header_field_matches_file_name`, `header_names_unique` |
+| Header | `header_field_present`, `header_field_absent`, `header_field_matches`, `header_field_range`, `header_field_in`, `header_field_date`, `header_field_matches_file_name`, `header_names_unique`, `header_fields_compare` |
 | Columns | `column_present`, `column_absent`, `columns_allowed`, `column_unit_declared`, `column_unit_is` |
-| Values | `data_readable`, `reader_note`, `row_count`, `null_fraction`, `value_range`, `value_in`, `value_not_in`, `value_matches`, `value_date`, `monotonic`, `regular_step`, `end_matches_header`, `column_matches_header`, `flat_run`, `spike`, `unique`, `text_holds_numbers` |
+| Values | `data_readable`, `reader_note`, `row_count`, `null_fraction`, `value_range`, `value_in`, `value_not_in`, `value_matches`, `value_date`, `monotonic`, `regular_step`, `end_matches_header`, `column_matches_header`, `flat_run`, `spike`, `unique`, `text_holds_numbers`, `columns_compare`, `reference_resolves` |
 
 A check on columns names them, or selects them with `$first`, `$numeric`,
 `$numeric_except_first`, `$text`, `$all` or `$quantity:<name>`.
+
+A check that looks at rows one by one takes `where`: the rule is held only to
+the rows where every condition holds. A condition names a column and gives
+one of `in`, `not_in` or `pattern`, ignoring case unless it says
+`case_insensitive: false`. It is how a rule is about one tag, keyword or
+heading of a part that lists them all, one a row. This one says a GeoTIFF
+holds its GeoKeyDirectory tag (34735):
+
+```yaml
+check:
+  kind: row_count
+  min: 1
+  part: { tags: 'true' }
+  where: { column: tag, in: [34735] }
+```
+
+A row with no value in the column is not `in` a list and matches no pattern.
+`row_count` with `where` counts the rows chosen, so `min: 1` says a row of
+that kind is there. Rules look at columns of single values; a column that
+holds a list on each row is not looked into.
+
+`columns_compare` holds two columns of each row to one another (`left`,
+`compare`, `right`, and a `tolerance`), and `header_fields_compare` does the
+same for two header fields. `compare` is `equal`, `not_equal`, `less`,
+`less_or_equal`, `greater` or `greater_or_equal`.
+
+`reference_resolves` looks every value of its columns up in a column of a
+part of the same file, the `target`, which may have its own `where`. A file
+that does not hold the target part lists nothing, so every value fails:
+
+```yaml
+check:
+  kind: reference_resolves
+  columns: [unit]
+  target: { part: { group: UNIT }, column: UNIT_UNIT }
+```
 
 ## Findings
 

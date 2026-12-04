@@ -1,0 +1,33 @@
+# What the AGS4 data format rules ask of a geotechnical data file: its
+# edition, the groups every file carries, and group and heading names of the
+# form the rules fix.
+pack: ags4
+group: 'AGS4'
+version: '1'
+title: AGS4 geotechnical data
+description: >
+  The edition a file declares, the PROJ, TRAN, UNIT and TYPE groups, names of
+  the form AGS4 fixes, data types from its list, and ASCII text.
+formats: [ags4]
+status: development
+subgroup: 'File'
+rules:
+  - id: ags4.structure.edition
+    title: The file declares a published AGS4 edition
+    severity: error
+    category: structure
+    dimension: conformity
+    description: An AGS3 file is not an AGS4 file.
+    reference: AGS4, TRAN_AGS
+    check: { kind: version_in, versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2'] }
+
+  - id: ags4.structure.ascii
+    title: The file's text is ASCII
+    severity: warning
+    category: data
+    dimension: conformity
+    reference: AGS4 rule 1
+    check:
+      kind: value_matches
+      columns: [text]
+      pattern: '^[\x00-\x7F]*$'

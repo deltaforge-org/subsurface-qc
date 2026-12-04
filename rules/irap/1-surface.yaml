@@ -1,0 +1,32 @@
+# What an Irap surface, binary or classic ASCII, asks of its header and its
+# nodes.
+pack: irap
+group: 'Irap surface'
+version: '1'
+title: Irap surfaces
+description: >
+  A grid that is not flipped, and nodes that read to their end.
+formats: [irap]
+status: development
+subgroup: 'Surface'
+rules:
+  - id: irap.header.y_increment
+    title: The Y increment is not negative
+    severity: warning
+    category: header
+    dimension: conformity
+    description: A negative Y increment marks a flipped, left-handed grid.
+    reference: Irap surface header, YINC
+    check:
+      kind: header_field_range
+      field: { section: grid, name: y_increment }
+      min: 0
+
+  - id: irap.nodes.readable
+    title: The nodes read to their end
+    severity: error
+    category: data
+    dimension: integrity
+    description: The file holds the columns by rows nodes its header declares.
+    reference: Irap surface node block
+    check: { kind: data_readable }

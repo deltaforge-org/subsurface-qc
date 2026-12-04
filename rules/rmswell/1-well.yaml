@@ -1,0 +1,42 @@
+# What an RMS well file asks of its head and its samples.
+pack: rmswell
+group: 'RMS well'
+version: '1'
+title: RMS well logs
+description: >
+  The format version, a well head that names the well and places it, and
+  samples that read to their end.
+formats: [rmswell]
+status: development
+subgroup: 'Well'
+rules:
+  - id: rmswell.structure.version
+    title: The file is RMS well format version 1.0
+    severity: warning
+    category: structure
+    dimension: conformity
+    reference: RMS well format, line 1
+    check: { kind: version_in, versions: ['1.0'] }
+
+  - id: rmswell.header.well
+    title: The well head names the well and gives its X and Y
+    severity: error
+    category: header
+    dimension: completeness
+    reference: RMS well format, line 3 (well name, X, Y and an optional RKB)
+    check:
+      kind: header_field_present
+      non_empty: true
+      fields:
+        - { section: well, name: well_name }
+        - { section: well, name: x }
+        - { section: well, name: y }
+
+  - id: rmswell.data.readable
+    title: Every sample reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: Every sample line has X, Y, Z and a value for every log the head defines.
+    reference: RMS well format, sample lines
+    check: { kind: data_readable }

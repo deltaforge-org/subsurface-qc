@@ -1,0 +1,28 @@
+# What IOGP P6/11 asks of a seismic bin grid file: the format version it
+# declares, and positions that place every bin on the map.
+pack: bingrid
+group: 'P6/11 bin grid'
+version: '1'
+title: IOGP P6/11 bin grids
+description: >
+  The format identification record, and bin nodes and perimeter points that
+  carry both their bin grid and their map coordinates.
+formats: [bingrid]
+status: development
+subgroup: 'Format'
+rules:
+  - id: bingrid.structure.version_declared
+    title: The file declares its format version
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: IOGP P6/11, format identification record HC,0,0,0 field 7
+    check: { kind: version_declared }
+
+  - id: bingrid.structure.version
+    title: The file is P6/11 version 1.0
+    severity: warning
+    category: structure
+    dimension: conformity
+    reference: IOGP P6/11, format identification record HC,0,0,0 field 7
+    check: { kind: version_in, versions: ['1.0'] }

@@ -1,0 +1,57 @@
+# Pack ags4, subgroup References. The pack's title and description are in 1-file.yaml.
+#
+# AGS4 lists the units, the data types and the abbreviations a file uses in
+# groups of the file itself; these rules look each use up there.
+pack: ags4
+formats: [ags4]
+group: 'AGS4'
+subgroup: 'References'
+status: development
+rules:
+  - id: ags4.references.units_listed
+    title: Every unit the file uses is listed in its UNIT group
+    severity: error
+    category: data
+    dimension: consistency
+    reference: AGS4 rule 15
+    check:
+      kind: reference_resolves
+      columns: [unit]
+      target: { part: { group: UNIT }, column: UNIT_UNIT }
+
+  - id: ags4.references.types_listed
+    title: Every data type the file uses is listed in its TYPE group
+    severity: error
+    category: data
+    dimension: consistency
+    reference: AGS4 rule 17
+    check:
+      kind: reference_resolves
+      columns: [data_type]
+      target: { part: { group: TYPE }, column: TYPE_TYPE }
+
+  - id: ags4.references.abbreviations_listed
+    title: Every pick-list value is an abbreviation the ABBR group defines
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A value of type PA is looked up among every ABBR_CODE; the heading it is
+      defined for is not compared.
+    reference: AGS4 rule 16
+    check:
+      kind: reference_resolves
+      columns: [text]
+      where: { column: data_type, in: [PA] }
+      target: { part: { group: ABBR }, column: ABBR_CODE }
+
+  - id: ags4.references.record_link_characters
+    title: The TRAN group gives the record link delimiter and concatenator
+    severity: error
+    category: header
+    dimension: completeness
+    reference: AGS4 rules 11a and 11b, TRAN_DLIM and TRAN_RCON
+    check:
+      kind: column_present
+      columns: [TRAN_DLIM, TRAN_RCON]
+      part: { group: TRAN }

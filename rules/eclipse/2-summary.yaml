@@ -1,0 +1,50 @@
+# Pack eclipse, subgroup Summary specification. The pack's title and description are in 1-grid.yaml.
+pack: eclipse
+formats: [eclipse]
+group: 'ECLIPSE output'
+subgroup: 'Summary specification'
+status: development
+rules:
+  - id: eclipse.smspec.dimens
+    title: A summary specification has its DIMENS
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE SMSPEC keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [SMSPEC, FSMSPEC]
+    check: { kind: part_present, part: DIMENS }
+
+  - id: eclipse.smspec.keywords
+    title: A summary specification lists its vectors in KEYWORDS
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE SMSPEC keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [SMSPEC, FSMSPEC]
+    check: { kind: part_present, part: KEYWORDS }
+
+  - id: eclipse.smspec.units
+    title: A summary specification gives the vectors' UNITS
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE SMSPEC keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [SMSPEC, FSMSPEC]
+    check: { kind: part_present, part: UNITS }
+
+  - id: eclipse.smspec.start_date
+    title: A summary specification gives its STARTDAT
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: ECLIPSE SMSPEC keywords
+    when:
+      file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
+      in: [SMSPEC, FSMSPEC]
+    check: { kind: part_present, part: STARTDAT }

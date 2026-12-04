@@ -1,0 +1,26 @@
+# Pack geotiff, subgroup Cloud optimised. The pack's title and description are in 1-images.yaml.
+#
+# A cloud optimised GeoTIFF is a profile, not a requirement of GeoTIFF: these
+# rules say whether a file follows it, and are information unless a business
+# requires the profile.
+pack: geotiff
+formats: [geotiff]
+group: 'GeoTIFF'
+subgroup: 'Cloud optimised'
+status: development
+rules:
+  - id: geotiff.cog.tiled
+    title: Every image is organised in tiles
+    severity: info
+    category: structure
+    dimension: conformity
+    reference: OGC Cloud Optimized GeoTIFF 1.0, requirement 2 (tiling), TileWidth and TileLength
+    check: { kind: null_fraction, columns: [tile_width, tile_height], max: 0 }
+
+  - id: geotiff.cog.square_tiles
+    title: Every image's tiles are square
+    severity: info
+    category: structure
+    dimension: conformity
+    reference: OGC Cloud Optimized GeoTIFF 1.0, requirement 7 (tile sizes), TileWidth and TileLength
+    check: { kind: columns_compare, left: tile_width, compare: equal, right: tile_height }

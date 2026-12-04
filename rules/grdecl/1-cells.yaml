@@ -1,0 +1,66 @@
+# What ECLIPSE grid keywords ask of a GRDECL file's cells: property values
+# within the ranges their keywords define, and the corner-point geometry a
+# grid is built from.
+#
+# A property rule comes to not_applicable for a file that does not carry the
+# keyword.
+pack: grdecl
+group: 'GRDECL'
+version: '1'
+title: ECLIPSE GRDECL grids
+description: >
+  Cells that read to their end, the corner-point geometry, and porosity,
+  net-to-gross, permeability and active cell values within their ranges.
+formats: [grdecl]
+status: development
+subgroup: 'Cells'
+rules:
+  - id: grdecl.cells.readable
+    title: Every cell reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: Every keyword's data, with its n*value repeats, gives the values its grid calls for.
+    reference: ECLIPSE keyword syntax, GRID section keywords
+    check: { kind: data_readable }
+
+  - id: grdecl.cells.geometry
+    title: The file carries the corner-point geometry
+    severity: info
+    category: structure
+    dimension: completeness
+    description: COORD and ZCORN for the grid SPECGRID declares. A file of properties alone has none, by design.
+    reference: ECLIPSE GRID section, SPECGRID, COORD and ZCORN
+    check: { kind: part_present, part: geometry }
+
+  - id: grdecl.cells.porosity
+    title: Every porosity is a fraction from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE GRID section, PORO
+    check: { kind: value_range, columns: [poro], min: 0, max: 1 }
+
+  - id: grdecl.cells.net_to_gross
+    title: Every net-to-gross ratio is from 0 to 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE GRID section, NTG
+    check: { kind: value_range, columns: [ntg], min: 0, max: 1 }
+
+  - id: grdecl.cells.permeability
+    title: No permeability is negative
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE GRID section, PERMX, PERMY and PERMZ
+    check: { kind: value_range, columns: [permx, permy, permz], min: 0 }
+
+  - id: grdecl.cells.active
+    title: Every active cell flag is 0 or 1
+    severity: error
+    category: data
+    dimension: validity
+    reference: ECLIPSE GRID section, ACTNUM
+    check: { kind: value_in, columns: [actnum], in: [0, 1] }

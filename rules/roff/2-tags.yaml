@@ -1,0 +1,35 @@
+# Pack roff, subgroup Tags. The pack's title and description are in 1-cells.yaml.
+#
+# The tags view lists every key of every tag, one element a row, so a rule is
+# about one key by choosing its rows with `where`.
+pack: roff
+formats: [roff]
+group: 'ROFF'
+subgroup: 'Tags'
+status: development
+rules:
+  - id: roff.tags.file_type
+    title: The file says it is a grid or a parameter file
+    severity: warning
+    category: header
+    dimension: validity
+    reference: ROFF filedata tag, filetype key
+    check:
+      kind: value_in
+      columns: [text]
+      in: [grid, parameter]
+      part: { long_form: 'true' }
+      where: [{ column: tag, in: [filedata] }, { column: tag_key, in: [filetype] }]
+
+  - id: roff.tags.split_types
+    title: Every corner split is 1, 2, 4 or 8
+    severity: error
+    category: data
+    dimension: validity
+    reference: ROFF zvalues tag, splitEnz key
+    check:
+      kind: value_in
+      columns: [value]
+      in: [1, 2, 4, 8]
+      part: { long_form: 'true' }
+      where: [{ column: tag, in: [zvalues] }, { column: tag_key, in: [splitEnz] }]

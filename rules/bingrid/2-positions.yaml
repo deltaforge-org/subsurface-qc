@@ -1,0 +1,52 @@
+# Pack bingrid, subgroup Positions. The pack's title and description are in 1-format.yaml.
+pack: bingrid
+formats: [bingrid]
+group: 'P6/11 bin grid'
+subgroup: 'Positions'
+status: development
+rules:
+  - id: bingrid.positions.bin_coordinates
+    title: Every position has its bin grid coordinates
+    severity: error
+    category: data
+    dimension: completeness
+    reference: IOGP P6/11, B6 and M6 records, the bin grid position slot
+    check: { kind: null_fraction, columns: [bin_i, bin_j], max: 0 }
+
+  - id: bingrid.positions.map_coordinates
+    title: Every position has its map easting and northing
+    severity: error
+    category: data
+    dimension: completeness
+    reference: IOGP P6/11, B6 and M6 records, the projected position slot
+    check: { kind: null_fraction, columns: [easting, northing], max: 0 }
+
+  - id: bingrid.positions.systems_declared
+    title: The header says which position slot is the bin grid and which the map
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      P6/11 does not fix the order of the two coordinate reference systems in
+      a record, so a file that does not say leaves it to convention.
+    reference: IOGP P6/11, H6,1,0,0 and H6,2,0,0 against the CRS types of HC,1,4,0
+    check: { kind: value_in, columns: [crs_resolved], in: ['true'] }
+
+  - id: bingrid.positions.segment_method
+    title: Every perimeter segment uses a defined computation method
+    severity: error
+    category: data
+    dimension: validity
+    description: 1 grid, 2 geodesic, 3 loxodrome, 4 parallel of latitude, 5 meridional arc.
+    reference: IOGP P6/11, M6 record field 6
+    check: { kind: value_in, columns: [segment_method], in: [1, 2, 3, 4, 5] }
+
+  - id: bingrid.positions.unique
+    title: No position is given twice
+    severity: warning
+    category: data
+    dimension: uniqueness
+    reference: IOGP P6/11, B6 and M6 records
+    check:
+      kind: unique
+      columns: [record_type, bin_i, bin_j, perimeter_number, point_group, point_number]

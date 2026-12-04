@@ -1,0 +1,152 @@
+# What the SEG-D field tape standard asks of a record's general headers.
+#
+# The values are binary-coded decimal. A digit that is not decimal leaves the
+# field without a value, and a rule passes over a field without one: the
+# reader refuses a record whose format code is not decimal, and that fails
+# core.structure.readable.
+pack: segd
+group: 'SEG-D'
+version: '1'
+title: SEG-D field records
+description: >
+  The revision a record declares, the general header fields the standard
+  fixes the range of, the channel sets, and traces that are told apart.
+formats: [segd]
+status: development
+subgroup: 'General header'
+rules:
+  - id: segd.structure.revision
+    title: The record declares a published SEG-D revision
+    severity: warning
+    category: structure
+    dimension: conformity
+    reference: SEG-D rev 2.1 and rev 3.0, general header block 2 bytes 11-12
+    check: { kind: version_in, versions: ['1.0', '2.0', '2.1', '3.0', '3.1'] }
+
+  - id: segd.header.year
+    title: The year of the first scan is two decimal digits
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D general header block 1 byte 11
+    check:
+      kind: header_field_range
+      field: { section: general header, name: year }
+      min: 0
+      max: 99
+
+  - id: segd.header.day_of_year
+    title: The day of the year is from 1 to 366
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D general header block 1 bytes 12-13
+    check:
+      kind: header_field_range
+      field: { section: general header, name: day_of_year }
+      min: 1
+      max: 366
+
+  - id: segd.header.hour
+    title: The hour of the first scan is from 0 to 23
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D general header block 1 byte 14
+    check:
+      kind: header_field_range
+      field: { section: general header, name: hour }
+      min: 0
+      max: 23
+
+  - id: segd.header.minute
+    title: The minute of the first scan is from 0 to 59
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D general header block 1 byte 15
+    check:
+      kind: header_field_range
+      field: { section: general header, name: minute }
+      min: 0
+      max: 59
+
+  - id: segd.header.second
+    title: The second of the first scan is from 0 to 60
+    severity: error
+    category: header
+    dimension: validity
+    description: 60 is a leap second.
+    reference: SEG-D general header block 1 byte 16
+    check:
+      kind: header_field_range
+      field: { section: general header, name: second }
+      min: 0
+      max: 60
+
+  - id: segd.header.general_blocks
+    title: The record has the general header blocks its revision requires
+    severity: error
+    category: header
+    dimension: completeness
+    description: Revisions 1 and 2 require general header blocks 1 and 2.
+    reference: SEG-D general header block 1 byte 12 (additional blocks)
+    versions: ['1.0', '2.0', '2.1']
+    check:
+      kind: header_field_range
+      field: { section: general header, name: general_header_blocks }
+      min: 2
+
+  - id: segd.header.general_blocks_rev3
+    title: A revision 3 record has general header blocks 1 to 3
+    severity: error
+    category: header
+    dimension: completeness
+    reference: SEG-D rev 3.0, general header block 1 byte 12 (additional blocks)
+    versions: ['3.0', '3.1']
+    check:
+      kind: header_field_range
+      field: { section: general header, name: general_header_blocks }
+      min: 3
+
+  - id: segd.header.scan_types
+    title: The record declares at least one scan type
+    severity: error
+    category: header
+    dimension: completeness
+    description: Revision 3 allows a record without scan types; the earlier revisions do not.
+    reference: SEG-D general header block 1 byte 28
+    versions: ['1.0', '2.0', '2.1']
+    check:
+      kind: header_field_range
+      field: { section: general header, name: scan_types }
+      min: 1
+      max: 99
+
+  - id: segd.header.base_scan_interval
+    title: The base scan interval is one the standard defines
+    severity: error
+    category: header
+    dimension: validity
+    description: >
+      From 1/16 ms to 8 ms, in powers of two: 62.5, 125, 250, 500, 1000,
+      2000, 4000 or 8000 microseconds.
+    reference: SEG-D general header block 1 byte 23
+    versions: ['1.0', '2.0', '2.1']
+    check:
+      kind: header_field_in
+      field: { section: general header, name: base_scan_interval_us }
+      in: [62.5, 125, 250, 500, 1000, 2000, 4000, 8000]
+
+  - id: segd.header.demultiplexed_rev3
+    title: A revision 3 record is written in a demultiplexed format
+    severity: error
+    category: header
+    dimension: conformity
+    description: Revision 3 defines only the demultiplexed format codes, 8015 to 8080.
+    reference: SEG-D rev 3.0, general header block 1 bytes 3-4
+    versions: ['3.0', '3.1']
+    check:
+      kind: header_field_in
+      field: { section: general header, name: format_code }
+      in: [8015, 8022, 8024, 8036, 8038, 8042, 8044, 8048, 8058, 8080]

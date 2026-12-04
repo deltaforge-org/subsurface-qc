@@ -1,0 +1,40 @@
+# Pack segd, subgroup Channel sets. The pack's title and description are in 1-general-header.yaml.
+pack: segd
+formats: [segd]
+group: 'SEG-D'
+subgroup: 'Channel sets'
+status: development
+rules:
+  - id: segd.channel_set.scan_type
+    title: Every channel set names a scan type from 1 to 99
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D scan type header (channel set descriptor) byte 1
+    check:
+      kind: header_field_range
+      field: { section: channel set, name: scan_type }
+      min: 1
+      max: 99
+
+  - id: segd.channel_set.number
+    title: Every channel set is numbered from 1
+    severity: error
+    category: header
+    dimension: validity
+    reference: SEG-D scan type header (channel set descriptor) bytes 2-3
+    check:
+      kind: header_field_range
+      field: { section: channel set, name: channel_set }
+      min: 1
+
+  - id: segd.channel_set.sample_interval
+    title: Every channel set declares its sampling interval
+    severity: error
+    category: header
+    dimension: completeness
+    reference: SEG-D scan type header (channel set descriptor), sampling interval
+    check:
+      kind: header_field_range
+      field: { section: channel set, name: sample_interval_us }
+      min: 1
