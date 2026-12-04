@@ -83,7 +83,7 @@ refuses a pack that is wrong before it reaches a delivery.
 
 The rules under `rules/` are the ones every `subsurface-qc` release runs when
 no pack is named: each release embeds the library as it stood when the release
-was built. A pack is a folder, and each file in it holds the rules of one
+was built, and `subsurface-qc --version` names the commit it was taken from. A pack is a folder, and each file in it holds the rules of one
 subgroup, so `rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS`
 group. The number in front of a file's name only keeps the files in the order
 a run reports them.
