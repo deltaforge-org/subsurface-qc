@@ -1,0 +1,25 @@
+# Pack segd, subgroup Traces. The pack's title and description are in 1-general-header.yaml.
+pack: segd
+formats: [segd]
+group: 'SEG-D'
+subgroup: 'Traces'
+status: development
+rules:
+  - id: segd.traces.readable
+    title: Every trace reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: The traces close on the record's declared layout, with no trace cut short.
+    reference: SEG-D demultiplexed trace header and trace data
+    check: { kind: data_readable }
+
+  - id: segd.traces.identity_unique
+    title: No two traces share a file number, scan type, channel set and trace number
+    severity: warning
+    category: data
+    dimension: uniqueness
+    reference: SEG-D demultiplexed trace header bytes 1-6
+    check:
+      kind: unique
+      columns: [file_number, scan_type, channel_set, trace_number]
