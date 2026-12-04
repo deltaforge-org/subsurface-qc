@@ -1,0 +1,54 @@
+# An example of a business's own rule pack.
+#
+# Every name and value in it is made up. Copy it into your own rules
+# repository and change it to what your business asks of a delivery. A pack
+# like this sits beside the built-in packs: the built-in ones hold what a
+# published standard asks, and this one holds what one business asks.
+pack: example
+version: '1'
+title: Example company delivery rules
+description: >
+  The logging companies a delivery may come from, the curves a well log
+  must carry, plausible gamma ray readings, the unit of bulk density, and one
+  built-in rule made stricter.
+formats: [las]
+vocabularies:
+  service_companies: [EXAMPLE LOGGING, SAMPLE WIRELINE]
+rules:
+  - id: example.well.service_company
+    title: The log comes from a logging company on our list
+    severity: warning
+    category: business
+    dimension: validity
+    remediation: Ask the logging company to fill SRVC in the well section.
+    check:
+      kind: header_field_in
+      field: { section: well, name: SRVC }
+      vocabulary: service_companies
+
+  - id: example.curves.gamma_ray
+    title: The log carries a gamma ray curve
+    severity: error
+    category: business
+    dimension: completeness
+    check: { kind: column_present, columns: [GR] }
+
+  - id: example.gamma_ray.range
+    title: Gamma ray readings are between 0 and 300 gAPI
+    severity: warning
+    category: business
+    dimension: accuracy
+    description: The rule applies to a GR curve whose declared unit is GAPI.
+    check: { kind: value_range, columns: [GR], min: 0, max: 300, units: [GAPI] }
+
+  - id: example.density.unit
+    title: Bulk density is in grams per cubic centimetre
+    severity: warning
+    category: business
+    dimension: conformity
+    check: { kind: column_unit_is, units: { RHOB: G/C3 } }
+
+overrides:
+  # A file name with a space is an error for this business, not a note.
+  - rule: core.file.name_characters
+    severity: error

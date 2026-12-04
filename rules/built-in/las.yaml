@@ -1,0 +1,235 @@
+# What the CWLS Log ASCII Standard asks of a LAS file, and what the LAS
+# reader read past instead of refusing.
+pack: las
+version: '1'
+title: LAS well logs
+description: >
+  The sections and fields the Log ASCII Standard requires, the agreement
+  between what the well section declares and what the log holds, and the
+  departures from the standard the reader tolerated.
+formats: [las]
+rules:
+  - id: las.structure.version_declared
+    title: The file declares its LAS version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: CWLS LAS, ~Version section, VERS
+    remediation: Add a ~Version section with VERS first in the file, as the standard requires.
+    check: { kind: version_declared }
+
+  - id: las.structure.version
+    title: The file is of a published LAS version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: CWLS LAS 1.2, 2.0 and 3.0
+    check: { kind: version_in, versions: ['1.2', '2.0', '3.0'] }
+
+  - id: las.header.version_fields
+    title: The version section declares VERS and WRAP
+    severity: error
+    category: header
+    dimension: completeness
+    reference: CWLS LAS, ~Version section
+    check:
+      kind: header_field_present
+      fields:
+        - { section: version, name: VERS }
+        - { section: version, name: WRAP }
+
+  - id: las.header.wrap
+    title: WRAP is YES or NO
+    severity: warning
+    category: header
+    dimension: validity
+    reference: CWLS LAS, ~Version section, WRAP
+    check:
+      kind: header_field_in
+      field: { section: version, name: WRAP }
+      in: ['YES', 'NO']
+
+  - id: las.well.index_range
+    title: The well section declares the start, stop, step and null of the log
+    severity: error
+    category: header
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Well Information section (STRT, STOP, STEP and NULL are required)
+    check:
+      kind: header_field_present
+      fields:
+        - { section: well, name: STRT }
+        - { section: well, name: STOP }
+        - { section: well, name: STEP }
+        - { section: well, name: NULL }
+
+  - id: las.well.identity
+    title: The well section names the company, well, field, location, service company and date
+    severity: warning
+    category: header
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Well Information section
+    check:
+      kind: header_field_present
+      fields:
+        - { section: well, name: COMP }
+        - { section: well, name: WELL }
+        - { section: well, name: FLD }
+        - { section: well, name: LOC }
+        - { section: well, name: SRVC }
+        - { section: well, name: DATE }
+
+  - id: las.well.uwi
+    title: The well has a unique identifier
+    severity: warning
+    category: header
+    dimension: completeness
+    description: A UWI or an API number that is blank, or equal to the declared NULL, is none.
+    reference: CWLS LAS 2.0, ~Well Information section, UWI or API
+    check:
+      kind: header_field_present
+      require: any
+      fields:
+        - { section: well, name: UWI }
+        - { section: well, name: API }
+      null_field: { section: well, name: NULL }
+
+  - id: las.well.date
+    title: The log date is a date
+    severity: info
+    category: header
+    dimension: validity
+    reference: CWLS LAS 2.0, ~Well Information section, DATE
+    check:
+      kind: header_field_date
+      field: { section: well, name: DATE }
+      formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+
+  - id: las.curve.names_unique
+    title: No curve is named twice
+    severity: error
+    category: header
+    dimension: uniqueness
+    description: >
+      Before LAS 3.0 a file has one ~Curve section. A LAS 3.0 file defines each
+      of its data tables in a section of its own, where one index curve rightly
+      appears in several, so the rule is for the earlier versions.
+    reference: CWLS LAS 2.0, ~Curve Information section
+    remediation: Give each curve a mnemonic of its own.
+    versions: ['1.2', '2.0']
+    check: { kind: header_names_unique, section: curve }
+
+  - id: las.curve.index
+    title: The log has a depth, time or index curve
+    severity: warning
+    category: data
+    dimension: conformity
+    reference: CWLS LAS 2.0, ~Curve Information section (the first curve is DEPT, DEPTH, TIME or INDEX)
+    check: { kind: column_present, columns: [DEPT, DEPTH, TIME, INDEX], require: any }
+
+  - id: las.curve.index_unit
+    title: The index curve declares its unit
+    severity: error
+    category: data
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Curve Information section
+    check: { kind: column_unit_declared, columns: [$first] }
+
+  - id: las.data.readable
+    title: The log data reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    check: { kind: data_readable }
+
+  - id: las.data.non_numeric
+    title: Every reading is a number
+    severity: warning
+    category: data
+    dimension: validity
+    description: A reading that is not a number is read as no value.
+    check: { kind: reader_note, note: las.non_numeric_readings }
+
+  - id: las.data.rows_left_out
+    title: Every data line has a reading for every curve
+    severity: error
+    category: data
+    dimension: integrity
+    description: A data line whose readings do not match the curves is left out of the log.
+    check: { kind: reader_note, note: las.rows_left_out }
+
+  - id: las.data.other_tables
+    title: The file holds one log table
+    severity: info
+    category: data
+    dimension: completeness
+    description: >
+      Of several log tables in one file the reader reads one by default; each
+      of the others is read with its own section option.
+    check: { kind: reader_note, note: las.other_log_tables }
+
+  - id: las.data.index_complete
+    title: The index has a value on every row
+    severity: error
+    category: data
+    dimension: completeness
+    check: { kind: null_fraction, columns: [$first], max: 0 }
+
+  - id: las.data.index_order
+    title: The index only goes one way and never repeats
+    severity: error
+    category: data
+    dimension: consistency
+    check: { kind: monotonic, column: $first, direction: either, strict: true }
+
+  - id: las.data.step
+    title: The index moves by the declared step
+    severity: warning
+    category: data
+    dimension: consistency
+    description: A declared STEP of 0 says the step varies, and then the rule does not apply.
+    reference: CWLS LAS 2.0, ~Well Information section, STEP
+    check:
+      kind: regular_step
+      column: $first
+      step_field: { section: well, name: STEP }
+
+  - id: las.data.start
+    title: The first index value is the declared start
+    severity: warning
+    category: data
+    dimension: consistency
+    reference: CWLS LAS 2.0, ~Well Information section, STRT
+    check:
+      kind: end_matches_header
+      column: $first
+      end: first
+      field: { section: well, name: STRT }
+
+  - id: las.data.stop
+    title: The last index value is the declared stop
+    severity: warning
+    category: data
+    dimension: consistency
+    reference: CWLS LAS 2.0, ~Well Information section, STOP
+    check:
+      kind: end_matches_header
+      column: $first
+      end: last
+      field: { section: well, name: STOP }
+
+  - id: las.file.duplicate_content
+    title: No other file of the delivery has the same bytes
+    severity: warning
+    category: file
+    dimension: uniqueness
+    description: Only files of the same size are read to compare them.
+    check: { kind: unique_in_folder, by: content }
+
+  - id: las.file.line_end
+    title: The last line ends with a line end
+    severity: info
+    category: file
+    dimension: integrity
+    description: A file whose last line has no line end may have been cut short.
+    check: { kind: ends_with_line_end }

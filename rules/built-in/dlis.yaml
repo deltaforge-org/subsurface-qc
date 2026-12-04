@@ -1,0 +1,72 @@
+# What RP66 asks of a DLIS file's origin, and that its frames read.
+pack: dlis
+version: '1'
+title: DLIS well logs
+description: >
+  The version a file declares, the origin that says what the file is of,
+  and frames that read to their end.
+formats: [dlis]
+rules:
+  - id: dlis.structure.version_declared
+    title: The file declares its RP66 version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: API RP66 V1, storage unit label
+    check: { kind: version_declared }
+
+  - id: dlis.header.origin
+    title: The file has an ORIGIN set
+    severity: error
+    category: header
+    dimension: completeness
+    reference: API RP66 V1, ORIGIN set
+    check:
+      kind: header_field_present
+      fields: [{ section: ORIGIN }]
+      non_empty: false
+
+  - id: dlis.header.well_name
+    title: The origin names the well
+    severity: warning
+    category: header
+    dimension: completeness
+    reference: API RP66 V1, ORIGIN set, WELL-NAME
+    check:
+      kind: header_field_present
+      fields: [{ section: ORIGIN, name: WELL-NAME }]
+
+  - id: dlis.header.field_name
+    title: The origin names the field
+    severity: info
+    category: header
+    dimension: completeness
+    reference: API RP66 V1, ORIGIN set, FIELD-NAME
+    check:
+      kind: header_field_present
+      fields: [{ section: ORIGIN, name: FIELD-NAME }]
+
+  - id: dlis.header.company
+    title: The origin names the company
+    severity: info
+    category: header
+    dimension: completeness
+    reference: API RP66 V1, ORIGIN set, COMPANY
+    check:
+      kind: header_field_present
+      fields: [{ section: ORIGIN, name: COMPANY }]
+
+  - id: dlis.data.readable
+    title: The frame data reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    check: { kind: data_readable }
+
+  - id: dlis.file.duplicate_content
+    title: No other file of the delivery has the same bytes
+    severity: warning
+    category: file
+    dimension: uniqueness
+    description: Only files of the same size are read to compare them.
+    check: { kind: unique_in_folder, by: content }

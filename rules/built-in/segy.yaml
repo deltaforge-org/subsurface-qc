@@ -1,0 +1,68 @@
+# What the SEG-Y standard asks of the headers around the traces.
+#
+# A sample format code the standard does not define, or a file cut short of
+# its trace geometry, is refused by the reader itself, and so fails
+# core.structure.readable. The traces are not read by default: a volume is
+# judged by its headers and by the count of traces its size states.
+pack: segy
+version: '1'
+title: SEG-Y seismic
+description: >
+  The revision a file declares, and the binary and textual header fields
+  the standard requires.
+formats: [segy]
+rules:
+  - id: segy.structure.revision
+    title: The file declares a published SEG-Y revision
+    severity: warning
+    category: structure
+    dimension: conformity
+    description: Seismic Unix files, which carry no reel header, are of revision 'su'.
+    reference: SEG-Y rev 1 and rev 2, binary file header bytes 3501-3502
+    check: { kind: version_in, versions: ['0', '1.0', '2.0', '2.1', 'su'] }
+
+  - id: segy.header.sample_interval
+    title: The binary header declares the sample interval
+    severity: warning
+    category: header
+    dimension: completeness
+    description: A file that declares 0 leaves the interval to each trace header.
+    reference: SEG-Y rev 1, binary file header bytes 3217-3218
+    check:
+      kind: header_field_range
+      field: { section: binary header, name: sample_interval_us }
+      min: 1
+
+  - id: segy.header.samples_per_trace
+    title: The binary header declares the samples of a trace
+    severity: warning
+    category: header
+    dimension: completeness
+    description: A file that declares 0 leaves the count to each trace header.
+    reference: SEG-Y rev 1, binary file header bytes 3221-3222
+    check:
+      kind: header_field_range
+      field: { section: binary header, name: samples_per_trace }
+      min: 1
+
+  - id: segy.header.measurement_system
+    title: The binary header says whether distances are in metres or feet
+    severity: info
+    category: header
+    dimension: completeness
+    reference: SEG-Y rev 1, binary file header bytes 3255-3256 (1 metres, 2 feet)
+    check:
+      kind: header_field_in
+      field: { section: binary header, name: measurement_system }
+      in: [1, 2]
+
+  - id: segy.header.textual_cards
+    title: The textual header is written as card images
+    severity: info
+    category: header
+    dimension: conformity
+    reference: SEG-Y rev 1, textual file header (40 card images, each beginning C)
+    check:
+      kind: header_field_matches
+      field: { section: textual header, line: 1 }
+      pattern: '^C\s*0?1(\s|$)'
