@@ -1,9 +1,9 @@
-# DeltaForge QC
+# DeltaForge Subsurface QC
 
 Quality control for incoming subsurface files, against rules you write down.
 
-DeltaForge QC reads each file of a delivery with the reader for its format and
-holds it to rule packs. It looks at the file's name and the folder it was put
+DeltaForge Subsurface QC reads each file of a delivery with the reader for its
+format and holds it to rule packs. It looks at the file's name and the folder it was put
 in, its size, whether it reads as its format at all, what its header declares,
 and what its columns and values hold. It reports what it finds and never
 changes a file. The result is a findings table with one row per rule per file.
@@ -17,7 +17,7 @@ public.
 
 | Path | What it is |
 | --- | --- |
-| `rules/built-in/` | The rule packs DeltaForge QC ships with: `core`, `las`, `segy` and `dlis` |
+| `rules/built-in/` | The rule packs DeltaForge Subsurface QC ships with: `core`, `las`, `segy` and `dlis` |
 | `examples/rules/example.yaml` | An example of a business's own pack; every name and value in it is made up |
 
 ## Built-in packs
