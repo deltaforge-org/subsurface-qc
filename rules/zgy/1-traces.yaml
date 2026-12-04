@@ -1,0 +1,31 @@
+# What a ZGY volume asks of its bricks and its traces.
+#
+# A file of ZGY version 1, or of the old compressed variant, is refused by the
+# reader itself, and so fails core.structure.readable.
+pack: zgy
+group: 'ZGY'
+version: '1'
+title: ZGY seismic volumes
+description: >
+  Bricks that are all inside the file and decode, and one trace for each
+  inline and crossline.
+formats: [zgy]
+status: development
+subgroup: 'Traces'
+rules:
+  - id: zgy.traces.readable
+    title: Every trace reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    description: Every brick the lookup table points to lies inside the file and decodes.
+    reference: ZGY lookup table and bricks
+    check: { kind: data_readable }
+
+  - id: zgy.traces.unique
+    title: No two traces share an inline and a crossline
+    severity: warning
+    category: data
+    dimension: uniqueness
+    reference: ZGY header, the inline and crossline annotation (start and increment)
+    check: { kind: unique, columns: [inline, crossline] }
