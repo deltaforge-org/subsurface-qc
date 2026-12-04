@@ -1,0 +1,35 @@
+# Pack las, subgroup ~Curve section. The pack's title and description are in 1-version.yaml.
+pack: las
+formats: [las]
+group: 'LAS'
+subgroup: '~Curve section'
+rules:
+  - id: las.curve.names_unique
+    title: No curve is named twice
+    severity: error
+    category: header
+    dimension: uniqueness
+    description: >
+      Before LAS 3.0 a file has one ~Curve section. A LAS 3.0 file defines each
+      of its data tables in a section of its own, where one index curve rightly
+      appears in several, so the rule is for the earlier versions.
+    reference: CWLS LAS 2.0, ~Curve Information section
+    remediation: Give each curve a mnemonic of its own.
+    versions: ['1.2', '2.0']
+    check: { kind: header_names_unique, section: curve }
+
+  - id: las.curve.index
+    title: The log has a depth, time or index curve
+    severity: warning
+    category: data
+    dimension: conformity
+    reference: CWLS LAS 2.0, ~Curve Information section (the first curve is DEPT, DEPTH, TIME or INDEX)
+    check: { kind: column_present, columns: [DEPT, DEPTH, TIME, INDEX], require: any }
+
+  - id: las.curve.index_unit
+    title: The index curve declares its unit
+    severity: error
+    category: data
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Curve Information section
+    check: { kind: column_unit_declared, columns: [$first] }

@@ -1,0 +1,14 @@
+# Pack core, subgroup Structure. The pack's title and description are in 1-file.yaml.
+pack: core
+group: 'Every file'
+subgroup: 'Structure'
+rules:
+  - id: core.structure.readable
+    title: The file reads as its format
+    severity: error
+    category: structure
+    dimension: integrity
+    remediation: >
+      Check that the file is of the format it was delivered as, and deliver it
+      again if it was cut short.
+    check: { kind: readable }

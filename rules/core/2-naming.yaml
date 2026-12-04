@@ -1,0 +1,32 @@
+# Pack core, subgroup Naming. The pack's title and description are in 1-file.yaml.
+pack: core
+group: 'Every file'
+subgroup: 'Naming'
+rules:
+  - id: core.file.extension
+    title: The file has an extension its format uses
+    severity: warning
+    category: naming
+    dimension: conformity
+    remediation: Rename the file with the extension of its format.
+    check: { kind: extension_in, extensions: [$format] }
+
+  - id: core.file.name_characters
+    title: The file name has only letters, digits, dots, underscores and hyphens
+    severity: info
+    category: naming
+    dimension: conformity
+    description: >
+      Spaces and other characters in a name are changed or refused by some
+      transfer tools and archives, so one file can arrive under several names.
+    remediation: Rename the file with letters, digits, dots, underscores and hyphens only.
+    check: { kind: file_name_forbids, pattern: '[^A-Za-z0-9._-]' }
+
+  - id: core.file.duplicate_name
+    title: No other file of the delivery has the same name
+    severity: warning
+    category: naming
+    dimension: uniqueness
+    description: Names are compared ignoring case, across the folders of the delivery.
+    remediation: Keep one of the files, or name them apart.
+    check: { kind: unique_in_folder, by: name }

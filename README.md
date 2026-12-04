@@ -3,36 +3,119 @@
 Quality control for incoming subsurface files, against rules you write down.
 
 DeltaForge Subsurface QC reads each file of a delivery with the reader for its
-format and holds it to rule packs. It looks at the file's name and the folder it was put
-in, its size, whether it reads as its format at all, what its header declares,
-and what its columns and values hold. It reports what it finds and never
-changes a file. The result is a findings table with one row per rule per file.
+format and holds it to rule packs. It looks at the file's name and the folder
+it was put in, its size, whether it reads as its format at all, what its
+header declares, and what its columns and values hold. It reports what it
+finds and never changes a file. The result is a findings table with one row
+per rule per file.
 
-This repository holds the documentation, the built-in rule packs and an
-example pack. Release binaries and the container image will be published under
-Releases; the first release has not been published yet. The source code is not
+This repository holds the documentation, the rule library DeltaForge
+Subsurface QC ships with, an example pack, and under Releases the
+`subsurface-qc` command line for Linux and Windows. The source code is not
 public.
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
-| `rules/built-in/` | The rule packs DeltaForge Subsurface QC ships with: `core`, `las`, `segy` and `dlis` |
+| `rules/<pack>/` | The rule library DeltaForge Subsurface QC ships with: a folder for each pack (`core`, `las`, `segy`, `dlis`), and in it a file for each subgroup |
 | `examples/rules/example.yaml` | An example of a business's own pack; every name and value in it is made up |
+| Releases | `subsurface-qc-<version>-linux-x64.tar.gz` and `subsurface-qc-<version>-windows-x64.zip`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
 
-## Built-in packs
+## Download and run
 
-| Pack | For | What it holds |
-| --- | --- | --- |
-| `core` | every format | The file is not empty, has the extension of its format, has a portable name, has no namesake in the delivery, reads as its format and holds data |
-| `las` | LAS 1.2, 2.0 and 3.0 | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, the departures from the standard the reader read past, no duplicate files, and a last line that ends |
-| `segy` | SEG-Y | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
-| `dlis` | DLIS (API RP66 V1) | The declared version, an ORIGIN set naming the well, field and company, frames that read to their end, and no duplicate files |
+Download the archive for your system from Releases and unpack it. The Windows
+program is signed with Authenticode. To check a download against the
+published checksums:
 
-The built-in packs hold only what follows from a published standard or from
-the file's own declarations. Naming conventions, curve lists and plausible
-ranges belong to a business, in a pack of its own. That pack can also change
-the severity of a built-in rule, or turn it off, with `overrides`.
+```sh
+sha256sum --check --ignore-missing SHA256SUMS-subsurface-qc
+```
+
+Then check a delivery against the built-in packs and your own:
+
+```sh
+subsurface-qc check ./delivery --rules ./my-rules
+subsurface-qc check ./delivery --rules ./my-rules --format json --output findings.json
+```
+
+A run can be the whole library, one group of it, one subgroup, or one test:
+
+```sh
+subsurface-qc check ./delivery --group LAS
+subsurface-qc check ./delivery --group LAS --subgroup "~Version section"
+subsurface-qc check ./delivery --test las.structure.version
+```
+
+| Command | What it does |
+| --- | --- |
+| `subsurface-qc check <paths>` | Checks files, and the files of folders (the folders below them too, unless `--no-recurse`) |
+| `subsurface-qc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
+| `subsurface-qc rules list --as <format>` | Lists the rules a check of one format runs |
+| `subsurface-qc formats` | Lists the formats QC reads and the extensions a folder is listed for |
+
+`check` takes these options:
+
+| Option | What it does |
+| --- | --- |
+| `--rules <path>` | A rule file, or a folder read for every `.yaml`, `.yml` and `.json` file below it (its hidden folders, such as `.git` and `.github`, left out); give it more than once for more |
+| `--packs <names>` | The packs to run: `all` (the default), or pack names with commas between them |
+| `--as <format>` | Read every file as this format instead of by its extension |
+| `--group <names>` | Only the rules of these groups, with commas between them |
+| `--subgroup <names>` | Only the rules of these subgroups (with `--group` too, a rule has to be in both) |
+| `--test <ids>` | Only these tests: rule ids, or the beginning of ids followed by `*`; a test named exactly runs whatever its status (`--include` is the same option) |
+| `--exclude <ids>` | Not these rules |
+| `--status <statuses>` | The rule statuses to run: `active` (the default), `inactive`, `development`, or `all` |
+| `--no-built-in` | Leave the built-in library out, so the run is only the packs of `--rules` (`rules check` and `rules list` take it too) |
+| `--min-severity` | Only the rules of this severity or above |
+| `--outcomes` | Only the findings of these outcomes |
+| `--examples <n>` | How many places a failing rule lists, from 0 to 1000 (5 by default) |
+| `--fail-on <severity>` | Exit with status 1 when a rule of this severity or above fails: `info`, `warning`, `error` (the default) or `never` |
+| `--format <table, json or csv>` | A report to read (the default), or every finding as JSON or CSV |
+| `--output <file>` | Write to a file instead of standard output |
+
+The exit status is 0 when no rule failed at or above `--fail-on`, 1 when one
+did, and 2 when the run could not be made (a path, an option or a rule pack
+that is wrong). In a rules repository's CI, `subsurface-qc rules check .`
+refuses a pack that is wrong before it reaches a delivery.
+
+## The rule library
+
+The rules under `rules/` are the ones every `subsurface-qc` release runs when
+no pack is named: each release embeds the library as it stood when the release
+was built. A pack is a folder, and each file in it holds the rules of one
+subgroup, so `rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS`
+group. The number in front of a file's name only keeps the files in the order
+a run reports them.
+
+| Pack | For | Group, and its subgroups | What it holds |
+| --- | --- | --- | --- |
+| `core` | every format | Every file: File, Naming, Structure, Data | The file is not empty, has the extension of its format, has a portable name, has no namesake in the delivery, reads as its format and holds data |
+| `las` | LAS 1.2, 2.0 and 3.0 | LAS: ~Version section, ~Well section, ~Curve section, ~A section, File | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
+| `segy` | SEG-Y | SEG-Y: Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
+| `dlis` | DLIS (API RP66 V1) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set naming the well, field and company, frames that read to their end, and no duplicate files |
+
+The library holds only what follows from a published standard or from the
+file's own declarations. Naming conventions, curve lists and plausible ranges
+belong to a business, in a pack of its own. That pack can also change the
+severity of a built-in rule, or turn it off, with `overrides`.
+
+The library grows through pull requests to this repository. A new rule comes
+in with `status: development`, so a run leaves it out unless it asks for
+`--status development` or names the rule with `--test`; it becomes `active`
+once it has been run against real deliveries and reports what it should.
+
+A copy of the library has the built-in packs' names, so it is checked and run
+in place of the built-in library, not beside it. Before opening a pull
+request, check the changed library, then run it over a delivery:
+
+```bash
+subsurface-qc rules check rules --no-built-in
+subsurface-qc check ./delivery --rules rules --no-built-in --status all
+```
+
+The first reads every pack the way a release will and refuses one that is
+wrong; the second shows what the changed rules find.
 
 ## Rule packs
 
@@ -63,12 +146,22 @@ it is for (every format when there are none), `vocabularies` (named lists of
 values a check can refer to), its `rules` and its `overrides`. An override
 names a `rule` of any pack and gives it a new `severity`, or `enabled: false`.
 
+A pack can be spread over several files, each with the same `pack` name, so a
+library keeps `rules/las/1-version.yaml` and `rules/las/4-data.yaml` as one
+pack `las`. A file may set `group`, `subgroup` and `status` once for all of its
+rules; a rule that sets its own keeps its own. The files of one pack may
+repeat its title, version and formats but not contradict them, and a rule id
+given twice is an error.
+
 A rule has these fields:
 
 | Field | What it holds |
 | --- | --- |
 | `id` | Unique, beginning with the pack's name and a dot |
 | `title` | What the rule asks, as a statement |
+| `group` | Optional: the group of the library it belongs to, which a run can be limited to |
+| `subgroup` | Optional: the subgroup within its group |
+| `status` | `active` (the default: it runs), `inactive` (kept, not run, its id never reused) or `development` (runs only when a run asks for it) |
 | `severity` | `info`, `warning` or `error` |
 | `category` | `file`, `naming`, `structure`, `header`, `data` or `business` |
 | `dimension` | `completeness`, `validity`, `consistency`, `conformity`, `uniqueness`, `accuracy` or `integrity` |
@@ -103,9 +196,10 @@ A check on columns names them, or selects them with `$first`, `$numeric`,
 | --- | --- |
 | `file_path` | The file judged |
 | `version` | The format version the file declares |
-| `rule_id`, `pack`, `title` | The rule |
+| `rule_id`, `pack`, `group`, `subgroup`, `title` | The rule, and where it sits in the library |
 | `category`, `dimension` | What the rule looks at, and what it measures |
 | `severity` | How much a failure matters, after any override |
+| `status` | The rule's status |
 | `outcome` | `pass`, `fail`, `not_applicable` or `not_evaluated` |
 | `failures`, `checked` | How many things failed the rule, of how many it looked at, where it counts them |
 | `observed`, `expected` | What was found and what the rule expected, in a few words |

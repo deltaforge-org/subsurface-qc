@@ -5,12 +5,14 @@
 # core.structure.readable. The traces are not read by default: a volume is
 # judged by its headers and by the count of traces its size states.
 pack: segy
+group: 'SEG-Y'
 version: '1'
 title: SEG-Y seismic
 description: >
   The revision a file declares, and the binary and textual header fields
   the standard requires.
 formats: [segy]
+subgroup: 'Binary header'
 rules:
   - id: segy.structure.revision
     title: The file declares a published SEG-Y revision
@@ -55,14 +57,3 @@ rules:
       kind: header_field_in
       field: { section: binary header, name: measurement_system }
       in: [1, 2]
-
-  - id: segy.header.textual_cards
-    title: The textual header is written as card images
-    severity: info
-    category: header
-    dimension: conformity
-    reference: SEG-Y rev 1, textual file header (40 card images, each beginning C)
-    check:
-      kind: header_field_matches
-      field: { section: textual header, line: 1 }
-      pattern: '^C\s*0?1(\s|$)'

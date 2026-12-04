@@ -1,0 +1,18 @@
+# What RP66 asks of a DLIS file's origin, and that its frames read.
+pack: dlis
+group: 'DLIS'
+version: '1'
+title: DLIS well logs
+description: >
+  The version a file declares, the origin that says what the file is of,
+  and frames that read to their end.
+formats: [dlis]
+subgroup: 'Storage unit label'
+rules:
+  - id: dlis.structure.version_declared
+    title: The file declares its RP66 version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: API RP66 V1, storage unit label
+    check: { kind: version_declared }

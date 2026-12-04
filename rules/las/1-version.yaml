@@ -1,0 +1,79 @@
+# What the CWLS Log ASCII Standard asks of a LAS file, and what the LAS
+# reader read past instead of refusing.
+pack: las
+group: 'LAS'
+version: '1'
+title: LAS well logs
+description: >
+  The sections and fields the Log ASCII Standard requires, the agreement
+  between what the well section declares and what the log holds, and the
+  departures from the standard the reader tolerated.
+formats: [las]
+subgroup: '~Version section'
+rules:
+  - id: las.structure.version_declared
+    title: The file declares its LAS version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: CWLS LAS, ~Version section, VERS
+    remediation: Add a ~Version section with VERS first in the file, as the standard requires.
+    check: { kind: version_declared }
+
+  - id: las.structure.version
+    title: The file is of a published LAS version
+    severity: error
+    category: structure
+    dimension: conformity
+    reference: CWLS LAS 1.2, 2.0 and 3.0
+    check: { kind: version_in, versions: ['1.2', '2.0', '3.0'] }
+
+  - id: las.structure.sections
+    title: The file has its ~Version, ~Well and ~Curve sections
+    severity: error
+    category: structure
+    dimension: completeness
+    reference: CWLS LAS 1.2 and 2.0, required sections
+    versions: ['1.2', '2.0']
+    check:
+      kind: header_field_present
+      fields:
+        - { section: version }
+        - { section: well }
+        - { section: curve }
+      non_empty: false
+
+  - id: las.header.version_fields
+    title: The version section declares VERS and WRAP
+    severity: error
+    category: header
+    dimension: completeness
+    reference: CWLS LAS, ~Version section
+    check:
+      kind: header_field_present
+      fields:
+        - { section: version, name: VERS }
+        - { section: version, name: WRAP }
+
+  - id: las.header.wrap
+    title: WRAP is YES or NO
+    severity: warning
+    category: header
+    dimension: validity
+    reference: CWLS LAS, ~Version section, WRAP
+    check:
+      kind: header_field_in
+      field: { section: version, name: WRAP }
+      in: ['YES', 'NO']
+
+  - id: las.header.delimiter
+    title: A declared delimiter is SPACE, COMMA or TAB
+    severity: error
+    category: header
+    dimension: conformity
+    reference: CWLS LAS 3.0, ~Version section, DLM
+    versions: ['3.0']
+    check:
+      kind: header_field_in
+      field: { section: version, name: DLM }
+      in: [SPACE, COMMA, TAB]

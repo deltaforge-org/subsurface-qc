@@ -1,0 +1,78 @@
+# Pack las, subgroup ~Well section. The pack's title and description are in 1-version.yaml.
+pack: las
+formats: [las]
+group: 'LAS'
+subgroup: '~Well section'
+rules:
+  - id: las.well.index_range
+    title: The well section declares the start, stop, step and null of the log
+    severity: error
+    category: header
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Well Information section (STRT, STOP, STEP and NULL are required)
+    check:
+      kind: header_field_present
+      fields:
+        - { section: well, name: STRT }
+        - { section: well, name: STOP }
+        - { section: well, name: STEP }
+        - { section: well, name: NULL }
+
+  - id: las.well.identity
+    title: The well section names the company, well, field, location, service company and date
+    severity: warning
+    category: header
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Well Information section
+    check:
+      kind: header_field_present
+      fields:
+        - { section: well, name: COMP }
+        - { section: well, name: WELL }
+        - { section: well, name: FLD }
+        - { section: well, name: LOC }
+        - { section: well, name: SRVC }
+        - { section: well, name: DATE }
+
+  - id: las.well.uwi
+    title: The well has a unique identifier
+    severity: warning
+    category: header
+    dimension: completeness
+    description: A UWI or an API number that is blank, or equal to the declared NULL, is none.
+    reference: CWLS LAS 2.0, ~Well Information section, UWI or API
+    check:
+      kind: header_field_present
+      require: any
+      fields:
+        - { section: well, name: UWI }
+        - { section: well, name: API }
+      null_field: { section: well, name: NULL }
+
+  - id: las.well.region
+    title: The well section names the province, county, state or country
+    severity: warning
+    category: header
+    dimension: completeness
+    reference: CWLS LAS 2.0, ~Well Information section (PROV, or CNTY, STAT and CTRY)
+    versions: ['2.0']
+    check:
+      kind: header_field_present
+      require: any
+      fields:
+        - { section: well, name: PROV }
+        - { section: well, name: CNTY }
+        - { section: well, name: STAT }
+        - { section: well, name: CTRY }
+      null_field: { section: well, name: NULL }
+
+  - id: las.well.date
+    title: The log date is a date
+    severity: info
+    category: header
+    dimension: validity
+    reference: CWLS LAS 2.0, ~Well Information section, DATE
+    check:
+      kind: header_field_date
+      field: { section: well, name: DATE }
+      formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']

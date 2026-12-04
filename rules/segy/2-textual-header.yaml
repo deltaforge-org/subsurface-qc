@@ -1,0 +1,16 @@
+# Pack segy, subgroup Textual header. The pack's title and description are in 1-binary-header.yaml.
+pack: segy
+formats: [segy]
+group: 'SEG-Y'
+subgroup: 'Textual header'
+rules:
+  - id: segy.header.textual_cards
+    title: The textual header is written as card images
+    severity: info
+    category: header
+    dimension: conformity
+    reference: SEG-Y rev 1, textual file header (40 card images, each beginning C)
+    check:
+      kind: header_field_matches
+      field: { section: textual header, line: 1 }
+      pattern: '^C\s*0?1(\s|$)'

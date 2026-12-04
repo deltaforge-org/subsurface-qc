@@ -1,0 +1,13 @@
+# Pack dlis, subgroup File. The pack's title and description are in 1-storage-unit-label.yaml.
+pack: dlis
+formats: [dlis]
+group: 'DLIS'
+subgroup: 'File'
+rules:
+  - id: dlis.file.duplicate_content
+    title: No other file of the delivery has the same bytes
+    severity: warning
+    category: file
+    dimension: uniqueness
+    description: Only files of the same size are read to compare them.
+    check: { kind: unique_in_folder, by: content }

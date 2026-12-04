@@ -1,0 +1,12 @@
+# Pack dlis, subgroup Frames. The pack's title and description are in 1-storage-unit-label.yaml.
+pack: dlis
+formats: [dlis]
+group: 'DLIS'
+subgroup: 'Frames'
+rules:
+  - id: dlis.data.readable
+    title: The frame data reads to its end
+    severity: error
+    category: data
+    dimension: integrity
+    check: { kind: data_readable }

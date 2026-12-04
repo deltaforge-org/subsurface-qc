@@ -1,0 +1,21 @@
+# Pack las, subgroup File. The pack's title and description are in 1-version.yaml.
+pack: las
+formats: [las]
+group: 'LAS'
+subgroup: 'File'
+rules:
+  - id: las.file.duplicate_content
+    title: No other file of the delivery has the same bytes
+    severity: warning
+    category: file
+    dimension: uniqueness
+    description: Only files of the same size are read to compare them.
+    check: { kind: unique_in_folder, by: content }
+
+  - id: las.file.line_end
+    title: The last line ends with a line end
+    severity: info
+    category: file
+    dimension: integrity
+    description: A file whose last line has no line end may have been cut short.
+    check: { kind: ends_with_line_end }

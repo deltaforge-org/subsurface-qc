@@ -1,0 +1,16 @@
+# Pack core, subgroup Data. The pack's title and description are in 1-file.yaml.
+pack: core
+group: 'Every file'
+subgroup: 'Data'
+rules:
+  - id: core.data.rows
+    title: The file holds data
+    severity: error
+    category: data
+    dimension: completeness
+    description: >
+      The part of the file its format reads by default has at least one row.
+      A file that states how many rows it holds (a SEG-Y file its traces) is
+      not read to count them.
+    remediation: Deliver the file with its data, or say why it has none.
+    check: { kind: row_count, min: 1 }
