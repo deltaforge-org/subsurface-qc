@@ -16,7 +16,7 @@ subgroup: 'Images'
 rules:
   - id: geotiff.images.readable
     title: Every strip or tile of every image is present
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: TIFF 6.0, StripOffsets and StripByteCounts, TileOffsets and TileByteCounts

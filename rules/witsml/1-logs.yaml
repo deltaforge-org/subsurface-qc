@@ -15,12 +15,12 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    reference: WITSML 1.3.1.1, 1.4.1.1 and 2.0, the version attribute of the root element
-    check: { kind: version_in, versions: ['1.3.1.1', '1.4.1.1', '2.0'] }
+    reference: WITSML 1.3.1.1, 1.4.1.1, 2.0 and 2.1, the version of the root element
+    check: { kind: version_in, versions: ['1.3.1.1', '1.4.1.1', '2.0', '2.1'] }
 
   - id: witsml.logs.readable
     title: The data of every log reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: WITSML log object, logData

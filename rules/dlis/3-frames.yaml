@@ -6,7 +6,7 @@ subgroup: 'Frames'
 rules:
   - id: dlis.data.readable
     title: The frame data reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     check: { kind: data_readable }

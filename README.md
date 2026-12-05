@@ -18,7 +18,7 @@ public.
 
 | Path | What it is |
 | --- | --- |
-| `rules/<pack>/` | The rule library DeltaForge Subsurface QC ships with: a folder for each pack (`core`, `las`, `segy`, `dlis`), and in it a file for each subgroup |
+| `rules/<pack>/` | The rule library DeltaForge Subsurface QC ships with: a folder for each pack (`core` for every file, and one for each format), and in it a file for each subgroup |
 | `examples/rules/example.yaml` | An example of a business's own pack; every name and value in it is made up |
 | Releases | `subsurface-qc-<version>-linux-x64.tar.gz` and `subsurface-qc-<version>-windows-x64.zip`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
 
@@ -39,6 +39,18 @@ subsurface-qc check ./delivery --rules ./my-rules
 subsurface-qc check ./delivery --rules ./my-rules --format json --output findings.json
 ```
 
+Each file is checked as the format its content is, by the same signature
+table DISCOVER reads, so a renamed file is checked as what it is and
+`core.file.extension` reports its name. A file whose content carries no
+signature is taken by its extension, unless that extension is one an ordinary
+format shares (`.xml`, `.json`, `.ndjson`, `.txt`, `.dat`).
+
+On a terminal the report lists the files worst first, each with its verdict
+(`invalid`, `errors`, `warnings` or `valid`) and the rules that failed under
+it, and closes with a summary. A line on standard error shows how far the run
+is while it checks. Colour follows the terminal, `NO_COLOR` and `--color`; a
+file written with `--output` never has colour.
+
 A run can be the whole library, one group of it, one subgroup, or one test:
 
 ```sh
@@ -52,7 +64,7 @@ subsurface-qc check ./delivery --test las.structure.version
 | `subsurface-qc check <paths>` | Checks files, and the files of folders (the folders below them too, unless `--no-recurse`) |
 | `subsurface-qc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
 | `subsurface-qc rules list --as <format>` | Lists the rules a check of one format runs |
-| `subsurface-qc formats` | Lists the formats QC reads and the extensions a folder is listed for |
+| `subsurface-qc formats` | Lists the formats QC reads and the extensions that name them |
 
 `check` takes these options:
 
@@ -60,19 +72,21 @@ subsurface-qc check ./delivery --test las.structure.version
 | --- | --- |
 | `--rules <path>` | A rule file, or a folder read for every `.yaml`, `.yml` and `.json` file below it (its hidden folders, such as `.git` and `.github`, left out); give it more than once for more |
 | `--packs <names>` | The packs to run: `all` (the default), or pack names with commas between them |
-| `--as <format>` | Read every file as this format instead of by its extension |
+| `--as <format>` | Take only the files of this format. Without it, each file is of the format its content is (the signature table DISCOVER reads), or of the one its extension claims when the content carries no signature |
 | `--group <names>` | Only the rules of these groups, with commas between them |
 | `--subgroup <names>` | Only the rules of these subgroups (with `--group` too, a rule has to be in both) |
 | `--test <ids>` | Only these tests: rule ids, or the beginning of ids followed by `*`; a test named exactly runs whatever its status (`--include` is the same option) |
 | `--exclude <ids>` | Not these rules |
 | `--status <statuses>` | The rule statuses to run: `active` (the default), `inactive`, `development`, or `all` |
 | `--no-built-in` | Leave the built-in library out, so the run is only the packs of `--rules` (`rules check` and `rules list` take it too) |
-| `--min-severity` | Only the rules of this severity or above |
+| `--min-severity` | Only the rules of this severity or above: `info`, `warning`, `error` or `critical` |
+| `--set <name=value>` | Set a rule parameter for this run, by its full name, as `--set las.depth_tolerance=0.01`; give it more than once for more |
 | `--outcomes` | Only the findings of these outcomes |
 | `--examples <n>` | How many places a failing rule lists, from 0 to 1000 (5 by default) |
-| `--fail-on <severity>` | Exit with status 1 when a rule of this severity or above fails: `info`, `warning`, `error` (the default) or `never` |
+| `--fail-on <severity>` | Exit with status 1 when a rule of this severity or above fails: `info`, `warning`, `error` (the default), `critical` or `never` |
 | `--format <table, json or csv>` | A report to read (the default), or every finding as JSON or CSV |
 | `--output <file>` | Write to a file instead of standard output |
+| `--color <auto, always or never>` | Colour in the report: on a terminal (the default, unless `NO_COLOR` is set), always, or never |
 
 The exit status is 0 when no rule failed at or above `--fail-on`, 1 when one
 did, and 2 when the run could not be made (a path, an option or a rule pack
@@ -96,30 +110,30 @@ have been run against real deliveries.
 
 | Pack | For | Group, and its subgroups | What it holds |
 | --- | --- | --- | --- |
-| `core` | every format | Every file: File, Naming, Structure, Data | The file is not empty, has the extension of its format, has a portable name, has no namesake in the delivery, reads as its format and holds data |
+| `core` | every format | Every file: File, Naming, Structure, Data | The file is not empty (critical), has the extension of the format its content is, has a portable name, has no namesake in the delivery, reads as its format (critical) and holds data |
 | `las` | LAS 1.2, 2.0 and 3.0 | LAS: ~Version section, ~Well section, ~Curve section, ~A section, File | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
 | `segy` | SEG-Y | SEG-Y: Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
-| `dlis` | DLIS (API RP66 V1) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set naming the well, field and company, frames that read to their end, and no duplicate files |
-| `segd` | SEG-D rev 1 to 3 | SEG-D: General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks and scan types a revision requires, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
+| `dlis` | DLIS (API RP66 V1 and V2) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set, the well, field and company named (in the ORIGIN in V1, in the DLIS-CONTEXT object in V2), frames that read to their end, and no duplicate files |
+| `segd` | SEG-D rev 1 to 3 | SEG-D: General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks revision 3 requires, at least one scan type, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
 | `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | P1 navigation: Positions | A line name and point number on every position, latitudes and longitudes within range, a day of the year and a valid time of day |
 | `bingrid` | IOGP P6/11 | P6/11 bin grid: Format, Positions | The declared format version, bin grid and map coordinates on every position, a header that says which is which, defined perimeter segment methods, and no position given twice |
 | `p2nav` | IOGP P2/11 | P2/11 positioning: Format | The declared format version, and records that read to their end |
 | `lis` | LIS-79 | LIS: Frames | Frames that read to their end, a depth that runs one way, and curves that declare their units |
-| `witsml` | WITSML 1.3.1.1, 1.4.1.1 and 2.0 | WITSML: Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
+| `witsml` | WITSML 1.3.1.1, 1.4.1.1, 2.0 and 2.1 | WITSML: Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
 | `resqml` | RESQML 2.0.1 and 2.2 | RESQML: Objects | A published version, canonical and unique uuids, and a citation title, originator and creation time on every object |
 | `zmap` | ZMAP+ | ZMAP+: Header, Nodes | More than one row and column, a valid field width, nodes starting in column 1, an X and a Y extent the right way round, and a node block that reads |
 | `irap` | Irap binary and ASCII | Irap surface: Surface | A Y increment that is not negative, and nodes that read |
 | `rmswell` | RMS well | RMS well: Well | Format version 1.0, a well head that names and places the well, and samples that read |
 | `zgy` | ZGY | ZGY: Traces | Bricks that decode, and one trace for each inline and crossline |
 | `sgz` | SGZ | SGZ: Traces | Compressed blocks that decode |
-| `vds` | VDS | VDS: Traces | Chunks that decode, and one trace for each inline and crossline |
-| `ags4` | AGS4 | AGS4: File, Groups, Names and types, References | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row), group and heading names of the AGS4 form, AGS4 data types, every unit, data type and pick-list value listed in its group, and the record link delimiter and concatenator |
-| `grdecl` | ECLIPSE GRDECL | GRDECL: Cells | Cells that read, the corner-point geometry, and porosity, net-to-gross, permeability and active cell values within range |
-| `roff` | ROFF binary and ASCII | ROFF: Cells, Tags | The version tag, cells that read, porosity, net-to-gross and permeability within range, a file type of grid or parameter, and corner splits of 1, 2, 4 or 8 |
+| `vds` | VDS | VDS: Traces | Chunks that decode, every trace read to its end |
+| `ags4` | AGS4 | AGS4: File, Groups, Names and types, References | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row) in an AGS4 edition, group and heading names of the AGS4 form, AGS4 data types, every unit, data type and pick-list value listed in its group, and the record link delimiter and concatenator |
+| `grdecl` | ECLIPSE GRDECL | GRDECL: Cells | Cells that read, no keyword that changes arrays after the file writes them, porosity, net-to-gross, permeability and active cell values within range, and (inactive, for a delivery that requires it) the corner-point geometry in every file |
+| `roff` | ROFF binary and ASCII | ROFF: Cells, Tags | The version tag, cells that read, porosity, net-to-gross and permeability within range, a file type RMS writes, and corner splits of 1, 2, 4 or 8 |
 | `eclipse` | ECLIPSE binary output | ECLIPSE output: Grid, Summary specification, Initial properties | Arrays that read, the keywords an EGRID and an SMSPEC are built from, MAPUNITS and GRIDUNIT of METRES, FEET or CM, and INIT porosity, net-to-gross and permeability within range |
 | `eclipsedeck` | ECLIPSE input deck | ECLIPSE deck: Sections | Records that read, the RUNSPEC, GRID, PROPS, SOLUTION and SCHEDULE sections of a .DATA deck, keywords of up to eight characters, and the unit system given in RUNSPEC |
 | `shapefile` | ESRI Shapefile | Shapefile: Features | Shapes and attribute records that read, and no record left marked deleted |
-| `geotiff` | GeoTIFF and BigTIFF | GeoTIFF: Images, Cloud optimised, Georeferencing | Strips or tiles all present, a positive pixel scale, EPSG codes in range, a GeoKeyDirectory and a tie to model space, and (as information) tiled images with square tiles |
+| `geotiff` | GeoTIFF and BigTIFF | GeoTIFF: Images, Cloud optimised, Georeferencing | Strips or tiles all present, a positive pixel scale, EPSG codes in range, a GeoKeyDirectory and a tie to model space, and (inactive, for a delivery that requires cloud optimised files) tiled images with square tiles |
 
 The library holds only what follows from a published standard or from the
 file's own declarations. Naming conventions, curve lists and plausible ranges
@@ -164,13 +178,33 @@ rules:
 overrides:
   - rule: core.file.name_characters
     severity: error
+  - parameter: las.depth_tolerance
+    value: 0.01
 ```
 
 A pack has a `pack` name, and every rule id in it begins with that name and a
 dot. It may also have a `version`, a `title`, a `description`, the `formats`
 it is for (every format when there are none), `vocabularies` (named lists of
-values a check can refer to), its `rules` and its `overrides`. An override
-names a `rule` of any pack and gives it a new `severity`, or `enabled: false`.
+values a check can refer to), `parameters`, its `rules` and its `overrides`. An
+override names a `rule` of any pack and gives it a new `severity`, or
+`enabled: false`; or it names a `parameter` of any pack and gives it a `value`.
+
+A parameter is a value a pack's rules read by name, so a business sets its
+tolerances without copying the rules that use them. A pack declares it with
+a default:
+
+```yaml
+parameters:
+  depth_tolerance:
+    default: 0.001
+    description: How far the first and last index values may be from STRT and STOP
+```
+
+and a check reads it as a whole value, `'${depth_tolerance}'` in its own pack
+or `'${las.depth_tolerance}'` in another. A run's value (`--set`, or SSQC's
+`PARAMETERS`) wins over an override, which wins over the default. A name no
+pack declares is an error wherever it is written, so a misspelt setting never
+silently does nothing.
 
 A pack can be spread over several files, each with the same `pack` name, so a
 library keeps `rules/las/1-version.yaml` and `rules/las/4-data.yaml` as one
@@ -188,7 +222,7 @@ A rule has these fields:
 | `group` | Optional: the group of the library it belongs to, which a run can be limited to |
 | `subgroup` | Optional: the subgroup within its group |
 | `status` | `active` (the default: it runs), `inactive` (kept, not run, its id never reused) or `development` (runs only when a run asks for it) |
-| `severity` | `info`, `warning` or `error` |
+| `severity` | `info`, `warning`, `error` or `critical`: a critical rule that fails makes the file invalid |
 | `category` | `file`, `naming`, `structure`, `header`, `data` or `business` |
 | `dimension` | `completeness`, `validity`, `consistency`, `conformity`, `uniqueness`, `accuracy` or `integrity` |
 | `description` | Optional: what the rule is about |
@@ -258,6 +292,7 @@ check:
 | --- | --- |
 | `file_path` | The file judged |
 | `version` | The format version the file declares |
+| `verdict` | The file's verdict, on each of its rows: `invalid` when a critical rule failed, then `errors`, `warnings` or `valid` |
 | `rule_id`, `pack`, `group`, `subgroup`, `title` | The rule, and where it sits in the library |
 | `category`, `dimension` | What the rule looks at, and what it measures |
 | `severity` | How much a failure matters, after any override |
@@ -268,6 +303,12 @@ check:
 | `message` | Why the rule came to its outcome |
 | `examples` | The first places it failed: a row, a line, a column or a field |
 | `reference`, `remediation` | From the rule |
+
+Not every rule is equal. A file is as good as its worst failure: `invalid`
+when a critical rule failed (the file is empty, not readable as its format,
+or its data does not read to its end), `errors` when an error rule did, then
+`warnings`, or `valid`. A rule that does not apply or could not be run says
+nothing against a file.
 
 `not_applicable` means the rule does not apply to the file: another version,
 another kind of file, or a field or column the file does not have.

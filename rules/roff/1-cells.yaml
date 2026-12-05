@@ -20,7 +20,7 @@ rules:
 
   - id: roff.cells.readable
     title: Every cell reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: The dimensions, corner lines and z values of a grid, and each parameter's array, have the sizes the dimensions call for.

@@ -16,7 +16,7 @@ subgroup: 'Frames'
 rules:
   - id: lis.frames.readable
     title: Every frame reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: LIS-79, data records and the data format specification record

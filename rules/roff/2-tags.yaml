@@ -9,7 +9,7 @@ subgroup: 'Tags'
 status: development
 rules:
   - id: roff.tags.file_type
-    title: The file says it is a grid or a parameter file
+    title: The file says which kind of RMS file it is
     severity: warning
     category: header
     dimension: validity
@@ -17,7 +17,7 @@ rules:
     check:
       kind: value_in
       columns: [text]
-      in: [grid, parameter]
+      in: [grid, parameter, surface, points, polygons, well]
       part: { long_form: 'true' }
       where: [{ column: tag, in: [filedata] }, { column: tag_key, in: [filetype] }]
 

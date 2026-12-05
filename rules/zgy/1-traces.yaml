@@ -15,7 +15,7 @@ subgroup: 'Traces'
 rules:
   - id: zgy.traces.readable
     title: Every trace reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: Every brick the lookup table points to lies inside the file and decodes.

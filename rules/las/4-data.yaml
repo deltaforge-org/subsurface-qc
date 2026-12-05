@@ -3,10 +3,17 @@ pack: las
 formats: [las]
 group: 'LAS'
 subgroup: '~A section'
+parameters:
+  depth_tolerance:
+    default: 0.001
+    description: >
+      How far the first and last index values may be from STRT and STOP, in
+      the index's own unit. Writers round the header a few ten-thousandths
+      away from the data; a business that wants an exact match sets 0.
 rules:
   - id: las.data.readable
     title: The log data reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     check: { kind: data_readable }
@@ -115,6 +122,7 @@ rules:
       column: $first
       end: first
       field: { section: well, name: STRT }
+      tolerance: '${depth_tolerance}'
 
   - id: las.data.stop
     title: The last index value is the declared stop
@@ -127,3 +135,4 @@ rules:
       column: $first
       end: last
       field: { section: well, name: STOP }
+      tolerance: '${depth_tolerance}'

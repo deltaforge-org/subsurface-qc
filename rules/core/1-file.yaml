@@ -16,7 +16,7 @@ subgroup: 'File'
 rules:
   - id: core.file.not_empty
     title: The file is not empty
-    severity: error
+    severity: critical
     category: file
     dimension: completeness
     remediation: Deliver the file again; an empty file is a transfer that did not finish.

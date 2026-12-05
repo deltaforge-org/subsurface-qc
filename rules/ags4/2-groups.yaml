@@ -27,6 +27,7 @@ rules:
     category: structure
     dimension: completeness
     reference: AGS4 rule 14
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: TRAN }
 
   - id: ags4.groups.tran_one_row
@@ -35,6 +36,7 @@ rules:
     category: data
     dimension: validity
     reference: AGS4 rule 14
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: row_count, min: 1, max: 1, part: { group: TRAN } }
 
   - id: ags4.groups.unit
@@ -43,6 +45,7 @@ rules:
     category: structure
     dimension: completeness
     reference: AGS4 rule 15
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: UNIT }
 
   - id: ags4.groups.type
@@ -51,4 +54,5 @@ rules:
     category: structure
     dimension: completeness
     reference: AGS4 rule 17
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: TYPE }

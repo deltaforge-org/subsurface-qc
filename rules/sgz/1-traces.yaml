@@ -11,7 +11,7 @@ subgroup: 'Traces'
 rules:
   - id: sgz.traces.readable
     title: Every trace reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: The compressed data starts after the header blocks the file declares, and every block of it decodes.

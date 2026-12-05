@@ -84,19 +84,6 @@ rules:
       min: 0
       max: 60
 
-  - id: segd.header.general_blocks
-    title: The record has the general header blocks its revision requires
-    severity: error
-    category: header
-    dimension: completeness
-    description: Revisions 1 and 2 require general header blocks 1 and 2.
-    reference: SEG-D general header block 1 byte 12 (additional blocks)
-    versions: ['1.0', '2.0', '2.1']
-    check:
-      kind: header_field_range
-      field: { section: general header, name: general_header_blocks }
-      min: 2
-
   - id: segd.header.general_blocks_rev3
     title: A revision 3 record has general header blocks 1 to 3
     severity: error

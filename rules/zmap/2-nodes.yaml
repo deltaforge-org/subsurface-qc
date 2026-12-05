@@ -7,7 +7,7 @@ status: development
 rules:
   - id: zmap.nodes.readable
     title: The node block reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: Every line of nodes is whole fields of the declared width, and the grid gets the nodes its rows and columns call for.

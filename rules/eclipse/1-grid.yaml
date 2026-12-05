@@ -20,7 +20,7 @@ subgroup: 'Grid'
 rules:
   - id: eclipse.arrays.readable
     title: Every keyword array reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: ECLIPSE binary output, keyword header and data records
