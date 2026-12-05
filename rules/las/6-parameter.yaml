@@ -1,0 +1,109 @@
+# Pack las, subgroup ~Parameter section. The pack's title and description are in 1-version.yaml.
+#
+# The elevations of a well agree with one another, and its lengths are ones a
+# well can have. These rules take their bounds from the PPDM Rules Library
+# rules that OSDU data-definitions publishes (Apache License 2.0). EGL, EKB
+# and EDF are the mnemonics LAS files commonly write for the ground level,
+# kelly bushing and drill floor elevations; the CWLS LAS standard does not
+# define them, so the rules apply to the files that write them. EREF and DREF
+# are LAS 3.0's own.
+pack: las
+formats: [las]
+group: 'LAS'
+subgroup: '~Parameter section'
+rules:
+  - id: las.parameter.lengths_believable
+    title: Every length in the parameter section is within what a well can reach
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      Every parameter section field with a unit of length (a total depth, an
+      elevation, a casing depth), converted to metres from the unit it
+      declares, is at most max_length (15,240 m, 50,000 ft). A field in
+      another unit, or none, is not judged; a value equal to the declared
+      NULL is no value.
+    reference: >
+      PPDM Rules Library rule 66 (a well's total depth is less than 50,000 ft
+      or 15,240 m), as OSDU data-definitions publishes it (DataQualityRule
+      PPDM.WellTotalDepthIsReasonable)
+    remediation: Check that each length is written in the unit the field declares.
+    check:
+      kind: header_field_range
+      field: { section: parameter }
+      max: '${max_length}'
+      unit: m
+      null_field: { section: well, name: NULL }
+
+  - id: las.parameter.ground_below_kelly_bushing
+    title: The ground level is below the kelly bushing
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      EGL is less than EKB, each in the unit it declares. A ground level
+      above the kelly bushing is most often the two swapped, or an offshore
+      water depth written as a positive elevation. A file that writes only one
+      of them, or the declared NULL for either, is not judged.
+    reference: >
+      PPDM Rules Library rule 95 (the ground elevation is less than the kelly
+      bushing elevation), as OSDU data-definitions publishes it
+      (DataQualityRule PPDM.WellGroundLevelLessThanKellyBushing)
+    remediation: Check EGL and EKB; an offshore seabed is written as a negative elevation.
+    check:
+      kind: header_fields_compare
+      left: { name: EGL }
+      compare: less
+      right: { name: EKB }
+      null_field: { section: well, name: NULL }
+
+  - id: las.parameter.ground_below_drill_floor
+    title: The ground level is below the drill floor
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      EGL is less than EDF, each in the unit it declares. A file that writes
+      only one of them, or the declared NULL for either, is not judged.
+    reference: >
+      PPDM Rules Library rule 95 (the ground elevation is less than the kelly
+      bushing elevation), as OSDU data-definitions publishes it
+      (DataQualityRule PPDM.WellGroundLevelLessThanKellyBushing), held to the
+      drill floor, which stands on the rig as the kelly bushing does
+    remediation: Check EGL and EDF; an offshore seabed is written as a negative elevation.
+    check:
+      kind: header_fields_compare
+      left: { name: EGL }
+      compare: less
+      right: { name: EDF }
+      null_field: { section: well, name: NULL }
+
+  - id: las.parameter.ground_below_depth_reference
+    title: The ground level is below a depth reference on the rig
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      Where DREF says the depths are measured from the kelly bushing, the
+      drill floor or the rotary table, EGL is less than EREF, the elevation of
+      that reference. A casing bowl may sit below the ground in a cellar, so a
+      file measured from one is not judged.
+    reference: >
+      CWLS LAS 3.0, ~Parameter section, DREF (Depth Reference) and EREF
+      (Elevation of Depth Reference); PPDM Rules Library rule 95, as OSDU
+      data-definitions publishes it (DataQualityRule
+      PPDM.WellGroundLevelLessThanKellyBushing)
+    remediation: Check EGL, DREF and EREF.
+    when:
+      header: { name: DREF }
+      in: [KB, DF, RT]
+    check:
+      kind: header_fields_compare
+      left: { name: EGL }
+      compare: less
+      right: { name: EREF }
+      null_field: { section: well, name: NULL }

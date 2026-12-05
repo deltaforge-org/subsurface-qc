@@ -3,6 +3,21 @@ pack: las
 formats: [las]
 group: 'LAS'
 subgroup: '~Well section'
+parameters:
+  earliest_date:
+    default: '1900-01-01'
+    description: >
+      The first day a log date may be, written YYYY-MM-DD. The PPDM Rules
+      Library holds a well's dates to 1900 and later; a business that keeps
+      older records sets an earlier day.
+  max_length:
+    default: 15240
+    description: >
+      The most a depth or an elevation in the well and parameter sections may
+      be, in metres, whatever unit the file writes it in. 15,240 m is 50,000
+      ft, the bound the PPDM Rules Library puts on a well's total depth: a
+      larger number is most often feet, or tenths of an inch, written as
+      metres.
 rules:
   - id: las.well.index_range
     title: The well section declares the start, stop, step and null of the log
@@ -76,3 +91,51 @@ rules:
       kind: header_field_date
       field: { section: well, name: DATE }
       formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+
+  - id: las.well.date_believable
+    title: The log date is not in the future, nor before the earliest day allowed
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      A log dated after the day it is checked, or before earliest_date (1900
+      unless a run sets it), was dated wrong. Today allows a day either side
+      of the day of the run, for a file
+      written in another time zone. A DATE that is not a date at all is
+      las.well.date's to report, not this rule's.
+    reference: >
+      PPDM Rules Library rules 145 and 146 (a well's spud date is after 1900
+      and not after the current date), as OSDU data-definitions publishes them
+      (DataQualityRule PPDM.WellSpudDateLaterThan1900 and
+      PPDM.WellSpudDateIsReasonable), held here to the log date
+    remediation: Write the date the log was run as DATE.
+    check:
+      kind: header_field_date
+      field: { section: well, name: DATE }
+      formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+      earliest: '${earliest_date}'
+      latest: today
+
+  - id: las.well.lengths_believable
+    title: Every depth in the well section is within what a well can reach
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      STRT, STOP, STEP and every other well section field with a unit of
+      length, converted to metres from the unit it declares, is at most
+      max_length (15,240 m, 50,000 ft). A field in another unit, or none, is
+      not judged; a value equal to the declared NULL is no value.
+    reference: >
+      PPDM Rules Library rule 66 (a well's total depth is less than 50,000 ft
+      or 15,240 m), as OSDU data-definitions publishes it (DataQualityRule
+      PPDM.WellTotalDepthIsReasonable)
+    remediation: Check that each depth is written in the unit the field declares.
+    check:
+      kind: header_field_range
+      field: { section: well }
+      max: '${max_length}'
+      unit: m
+      null_field: { section: well, name: NULL }
