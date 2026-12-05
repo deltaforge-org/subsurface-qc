@@ -1,0 +1,78 @@
+# Pack ukooa, subgroup Header. The pack's title and description are in 1-positions.yaml.
+#
+# UKOOA P1/90 makes header record types 0100 to 0800 and 1200 to 2000
+# mandatory for every survey, "even if a N/A entry is required" (P1/90, 28 June
+# 1990, header records). The client (H0300) and the geophysical contractor
+# (H0400) are two of them, and the PPDM Rules Library asks the same of a
+# seismic survey (its rules 27 and 28, which OSDU data-definitions publishes
+# under the Apache License 2.0). The header is read through the reader's
+# records view, a row for each record that is not a position, its record type
+# in `record` and the details (columns 33 to 80) in `value`.
+pack: ukooa
+formats: [ukooa]
+group: 'P1 navigation'
+status: development
+subgroup: 'Header'
+rules:
+  - id: ukooa.header.present
+    title: The file holds its header records
+    severity: error
+    category: structure
+    dimension: completeness
+    versions: [p190]
+    description: >
+      A P1/90 file with no records besides its positions has no header to say
+      what survey, datum and projection the positions are of.
+    reference: >
+      UKOOA P1/90 (1990), header record types 0100 to 0800 and 1200 to 2000
+      are mandatory for all surveys
+    remediation: Deliver the file with its header records.
+    check: { kind: part_present, part: records }
+
+  - id: ukooa.header.client
+    title: The header names the client
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      An H0300 record whose details name the client: not blank, and not N/A.
+    reference: >
+      UKOOA P1/90 (1990), header record H0300, Details of client, mandatory
+      for all surveys; PPDM Rules Library rule 28 (the seismic survey client
+      company is not null), as OSDU data-definitions publishes it
+      (DataQualityRule PPDM.SeismicAcquisitionClientCompanyDefined)
+    remediation: Name the client in an H0300 record.
+    check:
+      kind: row_count
+      min: 1
+      part: { records: 'true' }
+      where:
+        - { column: record, in: [H0300] }
+        - { column: value, pattern: '\S' }
+        - { column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN'] }
+
+  - id: ukooa.header.contractor
+    title: The header names the geophysical contractor
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      An H0400 record whose details name the geophysical contractor that
+      acquired the survey: not blank, and not N/A.
+    reference: >
+      UKOOA P1/90 (1990), header record H0400, Details of geophysical
+      contractor, mandatory for all surveys; PPDM Rules Library rule 27 (the
+      company that conducted a seismic survey is not null), as OSDU
+      data-definitions publishes it (DataQualityRule
+      PPDM.SeismicAcquisitionSurveyingCompanyDefined)
+    remediation: Name the geophysical contractor in an H0400 record.
+    check:
+      kind: row_count
+      min: 1
+      part: { records: 'true' }
+      where:
+        - { column: record, in: [H0400] }
+        - { column: value, pattern: '\S' }
+        - { column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN'] }
