@@ -14,6 +14,7 @@ rules:
     category: data
     dimension: consistency
     reference: AGS4 rule 15
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [unit]
@@ -25,6 +26,7 @@ rules:
     category: data
     dimension: consistency
     reference: AGS4 rule 17
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [data_type]
@@ -39,6 +41,7 @@ rules:
       A value of type PA is looked up among every ABBR_CODE; the heading it is
       defined for is not compared.
     reference: AGS4 rule 16
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [text]
@@ -51,6 +54,7 @@ rules:
     category: header
     dimension: completeness
     reference: AGS4 rules 11a and 11b, TRAN_DLIM and TRAN_RCON
+    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: column_present
       columns: [TRAN_DLIM, TRAN_RCON]

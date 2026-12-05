@@ -16,7 +16,7 @@ subgroup: 'Sections'
 rules:
   - id: eclipsedeck.items.readable
     title: Every keyword's records read to their end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: ECLIPSE keyword syntax (records closed by /, n*value repeats)

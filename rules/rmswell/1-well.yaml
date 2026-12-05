@@ -34,7 +34,7 @@ rules:
 
   - id: rmswell.data.readable
     title: Every sample reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: Every sample line has X, Y, Z and a value for every log the head defines.

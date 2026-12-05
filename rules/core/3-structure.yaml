@@ -5,7 +5,7 @@ subgroup: 'Structure'
 rules:
   - id: core.structure.readable
     title: The file reads as its format
-    severity: error
+    severity: critical
     category: structure
     dimension: integrity
     remediation: >

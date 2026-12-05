@@ -4,24 +4,17 @@ group: 'VDS'
 version: '1'
 title: VDS seismic volumes
 description: >
-  Chunks that decode, and one trace for each inline and crossline.
+  Chunks that decode, every trace read to its end.
 formats: [vds]
 status: development
 subgroup: 'Traces'
 rules:
   - id: vds.traces.readable
     title: Every trace reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: Every chunk's data block descriptor decodes and its data is present.
     reference: VDS volume data layout, layers and chunks
     check: { kind: data_readable }
 
-  - id: vds.traces.unique
-    title: No two traces share an inline and a crossline
-    severity: warning
-    category: data
-    dimension: uniqueness
-    reference: VDS volume data layout, axis descriptors
-    check: { kind: unique, columns: [inline, crossline] }

@@ -13,7 +13,7 @@ subgroup: 'Features'
 rules:
   - id: shapefile.features.readable
     title: Every shape and its attribute record read to their end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: ESRI Shapefile technical description (July 1998), main file records; dBASE records

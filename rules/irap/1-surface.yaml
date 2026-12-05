@@ -24,7 +24,7 @@ rules:
 
   - id: irap.nodes.readable
     title: The nodes read to their end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: The file holds the columns by rows nodes its header declares.

@@ -17,19 +17,35 @@ subgroup: 'Cells'
 rules:
   - id: grdecl.cells.readable
     title: Every cell reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     description: Every keyword's data, with its n*value repeats, gives the values its grid calls for.
     reference: ECLIPSE keyword syntax, GRID section keywords
     check: { kind: data_readable }
 
+  - id: grdecl.cells.operations
+    title: No keyword changes the arrays after the file writes them
+    severity: warning
+    category: structure
+    dimension: consistency
+    description: >
+      MULTIPLY, COPY, ADD, EQUALS, a BOX and the like change arrays after the
+      file writes them, so the values the other rules check are as written,
+      not as the model has them.
+    reference: ECLIPSE GRID and EDIT sections, the operation keywords
+    check: { kind: reader_note, note: grdecl.operations_not_applied }
+
   - id: grdecl.cells.geometry
     title: The file carries the corner-point geometry
+    status: inactive
     severity: info
     category: structure
     dimension: completeness
-    description: COORD and ZCORN for the grid SPECGRID declares. A file of properties alone has none, by design.
+    description: >
+      COORD and ZCORN for the grid SPECGRID declares. A file of properties alone
+      has none, by design, so the rule is for a delivery that requires every
+      GRDECL file to carry its own geometry, which turns it on.
     reference: ECLIPSE GRID section, SPECGRID, COORD and ZCORN
     check: { kind: part_present, part: geometry }
 

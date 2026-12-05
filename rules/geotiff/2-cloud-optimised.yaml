@@ -7,7 +7,9 @@ pack: geotiff
 formats: [geotiff]
 group: 'GeoTIFF'
 subgroup: 'Cloud optimised'
-status: development
+# Inactive: a striped GeoTIFF is a valid GeoTIFF. A delivery that requires
+# cloud optimised files turns these rules on.
+status: inactive
 rules:
   - id: geotiff.cog.tiled
     title: Every image is organised in tiles

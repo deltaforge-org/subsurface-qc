@@ -28,7 +28,7 @@ rules:
 
   - id: p2nav.data.readable
     title: Every record reads to its end
-    severity: error
+    severity: critical
     category: data
     dimension: integrity
     reference: IOGP P2/11 record layout

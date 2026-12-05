@@ -16,31 +16,37 @@ rules:
       non_empty: false
 
   - id: dlis.header.well_name
-    title: The origin names the well
+    title: The file names the well
     severity: warning
     category: header
     dimension: completeness
-    reference: API RP66 V1, ORIGIN set, WELL-NAME
+    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
+    reference: API RP66 V1, ORIGIN set, WELL-NAME; RP66 V2, DLIS-CONTEXT object
     check:
       kind: header_field_present
-      fields: [{ section: ORIGIN, name: WELL-NAME }]
+      fields: [{ section: ORIGIN, name: WELL-NAME }, { section: DLIS-CONTEXT, name: WELL-NAME }]
+      require: any
 
   - id: dlis.header.field_name
-    title: The origin names the field
+    title: The file names the field
     severity: info
     category: header
     dimension: completeness
-    reference: API RP66 V1, ORIGIN set, FIELD-NAME
+    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
+    reference: API RP66 V1, ORIGIN set, FIELD-NAME; RP66 V2, DLIS-CONTEXT object
     check:
       kind: header_field_present
-      fields: [{ section: ORIGIN, name: FIELD-NAME }]
+      fields: [{ section: ORIGIN, name: FIELD-NAME }, { section: DLIS-CONTEXT, name: FIELD-NAME }]
+      require: any
 
   - id: dlis.header.company
-    title: The origin names the company
+    title: The file names the company
     severity: info
     category: header
     dimension: completeness
-    reference: API RP66 V1, ORIGIN set, COMPANY
+    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
+    reference: API RP66 V1, ORIGIN set, COMPANY; RP66 V2, DLIS-CONTEXT object
     check:
       kind: header_field_present
-      fields: [{ section: ORIGIN, name: COMPANY }]
+      fields: [{ section: ORIGIN, name: COMPANY }, { section: DLIS-CONTEXT, name: COMPANY }]
+      require: any
