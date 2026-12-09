@@ -1,0 +1,533 @@
+// DeltaForge Subsurface QC on Azure: the QC service on Container Apps.
+//
+// The Azure Marketplace offer's template (compiled to mainTemplate.json beside
+// createUiDefinition.json by deploy/azure/package-marketplace.sh at the
+// repository's root, plan subsurface-qc) and the template a business deploys
+// itself; terraform/ is the same deployment for Terraform. Into a resource
+// group:
+//   - a Log Analytics workspace and a Container Apps environment that sends it
+//     the service's lines;
+//   - a user-assigned managed identity, the one identity the service runs as:
+//     it reads the deliveries, writes the asynchronous checks, and pulls the
+//     image from a private registry when one is named without a password;
+//   - an ADLS Gen2 storage account that takes no shared key, with a container
+//     `deliveries` (a root checks may read) and a container `qc-results` (where
+//     asynchronous checks are kept), and a lifecycle rule that deletes the
+//     checks after `resultsRetentionDays`;
+//   - the container app: the service's configuration written from these
+//     parameters and mounted with the callers' tokens as files, its probes, and
+//     an HTTP and a CPU scale rule.
+//
+// The configuration is the template's, mounted at /mnt/subsurface-qc: an
+// image's own /etc/subsurface-qc/service.yaml is not read. With no `rules` the
+// service runs the built-in library alone, as the published image is; an image
+// built FROM it with your rules (examples/service/Dockerfile) names them in
+// `rules`. See README.md.
+
+@description('Location for all resources.')
+param location string = resourceGroup().location
+
+@description('Short prefix for resource names: the container app is named so. Lowercase letters and digits.')
+@minLength(3)
+@maxLength(16)
+param namePrefix string = 'subsurfaceqc'
+
+@description('The Subsurface QC container image. Defaults to the published public image; an image built FROM it carries your rules.')
+param image string = 'ghcr.io/deltaforge-org/subsurface-qc:latest'
+
+@description('Private registry login server (e.g. <acr>.azurecr.io). Leave empty to pull the public image.')
+param registryServer string = ''
+
+@description('Private registry username. Only with registryPassword; leave both empty to pull with the app\'s managed identity.')
+param registryUsername string = ''
+
+@description('Private registry password or token. Leave empty to pull with the app\'s managed identity (AcrPull).')
+@secure()
+param registryPassword string = ''
+
+@description('Resource id of the Azure Container Registry of registryServer, when it is pulled by identity: the template grants the app\'s identity AcrPull on it. Empty when the grant is made otherwise.')
+param registryResourceId string = ''
+
+@description('Rule files or folders inside the image, as the configuration\'s rules key names them. Empty runs the built-in library alone.')
+param rules array = []
+
+@description('Who may call the service: tokens (the holders of a token) or none (anyone; only behind a gateway that authenticates its callers).')
+@allowed([
+  'tokens'
+  'none'
+])
+param auth string = 'tokens'
+
+@description('The tokens callers present, each at least 16 characters, with commas between them. With auth tokens and none given, the service refuses to start.')
+@secure()
+param tokens string = ''
+
+@description('Whether the service takes requests from outside the Container Apps environment.')
+param externalIngress bool = false
+
+@description('Address ranges (CIDR) the ingress takes requests from. Empty takes every address.')
+param allowedIpRanges array = []
+
+@description('More locations checks may read beside the deliveries container: abfss:// URLs of the accounts readStorageAccountIds grants.')
+param extraRoots array = []
+
+@description('Resource ids of storage accounts the app\'s identity may read (Storage Blob Data Reader), for extraRoots.')
+param readStorageAccountIds array = []
+
+@description('Who may write deliveries into the deliveries container (Storage Blob Data Contributor): objects of principalId and principalType (User, Group or ServicePrincipal).')
+param deliveryWriters array = []
+
+@description('Days an asynchronous check\'s document is kept after it was last written.')
+@minValue(1)
+@maxValue(36500)
+param resultsRetentionDays int = 30
+
+@description('The storage account\'s redundancy.')
+@allowed([
+  'Standard_LRS'
+  'Standard_ZRS'
+  'Standard_GRS'
+  'Standard_RAGRS'
+  'Standard_GZRS'
+  'Standard_RAGZRS'
+])
+param storageSku string = 'Standard_LRS'
+
+@description('More keys of the service\'s configuration (docs/service.md): max_runs, queue_seconds, run_seconds, max_files, jobs, max_queued, rules_refresh_seconds, rules_update, built_in, fetch. listen, rules, roots, auth, results and drain_seconds are the template\'s; max_runs is httpConcurrency unless given here.')
+param serviceSettings object = {}
+
+@description('Seconds a replica told to stop gives the checks it holds; the platform\'s grace period is 20 seconds more.')
+@minValue(0)
+@maxValue(580)
+param drainSeconds int = 20
+
+@description('vCPU for each replica (Consumption: 0.25-4).')
+param cpuCores string = '2.0'
+
+@description('Memory for each replica (e.g. 4Gi). Must pair with cpuCores.')
+param memory string = '4Gi'
+
+@description('The fewest replicas; at least 1, as a CPU scale rule never scales to zero.')
+@minValue(1)
+@maxValue(300)
+param minReplicas int = 1
+
+@description('The most replicas.')
+@minValue(1)
+@maxValue(300)
+param maxReplicas int = 5
+
+@description('Checks a replica runs at once (the configuration\'s max_runs), and the requests open at once per replica before another is added.')
+@minValue(1)
+@maxValue(1024)
+param httpConcurrency int = 2
+
+@description('Average processor use (percent) above which a replica is added.')
+@minValue(1)
+@maxValue(100)
+param cpuUtilization int = 70
+
+@description('Days Log Analytics keeps the service\'s lines.')
+@minValue(30)
+@maxValue(730)
+param logRetentionDays int = 30
+
+@description('Tags on every resource.')
+param tags object = {}
+
+// Built-in role definitions.
+var blobDataReaderRole = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
+var blobDataContributorRole = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+
+var configFolder = '/mnt/subsurface-qc'
+var storageName = '${take(namePrefix, 11)}${uniqueString(resourceGroup().id, namePrefix)}'
+var dfsHost = '${storageName}.dfs.${environment().suffixes.storage}'
+var deliveriesRoot = 'abfss://deliveries@${dfsHost}/'
+var resultsLocation = 'abfss://qc-results@${dfsHost}/checks/'
+var registryByIdentity = !empty(registryServer) && empty(registryPassword)
+var grantsRegistry = registryByIdentity && !empty(registryResourceId)
+var registryParts = split(registryResourceId, '/')
+
+// serviceSettings over the template's defaults, and the keys the template
+// owns over both.
+var configuration = union({
+  max_runs: httpConcurrency
+}, serviceSettings, {
+  listen: '0.0.0.0:8080'
+  rules: rules
+  roots: concat([
+    deliveriesRoot
+  ], extraRoots)
+  auth: auth == 'none' ? 'none' : {
+    tokens_file: '${configFolder}/qc-tokens'
+  }
+  results: resultsLocation
+  drain_seconds: drainSeconds
+})
+
+var tokenLines = join(map(filter(split(tokens, ','), token => !empty(trim(token))), token => trim(token)), '\n')
+
+var appRegistries = empty(registryServer) ? [] : (registryByIdentity
+  ? [
+      {
+        server: registryServer
+        identity: identity.id
+      }
+    ]
+  : [
+      {
+        server: registryServer
+        username: registryUsername
+        passwordSecretRef: 'registry-password'
+      }
+    ])
+
+// Every secret but the registry's password is a file of configFolder.
+var fileSecrets = concat([
+  {
+    name: 'service-config'
+    value: string(configuration)
+  }
+], auth == 'tokens' && !empty(tokenLines) ? [
+  {
+    name: 'qc-tokens'
+    value: tokenLines
+  }
+] : [])
+
+var appSecrets = concat(fileSecrets, empty(registryServer) || registryByIdentity ? [] : [
+  {
+    name: 'registry-password'
+    value: registryPassword
+  }
+])
+
+resource logs 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
+  name: '${namePrefix}-logs'
+  location: location
+  tags: tags
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: logRetentionDays
+  }
+}
+
+resource appEnvironment 'Microsoft.App/managedEnvironments@2026-01-01' = {
+  name: '${namePrefix}-env'
+  location: location
+  tags: tags
+  properties: {
+    appLogsConfiguration: {
+      destination: 'log-analytics'
+      logAnalyticsConfiguration: {
+        customerId: logs.properties.customerId
+        sharedKey: logs.listKeys().primarySharedKey
+      }
+    }
+  }
+}
+
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: '${namePrefix}-identity'
+  location: location
+  tags: tags
+}
+
+resource storage 'Microsoft.Storage/storageAccounts@2026-04-01' = {
+  name: storageName
+  location: location
+  tags: tags
+  kind: 'StorageV2'
+  sku: {
+    name: storageSku
+  }
+  properties: {
+    isHnsEnabled: true
+    allowSharedKeyAccess: false
+    defaultToOAuthAuthentication: true
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource blobs 'Microsoft.Storage/storageAccounts/blobServices@2026-04-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource deliveries 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-04-01' = {
+  parent: blobs
+  name: 'deliveries'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource results 'Microsoft.Storage/storageAccounts/blobServices/containers@2026-04-01' = {
+  parent: blobs
+  name: 'qc-results'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
+resource retention 'Microsoft.Storage/storageAccounts/managementPolicies@2026-04-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'delete-old-checks'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                'qc-results/'
+              ]
+            }
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: resultsRetentionDays
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+  dependsOn: [
+    results
+  ]
+}
+
+resource readsDeliveries 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(deliveries.id, identity.id, blobDataReaderRole)
+  scope: deliveries
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataReaderRole)
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource writesResults 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(results.id, identity.id, blobDataContributorRole)
+  scope: results
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRole)
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource writesDeliveries 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for writer in deliveryWriters: {
+  name: guid(deliveries.id, writer.principalId, blobDataContributorRole)
+  scope: deliveries
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', blobDataContributorRole)
+    principalId: writer.principalId
+    principalType: writer.principalType
+  }
+}]
+
+module registryPull 'modules/registry-pull.bicep' = if (grantsRegistry) {
+  name: '${namePrefix}-registry-pull'
+  scope: resourceGroup(grantsRegistry ? registryParts[2] : subscription().subscriptionId, grantsRegistry ? registryParts[4] : resourceGroup().name)
+  params: {
+    registryName: grantsRegistry ? last(registryParts) : ''
+    principalId: identity.properties.principalId
+  }
+}
+
+module storageReaders 'modules/storage-reader.bicep' = [for (accountId, index) in readStorageAccountIds: {
+  name: '${namePrefix}-storage-reader-${index}'
+  scope: resourceGroup(split(accountId, '/')[2], split(accountId, '/')[4])
+  params: {
+    accountName: last(split(accountId, '/'))
+    principalId: identity.properties.principalId
+  }
+}]
+
+resource app 'Microsoft.App/containerApps@2026-01-01' = {
+  name: namePrefix
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${identity.id}': {}
+    }
+  }
+  properties: {
+    environmentId: appEnvironment.id
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: externalIngress
+        targetPort: 8080
+        transport: 'http'
+        allowInsecure: false
+        traffic: [
+          {
+            latestRevision: true
+            weight: 100
+          }
+        ]
+        ipSecurityRestrictions: [for (range, index) in allowedIpRanges: {
+          name: 'allow-${index}'
+          action: 'Allow'
+          ipAddressRange: range
+        }]
+      }
+      registries: appRegistries
+      secrets: appSecrets
+    }
+    template: {
+      terminationGracePeriodSeconds: drainSeconds + 20
+      containers: [
+        {
+          name: 'subsurface-qc'
+          image: image
+          args: [
+            'serve'
+            '--config'
+            '${configFolder}/service-config'
+          ]
+          env: [
+            {
+              // The identity the service reads and writes storage as.
+              name: 'AZURE_CLIENT_ID'
+              value: identity.properties.clientId
+            }
+          ]
+          resources: {
+            cpu: json(cpuCores)
+            memory: memory
+          }
+          probes: [
+            {
+              type: 'Startup'
+              httpGet: {
+                path: '/healthz'
+                port: 8080
+              }
+              initialDelaySeconds: 5
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 10
+            }
+            {
+              type: 'Liveness'
+              httpGet: {
+                path: '/healthz'
+                port: 8080
+              }
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+            }
+            {
+              type: 'Readiness'
+              httpGet: {
+                path: '/readyz'
+                port: 8080
+              }
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            }
+          ]
+          volumeMounts: [
+            {
+              volumeName: 'configuration'
+              mountPath: configFolder
+            }
+          ]
+        }
+      ]
+      volumes: [
+        {
+          name: 'configuration'
+          storageType: 'Secret'
+          secrets: [for secret in fileSecrets: {
+            secretRef: secret.name
+            path: secret.name
+          }]
+        }
+      ]
+      scale: {
+        minReplicas: minReplicas
+        maxReplicas: maxReplicas
+        rules: [
+          {
+            name: 'requests'
+            http: {
+              metadata: {
+                concurrentRequests: string(httpConcurrency)
+              }
+            }
+          }
+          {
+            name: 'cpu'
+            custom: {
+              type: 'cpu'
+              metadata: {
+                type: 'Utilization'
+                value: string(cpuUtilization)
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+  dependsOn: [
+    readsDeliveries
+    writesResults
+    registryPull
+  ]
+}
+
+var serviceFqdn = app.properties.configuration.ingress.fqdn
+
+output step1_PutDeliveries string = 'Put deliveries in the container deliveries of storage account ${storage.name}, as a delivery writer (Storage Blob Data Contributor on the container; deliveryWriters grants it): az storage blob upload-batch --auth-mode login --account-name ${storage.name} --destination deliveries --destination-path <folder> --source <local folder>.'
+output step2_CheckADelivery string = 'POST https://${serviceFqdn}/v1/check with Authorization: Bearer <token> and {"location": "${deliveriesRoot}<folder>/"}. A check longer than the 240 seconds the ingress allows a request: POST /v1/checks, then GET /v1/checks/<id> until it is done. The API is in docs/service.md of github.com/deltaforge-org/subsurface-qc.'
+output step3_ReadTheServiceLines string = 'Each check and request is a line in Log Analytics workspace ${logs.name}: ContainerAppConsoleLogs_CL where ContainerAppName_s is ${app.name}.'
+
+@description('The service\'s API, behind the ingress.')
+output serviceEndpoint string = 'https://${serviceFqdn}'
+
+@description('The service\'s host name.')
+output serviceFqdn string = serviceFqdn
+
+@description('The container app\'s name.')
+output appName string = app.name
+
+@description('The root deliveries are put under for a check.')
+output deliveriesRoot string = deliveriesRoot
+
+@description('Where the asynchronous checks are kept.')
+output resultsLocation string = resultsLocation
+
+@description('The storage account of the deliveries and the checks.')
+output storageAccountName string = storage.name
+
+@description('The principal id of the identity the service runs as, for granting it more storage or a registry.')
+output identityPrincipalId string = identity.properties.principalId
+
+@description('The client id of the identity the service runs as.')
+output identityClientId string = identity.properties.clientId
+
+@description('The Log Analytics workspace the service\'s lines go to.')
+output logAnalyticsWorkspaceId string = logs.id

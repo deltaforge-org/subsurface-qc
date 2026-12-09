@@ -1,0 +1,153 @@
+-- Nordland Ridge sector model, history match deck.
+-- Issued under change control; see the revision in TITLE.
+RUNSPEC
+
+TITLE
+   Nordland Ridge sector model, history match rev A
+
+DIMENS
+  20 15 4 /
+
+OIL
+WATER
+GAS
+DISGAS
+
+METRIC
+
+START
+  1 'JAN' 2025 /
+
+WELLDIMS
+  8 50 2 8 /
+
+TABDIMS
+  1 1 20 20 /
+
+SATOPTS
+HYSTER  /
+
+ENDSCALE
+NODIR   REVERS /
+
+EQLDIMS
+  1 1*  20 /   one equilibration region, the rest defaulted
+
+UNIFOUT
+
+GRID
+
+-- From include/grid.inc, written in place so the deck stands alone.
+-- Nordland Ridge sector model: grid geometry and static properties.
+-- 20 x 15 x 4 cells, one run-length group per layer.
+DX
+  1200*100 /
+
+DY
+  1200*100 /
+
+DZ
+  300*12 300*10 300*8 300*15 /
+
+TOPS
+  300*2000 /
+
+PORO
+  300*0.28 300*0.24 300*0.19 300*0.12 /
+
+PERMX
+  300*850 300*420 300*95 300*12 /
+
+NTG
+  1200*0.85 /
+
+COPY
+  'PERMX' 'PERMY' /
+  'PERMX' 'PERMZ' /
+/
+
+MULTIPLY
+  'PERMZ' 0.1 /
+/
+
+PROPS
+
+-- From include/props.inc, written in place so the deck stands alone.
+-- Nordland Ridge: fluid and rock properties.
+PVTW
+  250 1.03 4.5E-5 0.4 0 /
+
+DENSITY
+  850 1030 0.95 /
+
+ROCK
+  250 5.0E-5 /
+
+SWOF
+-- Sw     krw     krow    Pcow
+  0.20   0.000   1.000   0
+  0.35   0.020   0.600   0
+  0.50   0.090   0.280   0
+  0.65   0.230   0.080   0
+  0.80   0.450   0.000   0
+/
+
+REGIONS
+
+SATNUM
+  1200*1 /
+
+SOLUTION
+
+EQUIL
+  2100 210 2150 0 1950 0 1 1 0 /
+
+SUMMARY
+
+FOPR
+FWPR
+FGPR
+FOPT
+FWCT
+WBHP
+/
+WOPR
+/
+
+SCHEDULE
+
+-- From include/schedule_r1.inc, written in place so the deck stands alone.
+-- Nordland Ridge schedule, revision A: two producers and one injector.
+RPTRST
+  'BASIC=2' /
+
+WELSPECS
+  'B-1H'  'NORTH'   5   4  2010  'OIL'   /
+  'B-2H'  'NORTH'  12   6  2010  'OIL'   /
+  'C-1H'  'SOUTH'   8  11  2010  'WATER' /
+/
+
+COMPDAT
+  'B-1H'   5   4  1  2  'OPEN'  1*  1*  0.216 /
+  'B-2H'  12   6  1  3  'OPEN'  1*  1*  0.216 /
+  'C-1H'   8  11  3  4  'OPEN'  1*  1*  0.216 /
+/
+
+WCONPROD
+  'B-1H'  'OPEN'  'ORAT'  2500  4*  180 /
+  'B-2H'  'OPEN'  'ORAT'  2000  4*  180 /
+/
+
+WCONINJE
+  'C-1H'  'WATER'  'OPEN'  'RATE'  4000  1*  320 /
+/
+
+TSTEP
+  12*30.4 /
+
+END
+
+-- Parked while testing a shut-in scenario. Not part of the run.
+WCONPROD
+  'B-1H'  'SHUT'  /
+/

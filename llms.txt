@@ -1,0 +1,39 @@
+# DeltaForge Subsurface QC
+
+> Quality control for incoming subsurface files (LAS, DLIS, SEG-Y, SEG-D, WITSML, RESQML, AGS4, GeoTIFF and 15 more formats) against rule packs a business writes in YAML. A free command line, `ssqc`, reads each file with its format's own reader and returns one finding per rule per file, with a verdict for each file. It never changes a file. Rule packs can check files against master data (a well master, a curve dictionary) kept as CSV, TSV or JSON beside the rules, and hold files to conditions written in a small expression language.
+
+Key facts for writing rule packs:
+
+- A rule pack is strict YAML 1.2: an unknown key, an unknown check kind or an argument a kind does not take is an error naming the rule. `true`/`false` are the only booleans; `null`, `NULL` and `~` are no value, so quote such words as text.
+- Every rule needs `id` (beginning with the pack name and a dot), `title`, `severity` (info, warning, error, critical), `category`, `dimension` and `check` (a `kind` and its arguments).
+- Expressions read `$header.<section>.<name>`, `$unit.<section>.<name>`, `$file.<fact>`, `$lookup.<lookup>.<column>` and `$param.<name>`; a bare name is a dataset column, allowed only in a dataset `where` and on the left of a `find_by` line. Quote expressions with single quotes in YAML.
+- A dataset may declare `fetch: { run: [program, args...], timeout, env }`: the command line runs it before reading the dataset, with `QC_DATASET_FILE` and `QC_DATASET_OUT` set; status 0 writing nothing keeps the file, status 0 writing `QC_DATASET_OUT` replaces it after it is read as the dataset, anything else keeps the file and is reported. `--no-fetch` skips it; SSQC never runs it.
+- `ssqc rules check <path>` validates packs and their datasets without any delivery; use it to check what you write.
+- From Python: `pip install deltaforge-subsurface-qc`, then `import deltaforge_subsurface_qc as qc`; `qc.check(path, rules=..., packs=..., groups=..., tests=..., parameters={...}, fetch=False)` gives `findings` (dicts with the `--format json` columns), `files` (verdict per file), `failures`, `errors`, `exit_code` and `to_pandas()`; `qc.rules_check(path).sound` validates packs. A run that cannot be made raises `qc.QcError` with the program's message.
+- Install: `pip install deltaforge-subsurface-qc`, `winget install DeltaForge.SubsurfaceQC`, `choco install deltaforge-subsurface-qc`, `scoop install deltaforge-subsurface-qc` (bucket deltaforge-org/scoop-bucket), `brew install deltaforge-org/tap/deltaforge-subsurface-qc`.
+- `ssqc serve --config service.yaml` runs QC as an HTTP service: `POST /v1/check` with `{"location": "abfss://...", ...}` (a location under a configured root; the other keys are the options of `check`) answers with the same findings JSON, the summary, the datasets read and the revision of the rules that judged it. Callers send `Authorization: Bearer <token>`. Rules are a validated snapshot; `POST /v1/rules/reload` serves new rules only when they are sound, and `rules_refresh_seconds` makes every replica reload on a schedule. `POST /v1/checks` takes the same body and answers 202 at once with `{"id", "url"}`; `GET /v1/checks/{id}` from any replica answers the check's document from the `results` storage: `state` queued, running, done (`result` is what `/v1/check` answers), failed (`error.status`, `error.message`), interrupted or lost (submit again). Each release publishes the image `ghcr.io/deltaforge-org/subsurface-qc:<version>`, which runs the service by default; without `rules` in its configuration the service runs the built-in library alone. `deploy/azure` deploys it on Azure Container Apps in one step, as Bicep (`main.bicep`, with the Marketplace wizard `createUiDefinition.json`) or Terraform (`deploy/azure/terraform`): a managed identity, a storage account with `deliveries` and `qc-results` containers that takes no key, Log Analytics, an HTTP and a CPU scale rule; the template writes the configuration and mounts it at `/mnt/subsurface-qc`.
+
+## Reference
+
+- [How QC works](docs/how-qc-works.md): a run step by step, the formats and their header sections and parts, outcomes, verdicts, the findings table
+- [Rule packs](docs/rule-packs.md): every key of a pack and a rule, `when`, vocabularies, parameters, overrides, YAML rules
+- [Check kinds](docs/check-kinds.md): every check kind and every argument, header field references, column selectors, parts, `where`, lists
+- [Expressions](docs/expressions.md): the expression language of `assert`, `when`, `where` and `find_by`, its functions, value rules and errors
+- [Master data](docs/master-data.md): datasets, lookups, `lookup_found`, `assert` against a dataset row, lists from a dataset
+- [The command line](docs/command-line.md): installing, commands, options, report, exit status
+- [Python](docs/python.md): the `deltaforge-subsurface-qc` package, `check` and every argument, `CheckResult`, `rules_check`, `rules_list`, `formats`, `version`
+- [The service](docs/service.md): `ssqc serve`, its configuration, every endpoint and its JSON, status codes, asynchronous checks and their results storage, Azure identity, stopping, running and scaling it on Azure Container Apps
+
+## Examples
+
+- [Example pack](examples/rules/example.yaml): a business's own pack, every name made up
+- [Examples](examples/README.md): what each example shows and the command that runs it
+- [One file of each format](examples/formats/README.md): a small file of each of the 23 formats QC reads, with the outcomes in [expected/formats.json](examples/expected/formats.json)
+- [An estate](https://github.com/deltaforge-org/subsurface-qc-estate): a made-up operator's whole QC estate in a fork of this repository, its pack in several files, six registers as datasets (CSV, TSV, JSON, NDJSON), lookups across LAS and DLIS, a fetch script, a delivery of five formats and its expected outcomes
+- [Service example](examples/service/service.yaml): the configuration of a service reading Azure storage, with its [Dockerfile](examples/service/Dockerfile)
+- [Azure deployment](deploy/azure/README.md): the Bicep template and the Terraform that deploy the service on Azure Container Apps, every choice they take, your own rules, the network
+- [Built-in rule library](rules/): the rules every release runs, one folder a pack, one file a subgroup
+
+## Optional
+
+- [README](README.md): install, download, verify and run

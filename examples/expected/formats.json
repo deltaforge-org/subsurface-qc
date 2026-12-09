@@ -1,0 +1,130 @@
+{
+  "ags4/2026-06-16_wtg_campaign_b.ags": {
+    "verdict": "warnings",
+    "rules": {
+      "ags4.references.abbreviations_listed": "fail"
+    }
+  },
+  "bingrid/2026-07-20_hild_west_3d_processing.p611": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "dlis/NH-21_run2.dlis": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "eclipse/2026-03-11_HM12.INIT": {
+    "verdict": "valid",
+    "rules": {
+      "eclipse.egrid.coord": "not_applicable",
+      "eclipse.egrid.endgrid": "not_applicable",
+      "eclipse.egrid.gridhead": "not_applicable",
+      "eclipse.egrid.zcorn": "not_applicable",
+      "eclipse.grid.grid_units": "not_applicable",
+      "eclipse.grid.map_units": "not_applicable",
+      "eclipse.init.net_to_gross": "not_applicable",
+      "eclipse.init.permeability": "not_applicable",
+      "eclipse.smspec.dimens": "not_applicable",
+      "eclipse.smspec.keywords": "not_applicable",
+      "eclipse.smspec.start_date": "not_applicable",
+      "eclipse.smspec.units": "not_applicable"
+    }
+  },
+  "eclipsedeck/nordland_sector.DATA": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "geotiff/2026-03-12_dem_n01e01.tif": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "grdecl/fault_block.grdecl": {
+    "verdict": "valid",
+    "rules": {
+      "grdecl.cells.net_to_gross": "not_applicable"
+    }
+  },
+  "irap/base_reservoir.irap": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "las/P12-07_2003_v2_0.las": {
+    "verdict": "valid",
+    "rules": {
+      "las.header.delimiter": "not_applicable",
+      "las.parameter.ground_below_depth_reference": "not_applicable",
+      "las.parameter.ground_below_drill_floor": "not_applicable",
+      "las.parameter.ground_below_kelly_bushing": "not_applicable",
+      "las.parameter.lengths_believable": "not_applicable"
+    }
+  },
+  "lis/2026-03-09_norddemo4_run2.lis": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "p2nav/2026-08-04_hw26m_1002.p211": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "resqml/skarvtind_sector.epc": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "rmswell/T-1.rmswell": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "roff/2026-04-04_top_reservoir.roffasc": {
+    "verdict": "valid",
+    "rules": {
+      "roff.cells.net_to_gross": "not_applicable",
+      "roff.cells.permeability": "not_applicable",
+      "roff.cells.porosity": "not_applicable",
+      "roff.tags.split_types": "not_applicable"
+    }
+  },
+  "segd/2026-03-12_fr_1044.segd": {
+    "verdict": "valid",
+    "rules": {
+      "segd.header.demultiplexed_rev3": "not_applicable",
+      "segd.header.general_blocks_rev3": "not_applicable"
+    }
+  },
+  "segy/HX-07_ieee32.sgy": {
+    "verdict": "valid",
+    "rules": {
+      "segy.header.measurement_system": "fail"
+    }
+  },
+  "sgz/isbre_near.sgz": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "shapefile/licences.shp": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "ukooa/demo_survey.p190": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "vds/hild_west_vint_zip.vds": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "witsml/2026-06-03_C-9_mechanics.xml": {
+    "verdict": "valid",
+    "rules": {
+      "witsml.logs.mnemonic_characters": "not_applicable",
+      "witsml.logs.readable": "not_applicable"
+    }
+  },
+  "zgy/2026-09-01_hild_west_fullstack_int16.zgy": {
+    "verdict": "valid",
+    "rules": {}
+  },
+  "zmap/top_reservoir.zmap": {
+    "verdict": "valid",
+    "rules": {}
+  }
+}

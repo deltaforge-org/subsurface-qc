@@ -9,34 +9,116 @@ header declares, and what its columns and values hold. It reports what it
 finds and never changes a file. The result is a findings table with one row
 per rule per file.
 
+Rules can also hold a delivery to master data a business already keeps: a
+well master, a curve dictionary, a register of surveys. Master data is a flat
+file kept beside the rules (CSV, TSV or JSON), read once a run into memory;
+a lookup finds each file's row of it, and a rule holds the file to that row
+with a condition written as an expression:
+
+```yaml
+lookups:
+  well: { dataset: wells, find_by: [UWI = $header.well.UWI] }
+rules:
+  - id: acme.well.elevation
+    title: The kelly bushing is where the well master says
+    severity: warning
+    category: business
+    dimension: accuracy
+    check:
+      kind: assert
+      that: 'abs(metres($header.parameter.EKB, $unit.parameter.EKB) - $lookup.well.KB_M) <= 0.1'
+```
+
 This repository holds the documentation, the rule library DeltaForge
-Subsurface QC ships with, an example pack, and under Releases the
-`subsurface-qc` command line for Linux and Windows. The source code is not
+Subsurface QC ships with, example packs, and under Releases the
+`ssqc` command line for Linux, Windows and macOS. The source code is not
 public.
 
 ## What is here
 
 | Path | What it is |
 | --- | --- |
+| [`docs/`](docs/README.md) | The reference: how QC works, rule packs, every check kind and argument, the expression language, master data, the command line, the service |
+| [`llms.txt`](llms.txt) | The reference indexed for an assistant that writes rule packs |
 | `rules/<pack>/` | The rule library DeltaForge Subsurface QC ships with: a folder for each pack (`core` for every file, and one for each format), and in it a file for each subgroup |
 | `examples/rules/example.yaml` | An example of a business's own pack; every name and value in it is made up |
-| Releases | `subsurface-qc-<version>-linux-x64.tar.gz` and `subsurface-qc-<version>-windows-x64.zip`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
+| `examples/formats/` | One small file of each of the 23 formats QC reads, written for the DeltaForge demos; none is third-party data |
+| `examples/expected/` | What `examples/formats/` comes to with the rule library of the release |
+| `examples/service/` | The configuration and container image of the QC service, reading deliveries in Azure storage |
+| Releases | `subsurface-qc-<version>-linux-x64.tar.gz`, `subsurface-qc-<version>-windows-x64.zip` (and `.msi`), and in a release built for macOS `subsurface-qc-<version>-macos-arm64.tar.gz` and `-macos-x64.tar.gz`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
+| PyPI `deltaforge-subsurface-qc` | The Python package: the program of the release and [a Python API](docs/python.md) |
+| `ghcr.io/deltaforge-org/subsurface-qc` | The container image of each release, the service by default, signed with cosign |
+
+## Install
+
+| Package | For | Install |
+| --- | --- | --- |
+| [![PyPI](https://img.shields.io/pypi/v/deltaforge-subsurface-qc?label=PyPI)](https://pypi.org/project/deltaforge-subsurface-qc/) | Python on Linux, Windows and macOS | `pip install deltaforge-subsurface-qc` |
+| [![winget](https://img.shields.io/winget/v/DeltaForge.SubsurfaceQC?label=winget)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/d/DeltaForge/SubsurfaceQC) | Windows | `winget install DeltaForge.SubsurfaceQC` |
+| [![Chocolatey](https://img.shields.io/chocolatey/v/deltaforge-subsurface-qc?label=Chocolatey)](https://community.chocolatey.org/packages/deltaforge-subsurface-qc) | Windows | `choco install deltaforge-subsurface-qc` |
+| [![Scoop](https://img.shields.io/scoop/v/deltaforge-subsurface-qc?bucket=https%3A%2F%2Fgithub.com%2Fdeltaforge-org%2Fscoop-bucket&label=Scoop)](https://github.com/deltaforge-org/scoop-bucket/blob/main/bucket/deltaforge-subsurface-qc.json) | Windows | `scoop bucket add deltaforge https://github.com/deltaforge-org/scoop-bucket`, then `scoop install deltaforge-subsurface-qc` |
+| [Homebrew tap](https://github.com/deltaforge-org/homebrew-tap/blob/main/Formula/deltaforge-subsurface-qc.rb) | Linux and macOS | `brew install deltaforge-org/tap/deltaforge-subsurface-qc` |
+| [Container image](https://github.com/orgs/deltaforge-org/packages/container/package/subsurface-qc) | Docker, Kubernetes, Azure Container Apps | `docker pull ghcr.io/deltaforge-org/subsurface-qc:<version>` |
+| [![Release](https://img.shields.io/github/v/release/deltaforge-org/subsurface-qc?label=release)](https://github.com/deltaforge-org/subsurface-qc/releases/latest) | Any machine | the archive for your system, below |
+
+### What every package is checked against
+
+Every package installs the same program, built once per release from one
+commit, and no package rebuilds it:
+
+- **Signed at the build.** The Windows program is signed with Authenticode,
+  the macOS one with a Developer ID and notarized by Apple. Every archive has
+  a GPG signature, and `SHA256SUMS-subsurface-qc` lists their checksums,
+  signed as well.
+- **Pinned by checksum.** winget, Chocolatey, Scoop and Homebrew each name the
+  release archive and its SHA-256, and refuse a download that does not match.
+- **Tested before upload.** The Python wheels are built from the release
+  archives only after each matches its checksum. The Linux wheel is installed
+  in a clean environment and must come to the outcomes published in
+  [`examples/expected/`](examples/expected) before any wheel is uploaded.
+- **Proved and signed.** The container image is built from the Linux archive
+  after its checksum matches, run once to prove it is the version, and signed
+  with cosign, with provenance and an SBOM.
+- **Reviewed by the channels.** winget manifests pass Microsoft's validation
+  and a moderator, and Chocolatey packages its community moderation.
+
+From Python, the package also gives `check`, findings as dicts or a pandas
+DataFrame, and rule pack checks ([docs/python.md](docs/python.md)):
+
+```python
+import deltaforge_subsurface_qc as qc
+
+result = qc.check("./delivery", rules="./my-rules")
+frame = result.to_pandas()
+```
 
 ## Download and run
 
-Download the archive for your system from Releases and unpack it. The Windows
-program is signed with Authenticode. To check a download against the
-published checksums:
+Or download the archive for your system from Releases and unpack it. The
+Windows program is signed with Authenticode, the macOS one with a Developer ID
+and notarized. To check a download against the published checksums:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS-subsurface-qc
 ```
 
+Try it on the examples first, from the root of this repository: a file of each
+format QC reads ([`examples/`](examples/README.md)):
+
+```sh
+ssqc check examples/formats --status all
+```
+
+A whole estate, a made-up operator's rules, registers and deliveries kept in a
+fork of this repository, is
+[deltaforge-org/subsurface-qc-estate](https://github.com/deltaforge-org/subsurface-qc-estate):
+the way to keep yours.
+
 Then check a delivery against the built-in packs and your own:
 
 ```sh
-subsurface-qc check ./delivery --rules ./my-rules
-subsurface-qc check ./delivery --rules ./my-rules --format json --output findings.json
+ssqc check ./delivery --rules ./my-rules
+ssqc check ./delivery --rules ./my-rules --format json --output findings.json
 ```
 
 Each file is checked as the format its content is, by the same signature
@@ -46,25 +128,30 @@ signature is taken by its extension, unless that extension is one an ordinary
 format shares (`.xml`, `.json`, `.ndjson`, `.txt`, `.dat`).
 
 On a terminal the report lists the files worst first, each with its verdict
-(`invalid`, `errors`, `warnings` or `valid`) and the rules that failed under
-it, and closes with a summary. A line on standard error shows how far the run
-is while it checks. Colour follows the terminal, `NO_COLOR` and `--color`; a
+(`invalid`, `errors`, `warnings` or `valid`) and a table of every rule it was
+checked against: the outcome, the rule's level, the rule and what it checks,
+and how many things failed of those checked. What failed comes first, the
+most severe first, and what passed last. Under the table each failure is
+spelled out (what was found, where, and how to fix it), and the rules that
+could not run are named once for each reason. A summary closes the report.
+`--outcomes fail` lists only the rules that failed. A line on standard error
+shows how far the run is while it checks. Colour follows the terminal, `NO_COLOR` and `--color`; a
 file written with `--output` never has colour.
 
 A run can be the whole library, one group of it, one subgroup, or one test:
 
 ```sh
-subsurface-qc check ./delivery --group LAS
-subsurface-qc check ./delivery --group LAS --subgroup "~Version section"
-subsurface-qc check ./delivery --test las.structure.version
+ssqc check ./delivery --group LAS
+ssqc check ./delivery --group LAS --subgroup "~Version section"
+ssqc check ./delivery --test las.structure.version
 ```
 
 | Command | What it does |
 | --- | --- |
-| `subsurface-qc check <paths>` | Checks files, and the files of folders (the folders below them too, unless `--no-recurse`) |
-| `subsurface-qc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
-| `subsurface-qc rules list --as <format>` | Lists the rules a check of one format runs |
-| `subsurface-qc formats` | Lists the formats QC reads and the extensions that name them |
+| `ssqc check <paths>` | Checks files, and the files of folders (the folders below them too, unless `--no-recurse`) |
+| `ssqc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
+| `ssqc rules list --as <format>` | Lists the rules a check of one format runs |
+| `ssqc formats` | Lists the formats QC reads and the extensions that name them |
 
 `check` takes these options:
 
@@ -90,14 +177,49 @@ subsurface-qc check ./delivery --test las.structure.version
 
 The exit status is 0 when no rule failed at or above `--fail-on`, 1 when one
 did, and 2 when the run could not be made (a path, an option or a rule pack
-that is wrong). In a rules repository's CI, `subsurface-qc rules check .`
+that is wrong). In a rules repository's CI, `ssqc rules check .`
 refuses a pack that is wrong before it reaches a delivery.
+
+## As a service
+
+The same program runs as an HTTP service, so a pipeline can check a delivery
+where it lands, in Azure storage, without copying it anywhere:
+
+```sh
+ssqc serve --config service.yaml
+```
+
+```sh
+curl -sS -X POST https://subsurface-qc.internal.example/v1/check \
+  -H "Authorization: Bearer $QC_TOKEN" -H "Content-Type: application/json" \
+  -d '{"location": "abfss://deliveries@acmestorage.dfs.core.windows.net/incoming/2026-12-08/"}'
+```
+
+The answer is the findings the command line gives as JSON, with the summary,
+the master data read and the revision of the rules that judged them. The
+service reads only the storage its configuration names, with the identity it
+runs as (a managed identity on Azure Container Apps), and serves rules it has
+validated; a reload that finds them wrong keeps the last good rules.
+
+A check of any length runs asynchronously: `POST /v1/checks` answers at once
+with the check's id, the findings are written to the service's results
+storage, and `GET /v1/checks/{id}` reads them from whichever replica it
+reaches. So the service runs as many replicas behind a load balancer, scaled
+on its load, each refreshing its rules on a schedule. See
+[The service](docs/service.md).
+
+On Azure, [deploy/azure](deploy/azure/README.md) deploys it in one step, as a
+Bicep template or the same deployment in Terraform: the service on Container
+Apps with a managed identity, a storage account for the deliveries and the
+asynchronous checks that takes no key, Log Analytics and autoscaling. The
+published image runs as it is, with the built-in rule library; an image built
+FROM it carries your packs.
 
 ## The rule library
 
-The rules under `rules/` are the ones every `subsurface-qc` release runs when
+The rules under `rules/` are the ones every `ssqc` release runs when
 no pack is named: each release embeds the library as it stood when the release
-was built, and `subsurface-qc --version` names the commit it was taken from.
+was built, and `ssqc --version` names the commit it was taken from.
 A pack is a folder, and each file in it holds the rules of one subgroup, so
 `rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS` group. The
 number in front of a file's name only keeps the files in the order a run
@@ -150,14 +272,18 @@ in place of the built-in library, not beside it. Before opening a pull
 request, check the changed library, then run it over a delivery:
 
 ```bash
-subsurface-qc rules check rules --no-built-in
-subsurface-qc check ./delivery --rules rules --no-built-in --status all
+ssqc rules check rules --no-built-in
+ssqc check ./delivery --rules rules --no-built-in --status all
 ```
 
 The first reads every pack the way a release will and refuses one that is
 wrong; the second shows what the changed rules find.
 
 ## Rule packs
+
+The full reference is in [`docs/`](docs/README.md): [rule packs](docs/rule-packs.md),
+[check kinds](docs/check-kinds.md), [expressions](docs/expressions.md) and
+[master data](docs/master-data.md). What follows is an overview.
 
 A rule pack is a YAML file; JSON is read the same way. Keep your packs in a git
 repository of your own, so every change to a rule is reviewed, kept in its
@@ -185,7 +311,8 @@ overrides:
 A pack has a `pack` name, and every rule id in it begins with that name and a
 dot. It may also have a `version`, a `title`, a `description`, the `formats`
 it is for (every format when there are none), `vocabularies` (named lists of
-values a check can refer to), `parameters`, its `rules` and its `overrides`. An
+values a check can refer to), `parameters`, `datasets` and `lookups` (master
+data, see [docs/master-data.md](docs/master-data.md)), its `rules` and its `overrides`. An
 override names a `rule` of any pack and gives it a new `severity`, or
 `enabled: false`; or it names a `parameter` of any pack and gives it a `value`.
 
@@ -229,7 +356,7 @@ A rule has these fields:
 | `reference` | Optional: the standard or convention it comes from, carried into each finding |
 | `remediation` | Optional: what to do when it fails, carried into each finding |
 | `formats`, `versions` | Optional: the formats and format versions the rule is for |
-| `when` | Optional: a condition on a header field, on a named part of the file name, or on whether the file holds a part (`when: { part: GRIDHEAD }`, with `negate: true` for a file that does not) |
+| `when` | Optional: a condition written as an expression (`when: '$lookup.well.OFFSHORE = "Y"'`), or one on a header field, on a named part of the file name, or on whether the file holds a part (`when: { part: GRIDHEAD }`, with `negate: true` for a file that does not) |
 | `check` | The check: a `kind` and its arguments |
 
 YAML is read strictly. `true` and `false` are the only booleans, so a country
@@ -246,6 +373,9 @@ does not have.
 | Header | `header_field_present`, `header_field_absent`, `header_field_matches`, `header_field_range`, `header_field_in`, `header_field_date`, `header_field_matches_file_name`, `header_names_unique`, `header_fields_compare` |
 | Columns | `column_present`, `column_absent`, `columns_allowed`, `column_unit_declared`, `column_unit_is` |
 | Values | `data_readable`, `reader_note`, `row_count`, `null_fraction`, `value_range`, `value_in`, `value_not_in`, `value_matches`, `value_date`, `monotonic`, `regular_step`, `end_matches_header`, `column_matches_header`, `flat_run`, `spike`, `unique`, `text_holds_numbers`, `columns_compare`, `reference_resolves` |
+| Master data and expressions | `lookup_found`, `assert` |
+
+Every kind and every argument it takes is in [docs/check-kinds.md](docs/check-kinds.md).
 
 A check on columns names them, or selects them with `$first`, `$numeric`,
 `$numeric_except_first`, `$text`, `$all` or `$quantity:<name>`.
@@ -273,7 +403,35 @@ holds a list on each row is not looked into.
 `columns_compare` holds two columns of each row to one another (`left`,
 `compare`, `right`, and a `tolerance`), and `header_fields_compare` does the
 same for two header fields. `compare` is `equal`, `not_equal`, `less`,
-`less_or_equal`, `greater` or `greater_or_equal`.
+`less_or_equal`, `greater` or `greater_or_equal`. Two header fields in
+different units of length (a ground level in `M`, a kelly bushing in `F`) are
+compared in metres, and so is the tolerance; two in different units that are
+not both lengths are not compared.
+
+`header_field_range` with a `unit` states its `min` and `max` in that unit
+of length (`m`, `cm`, `mm`, `km`, `ft`, `ftus`, `in`, `0.1 in`), and each
+field is converted from the unit it declares, so one limit holds a file in
+feet and a file in metres alike. A field in no unit of length is not judged.
+A `field` that names only a `section` holds every field of it to the range:
+
+```yaml
+check:
+  kind: header_field_range
+  field: { section: well }
+  max: 15240
+  unit: m
+  null_field: { section: well, name: NULL }
+```
+
+`null_field` names the field that holds the file's null, here the LAS
+`NULL`: in `header_field_range` and `header_fields_compare`, as in
+`header_field_present`, a value equal to it is no value.
+
+`header_field_date` with `earliest` or `latest` (a day written `YYYY-MM-DD`,
+or `today`) holds the date between them. `today` is the day of the run, with
+a day allowed either side for a file dated in another time zone. A value
+that is not a date in `formats` is then left to a rule without them, so a
+file is not told twice that its date is not one.
 
 `reference_resolves` looks every value of its columns up in a column of a
 part of the same file, the `target`, which may have its own `where`. A file

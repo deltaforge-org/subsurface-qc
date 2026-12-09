@@ -1,0 +1,37 @@
+# The QC service of the image beside it: ssqc serve --config service.yaml
+# Every key is in docs/service.md. The names here are made up.
+
+listen: 0.0.0.0:8080
+
+# The rules the image carries; a new image is a new set of rules, so no
+# rules_update is needed.
+rules: [/srv/qc/rules]
+
+# The deliveries a check may read: one container of an ADLS Gen2 account, read
+# with the managed identity of the container app (Storage Blob Data Reader).
+roots:
+  - abfss://deliveries@acmestorage.dfs.core.windows.net/incoming/
+
+# The tokens of the callers, from the app's secret, set as QC_TOKENS.
+auth:
+  tokens_env: QC_TOKENS
+
+# The datasets' files are read as the image carries them.
+fetch: false
+
+# Two checks at once per replica; the HTTP scale rule's concurrency is the same.
+max_runs: 2
+queue_seconds: 30
+run_seconds: 3600
+
+# Asynchronous checks (POST /v1/checks, then GET /v1/checks/<id> from any
+# replica) are kept here: a container of their own, which the app's identity
+# writes (Storage Blob Data Contributor on that container). Behind the ingress
+# a check that takes longer than its 240-second request limit is sent this way.
+results: abfss://qc-results@acmestorage.dfs.core.windows.net/checks/
+max_queued: 32
+
+# A replica told to stop gives what it holds 20 seconds, then records the
+# asynchronous checks still unfinished as interrupted; the platform's grace
+# period (30 seconds on Container Apps) covers it.
+drain_seconds: 20

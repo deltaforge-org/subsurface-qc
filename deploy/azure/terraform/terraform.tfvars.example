@@ -1,0 +1,27 @@
+# Copy to terraform.tfvars (kept out of git: it holds the tokens) and fill in.
+# Every variable is in variables.tf; the defaults deploy the published image
+# with the built-in rule library.
+
+resource_group_name = "qc-rg"
+
+tokens = ["a-token-of-at-least-sixteen-characters"]
+
+# Only inside the environment's network; true with tokens, or behind a gateway.
+external_ingress = false
+
+# The pipeline that drops deliveries (Data Factory's managed identity here).
+delivery_writers = [
+  { principal_id = "11111111-1111-1111-1111-111111111111", principal_type = "ServicePrincipal" },
+]
+
+# An image of your own, built FROM the published one with your rules
+# (examples/service/Dockerfile), in your registry, pulled with the app's identity.
+# image                = "acmeregistry.azurecr.io/subsurface-qc-acme:1.2.0"
+# registry_server      = "acmeregistry.azurecr.io"
+# registry_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/registry-rg/providers/Microsoft.ContainerRegistry/registries/acmeregistry"
+# rules                = ["/srv/qc/rules"]
+
+service_settings = {
+  run_seconds           = 3600
+  rules_refresh_seconds = 300
+}

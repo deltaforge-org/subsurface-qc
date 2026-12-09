@@ -1,0 +1,8 @@
+# What terraform init and apply leave beside the configuration. The state
+# holds the service's tokens: keep it in a remote backend, never in git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+crash.log

@@ -5,6 +5,7 @@
 # like this sits beside the built-in packs: the built-in ones hold what a
 # published standard asks, and this one holds what one business asks.
 pack: example
+group: 'Example company'
 version: '1'
 title: Example company delivery rules
 description: >
@@ -16,6 +17,7 @@ vocabularies:
   service_companies: [EXAMPLE LOGGING, SAMPLE WIRELINE]
 rules:
   - id: example.well.service_company
+    subgroup: 'Logging company'
     title: The log comes from a logging company on our list
     severity: warning
     category: business
@@ -27,6 +29,7 @@ rules:
       vocabulary: service_companies
 
   - id: example.curves.gamma_ray
+    subgroup: 'Curves'
     title: The log carries a gamma ray curve
     severity: error
     category: business
@@ -34,6 +37,7 @@ rules:
     check: { kind: column_present, columns: [GR] }
 
   - id: example.gamma_ray.range
+    subgroup: 'Values'
     title: Gamma ray readings are between 0 and 300 gAPI
     severity: warning
     category: business
@@ -42,6 +46,7 @@ rules:
     check: { kind: value_range, columns: [GR], min: 0, max: 300, units: [GAPI] }
 
   - id: example.density.unit
+    subgroup: 'Units'
     title: Bulk density is in grams per cubic centimetre
     severity: warning
     category: business
