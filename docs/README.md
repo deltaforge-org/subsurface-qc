@@ -9,9 +9,9 @@ Everything a rule pack can say, and what QC does with it.
 | [Check kinds](check-kinds.md) | Every check kind and every argument it takes, with the arguments many share: header fields, columns and selectors, parts, `where`, lists of values |
 | [Expressions](expressions.md) | The expression language of `assert`, `when`, `where` and `find_by`: what it reads, operators, functions, how values compare, every error |
 | [Master data](master-data.md) | Datasets, lookups, `lookup_found`, `assert` against a row, lists from a dataset, keeping master data current |
-| [The command line](command-line.md) | `ssqc` commands, options, the report and exit status |
+| [The command line](command-line.md) | `ssqc` commands, options, stats and proof values of the files, the report and exit status |
 | [The service](service.md) | `ssqc serve`: QC as an HTTP service reading Azure storage, its configuration, endpoints, rules snapshots and reloads, and running it on Azure Container Apps |
-| [Python](python.md) | The `deltaforge-subsurface-qc` package: `check`, its results and `to_pandas()`, rule packs and formats from Python |
+| [Python](python.md) | The `deltaforge-subsurface-qc` package: `check`, its results and `to_pandas()`, `stats` and `proof`, rule packs and formats from Python |
 
 The rule library under [`rules/`](../rules) is written in the same YAML a
 business writes its own packs in, and is the largest set of worked examples.

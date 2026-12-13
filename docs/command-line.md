@@ -18,6 +18,8 @@ ssqc check ./delivery --rules ./my-rules --format json --output findings.json
 ssqc rules check ./my-rules
 ssqc rules list --as las --rules ./my-rules
 ssqc formats
+ssqc stats ./delivery --format csv --output stats.csv
+ssqc proof ./delivery --rows 5 --format json
 ssqc serve --config service.yaml
 ssqc --version
 ```
@@ -30,6 +32,8 @@ ssqc --version
 | `rules check <paths>` | Checks rule files without any delivery: every file parses and holds well formed packs, and the packs compile beside the built-in library for every format they are for, the datasets their rules use read. `--no-built-in` checks a changed copy of the library itself |
 | `rules list` | Lists the rules a check of one format would run (`--as`, `las` by default), in the order it runs them, with the same rule options as `check`. It reads no master data and runs no fetch program |
 | `formats` | Lists the formats QC reads and the extensions a folder is listed for |
+| `stats <paths>` | Measures what files hold, as a table over them reads them: each part's rows, and each column's values, least and greatest. No rule runs. See [Stats and proof values](#stats-and-proof-values) |
+| `proof <paths>` | Takes rows of each part as proof values: the first, the last and rows spread between them, the same rows every time. No rule runs |
 | `serve --config <file>` | Runs the QC service of a configuration until it is stopped; `--listen <address>` in place of the configuration's. See [The service](service.md) |
 | `--version` | The program's version and the commit of the rule library it embeds |
 
@@ -64,6 +68,60 @@ Options every command takes:
 | `--output <file>`, `-o` | Write to a file instead of standard output |
 | `--color <auto, always or never>` | Colour in the report: on a terminal unless `NO_COLOR` is set (the default), always, or never. A file written with `--output` never has colour |
 
+## Stats and proof values
+
+`stats` and `proof` answer a different question from `check`: not whether a
+file is right, but what it holds, so a copy of the files (a table in a lake)
+can be held to the files themselves. No rule runs. Each file is read once to
+its end, files several at once and a large file in blocks at once, as a table
+over the files reads it: with the reader options of `--option` alone. A LAS
+file's declared null (such as -999.25) is a value unless
+`--option blank_undefined=true`, and a LAS log carries its well header columns
+unless `--option include_well_header=false`, exactly as a table over the file
+has them. Measure with the options the files were converted with.
+
+```sh
+ssqc stats ./delivery
+ssqc stats ./delivery --parts --hash --format csv --output stats.csv
+ssqc stats ./delivery --option blank_undefined=true
+ssqc proof ./delivery --rows 10 --format json
+```
+
+`stats` writes a row per column of each part: `file_path`, `file_bytes`,
+`file_sha256` (with `--hash`), `part`, `part_options`, `row_count`,
+`column_position`, `column_name`, `data_type`, `unit` (as the file declares
+it), `non_null`, `nulls`, `min_value`, `max_value`, and `error` for a part that
+could not be read. A part with no columns, or one that could not be read, is
+one row. Compare `row_count`, `non_null`, `min_value` and `max_value` with a
+lake table's `COUNT(*)`, `COUNT(column)`, `MIN(column)` and `MAX(column)` of the
+same file.
+
+`proof` writes a row per value of each proof row: `file_path`, `part`,
+`part_options`, `row_number` (in the part, from 1), `column_position`,
+`column_name`, `value` and `error`. The rows of a part are the first, the last
+and rows spread evenly between them, `--rows` of them (5 by default, at most
+100), and they are the same rows every time the file is read, so two runs can
+be compared. A value longer than 1,000 characters is cut, with its length.
+
+| Option | What it does |
+| --- | --- |
+| `--as <format>` | Take only the files of this format |
+| `--parts` | Every part each file holds (a LAS 3.0 file's core, a DLIS file's frames), not only the part a table reads by default |
+| `--option <key=value>` | A reader option, as `blank_undefined=true`; give it more than once for more. QC's own options are refused |
+| `--hash` | (`stats`) The SHA-256 of each file as well, read while its parts are |
+| `--rows <n>` | (`proof`) The rows of each part, from 1 to 100 (5 by default) |
+| `--no-recurse` | List only the files directly in a folder |
+| `--jobs <n>` | How many files are read at once (as many as there are processors by default) |
+| `--parallelism <n>` | How many blocks of one large file are read at once: a number, or `auto` (the default) |
+
+In JSON a number is a number and a missing value is `null`; in CSV and the
+table every value is text and a missing one is empty. A line on standard error,
+`measured:`, counts the files, parts and rows.
+
+In DeltaForge the same run is `SSQC <zone> PATH '<path>' WITH (RESULT =
+'stats')` or `'proof'`, and `RECONCILE = '<zone>.<schema>.<table>'` compares the
+files with the Delta table they were converted into, file by file.
+
 ## The report
 
 On a terminal the report lists the files worst first, each with its verdict and
@@ -83,9 +141,9 @@ JSON and CSV carry every finding kept, with the columns of the
 
 | Status | When |
 | --- | --- |
-| 0 | No rule failed at or above `--fail-on` |
-| 1 | One did |
-| 2 | The run could not be made: a path, an option, a rule pack or a dataset that is wrong, or a file that could not be checked |
+| 0 | No rule failed at or above `--fail-on` (for `stats` and `proof`: every part could be read) |
+| 1 | One did (for `stats` and `proof`: a part could not be read; its rows say why) |
+| 2 | The run could not be made: a path, an option, a rule pack or a dataset that is wrong, or a file that could not be checked or opened |
 
 ## In a repository of rules
 

@@ -2,7 +2,8 @@
 
 DeltaForge Subsurface QC checks the files of a delivery as they arrive, against
 rules a business writes down. It never changes a file. The answer is a findings
-table with one row per rule per file, and a verdict for each file.
+table with one row per rule per file, and a verdict for each file. It can also
+say what the files hold ([What the files hold](#what-the-files-hold)).
 
 ## A run, step by step
 
@@ -157,3 +158,24 @@ and DeltaForge's `SSQC` statement show the same thing:
 
 A run also says which master data it read: each dataset's name, rows, columns,
 file and SHA-256.
+
+## What the files hold
+
+A check says whether a file is right. `ssqc stats` and `ssqc proof` say what it
+holds, so a copy of the files, such as a table in a lake, can be held to the
+files themselves. No rule runs, and each part is read once to its end as a
+table over the file reads it: with the reader options given and nothing of
+QC's own (a LAS file's declared null is a value unless `blank_undefined` says
+otherwise, as in such a table).
+
+- **Stats**: for each part, its rows; for each of its columns, how many rows
+  hold a value, how many hold none, and the least and the greatest value
+  (none for a list or a structure). Optionally each file's SHA-256.
+- **Proof values**: rows of each part, the first, the last and rows spread
+  evenly between them, the same rows every time the file is read.
+
+In DeltaForge the same run is `SSQC ... WITH (RESULT = 'stats')` or `'proof'`,
+and `RECONCILE = '<zone>.<schema>.<table>'` holds each file to the Delta table
+it was converted into: the same rows, every column's values, least and
+greatest alike, and every proof row there, value for value. See
+[Stats and proof values](command-line.md#stats-and-proof-values).

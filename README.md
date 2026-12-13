@@ -152,6 +152,8 @@ ssqc check ./delivery --test las.structure.version
 | `ssqc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
 | `ssqc rules list --as <format>` | Lists the rules a check of one format runs |
 | `ssqc formats` | Lists the formats QC reads and the extensions that name them |
+| `ssqc stats <paths>` | Measures what files hold, as a table over them reads them: each part's rows and each column's values, least and greatest, to hold a lake copy to |
+| `ssqc proof <paths>` | Takes rows of each part as proof values: the first, the last and rows spread between them, the same every time |
 
 `check` takes these options:
 

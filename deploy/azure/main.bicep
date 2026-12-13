@@ -202,6 +202,30 @@ var appSecrets = concat(fileSecrets, empty(registryServer) || registryByIdentity
   }
 ])
 
+// Customer usage attribution (Azure Marketplace tracking) for the Subsurface QC
+// offer. Partner Center injects this pid resource into a package by itself
+// only when the template holds no Microsoft.Resources/deployments of its own,
+// and this one does (the registryPull and storageReaders modules compile to
+// nested deployments), so it would reject the package as "utilizes resources
+// of type Microsoft.Resources/deployments for purposes other than customer
+// usage attribution". The tracking resource is therefore declared here, as the
+// platform's templates do (deploy/azure/community.bicep): an empty nested
+// deployment whose name is the offer's Customer usage attribution ID exactly as
+// the plan's Technical configuration page in Partner Center shows it. It
+// deploys nothing.
+#disable-next-line no-deployments-resources
+resource partnerCenterAttribution 'Microsoft.Resources/deployments@2025-04-01' = {
+  name: 'pid-72b69539-9480-4229-b621-812e76e4e23e-partnercenter'
+  properties: {
+    mode: 'Incremental'
+    template: {
+      '$schema': 'https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#'
+      contentVersion: '1.0.0.0'
+      resources: []
+    }
+  }
+}
+
 resource logs 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
   name: '${namePrefix}-logs'
   location: location
