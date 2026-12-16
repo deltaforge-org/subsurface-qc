@@ -1,6 +1,8 @@
 # DeltaForge Subsurface QC on Azure
 
-The QC service ([docs/service.md](../../docs/service.md)) on Azure Container
+Find out which well logs or seismic files need correction before you sign off on a delivery. Check files in Azure storage against industry standards and your own records. The software is free. Azure resource charges apply.
+
+Deploy the QC service ([docs/service.md](../../docs/service.md)) on Azure Container
 Apps, in one deployment: [`main.bicep`](main.bicep) (the template the Azure
 Marketplace offer is packaged from, with
 [`createUiDefinition.json`](createUiDefinition.json) as its wizard) or the same

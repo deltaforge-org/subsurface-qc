@@ -6,7 +6,7 @@
     "config": {
       "isWizard": false,
       "basics": {
-        "description": "Deploy the DeltaForge Subsurface QC service on Azure Container Apps: an HTTP API that checks deliveries of subsurface files (LAS, DLIS, SEG-Y and the other formats QC reads) in Azure storage against the built-in rule library and your rule packs. A storage account for deliveries and asynchronous checks, a managed identity with the only access it needs, Log Analytics and autoscaling are provisioned with working defaults."
+        "description": "Automate quality checks for incoming subsurface files in your Azure subscription. See which files to accept and what suppliers need to correct before loading your data. The originals stay untouched. No software charge. You pay for Azure resources."
       }
     },
     "basics": [

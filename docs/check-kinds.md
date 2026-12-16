@@ -146,6 +146,10 @@ The file's name does not contain a pattern. `pattern`, `case_insensitive`.
 
 The file's path matches a pattern. `pattern`, `case_insensitive`.
 
+```yaml
+check: { kind: path_matches, pattern: '[\\/]well_logs[\\/][^\\/]+$' }
+```
+
 ### `file_size`
 
 The file's size is within bounds. `min_bytes`, `max_bytes`; at least one.
@@ -191,6 +195,8 @@ The file holds a `part` of this name, as its contents view lists it
 
 ### `header_field_present`
 
+The header has the fields, each with a value.
+
 | Argument | Type | Default | Means |
 | --- | --- | --- | --- |
 | `fields` | list of fields | required | The fields |
@@ -202,6 +208,10 @@ The file holds a `part` of this name, as its contents view lists it
 ### `header_field_absent`
 
 None of `fields` is in the header.
+
+```yaml
+check: { kind: header_field_absent, fields: [{ section: well, name: API }] }
+```
 
 ### `header_field_matches`
 
@@ -244,6 +254,14 @@ A field's value is what a named part of the file's name says.
 | `case_insensitive` | boolean | `false` | Whether the pattern ignores case |
 | `compare` | `exact`, `case` or `alnum` | `alnum` | Character for character; ignoring case; or ignoring case and every character that is not a letter or a digit (`15/9-F-11` is `15_9_f_11`) |
 
+```yaml
+check:
+  kind: header_field_matches_file_name
+  field: { section: well, name: WELL }
+  pattern: '^(?P<well>.+)_[0-9]{4}\.las$'
+  capture: well
+```
+
 ### `header_names_unique`
 
 No name occurs twice in a `section` of the header.
@@ -275,6 +293,10 @@ check:
 
 `columns` are not there. `part`.
 
+```yaml
+check: { kind: column_absent, columns: [TEST, DUMMY] }
+```
+
 ### `columns_allowed`
 
 Every column is one of a list.
@@ -291,6 +313,13 @@ Every column is one of a list.
 
 At least one of `allowed`, `vocabulary` and `dataset`.
 
+```yaml
+check:
+  kind: columns_allowed
+  allowed: [DEPT, GR, RHOB, NPHI]
+  units: { DEPT: M, GR: GAPI, RHOB: G/C3, NPHI: V/V }
+```
+
 ### `column_unit_declared`
 
 `columns` declare a unit. `part`.
@@ -299,6 +328,10 @@ At least one of `allowed`, `vocabulary` and `dataset`.
 
 Each column declares the unit given for it: `units: { DEPT: M, GR: GAPI }`.
 `part`.
+
+```yaml
+check: { kind: column_unit_is, units: { DEPT: M, GR: GAPI } }
+```
 
 ## Values
 
@@ -331,8 +364,12 @@ columns that declare one of these units are judged.
 
 ### `value_in`, `value_not_in`
 
-Values are one of a list, or none of it. `columns`, `in`, `vocabulary`,
-`dataset`, `case_insensitive` (default `true`), `part`.
+Values are one of a list (`value_in`), or none of it (`value_not_in`).
+`columns`, `in`, `vocabulary`, `dataset`, `case_insensitive` (default `true`), `part`.
+
+```yaml
+check: { kind: value_not_in, columns: [$text], in: [TBD, UNKNOWN, 'N/A'] }
+```
 
 ### `value_matches`
 
@@ -342,6 +379,10 @@ Text values match `pattern`. `columns`, `case_insensitive` (default `false`),
 ### `value_date`
 
 Text values are dates in one of `formats`. `columns`, `part`.
+
+```yaml
+check: { kind: value_date, columns: [SAMPLE_DATE], formats: ['%Y-%m-%d', '%d-%b-%Y'] }
+```
 
 ### `monotonic`
 
@@ -365,14 +406,30 @@ within `tolerance` (0 by default). `part`.
 Every value of a `column` is what a header `field` says, within `tolerance`.
 `part`.
 
+```yaml
+check:
+  kind: column_matches_header
+  column: BS
+  field: { section: parameter, name: BS }
+  tolerance: 0.001
+```
+
 ### `flat_run`
 
 No value of `columns` repeats on more than `max_run` rows in a row. `part`.
+
+```yaml
+check: { kind: flat_run, columns: [GR, RHOB], max_run: 50 }
+```
 
 ### `spike`
 
 No value of `columns` stands out from its neighbours by more than `threshold`,
 in the column's unit. `part`.
+
+```yaml
+check: { kind: spike, columns: [RHOB], threshold: 0.5 }
+```
 
 ### `unique`
 
@@ -383,6 +440,10 @@ it (1,000,000 by default); past it the rule is `not_evaluated`. `part`.
 
 A text column of `columns` does not hold only numbers: `sample` values of each,
 1 to 1000 (5 by default), are looked at. `part`.
+
+```yaml
+check: { kind: text_holds_numbers, columns: [$text], sample: 20 }
+```
 
 ### `columns_compare`
 

@@ -89,42 +89,43 @@ rule pack that is wrong) raises `qc.QcError` with the program's own message,
 the one `ssqc` prints. A file that could not be checked does not raise: it is
 in `errors`, and `exit_code` is 2.
 
-## `stats` and `proof`
+## `metadata`
 
-What the files hold, measured as a table over them reads them, so a copy of
-them (a table in a lake) can be held to the files themselves. No rule runs.
+What each file holds, to confirm that it was parsed correctly and that a copy of
+it, such as a table in a lake, is complete: its format, version and size, the
+values of its header, what each column holds, and the values of one row. No rule
+runs.
 
 ```python
-measured = qc.stats("./delivery", options={"blank_undefined": True})
-for row in measured.rows:
-    print(row["file_path"], row["column_name"], row["row_count"], row["non_null"],
-          row["min_value"], row["max_value"])
+metadata = qc.metadata("./delivery", options={"blank_undefined": True})
+for row in metadata.rows:
+    if row["source"] == "header":
+        print(row["file_path"], row["section"], row["name"], row["value"], row["unit"])
+    else:
+        print(row["file_path"], row["name"], row["row_count"], row["non_null"],
+              row["min_value"], row["max_value"], row["row_number"], row["value"])
 
-sample = qc.proof("./delivery", rows=10)
-frame = sample.to_pandas()          # with the [pandas] extra
+frame = metadata.to_pandas()        # with the [pandas] extra
 ```
 
 | Function | Command | Arguments |
 | --- | --- | --- |
-| `qc.stats(*paths, ...)` | `ssqc stats` | `read_as`, `parts` (every part each file holds), `hash` (each file's SHA-256), `options` (reader options, the ones the files were converted with), `recurse`, `jobs`, `parallelism`, `timeout` |
-| `qc.proof(*paths, rows=5, ...)` | `ssqc proof` | `rows` (1 to 100), and the arguments of `stats` but `hash` |
+| `qc.metadata(*paths, ...)` | `ssqc metadata` | `read_as`, `parts` (every part each file holds), `hash` (each file's SHA-256), `options` (reader options, the ones the files were converted with), `recurse`, `jobs`, `parallelism`, `timeout` |
 
-Both return a `MeasureResult`:
+It returns a `MetadataResult`:
 
 | Field | What it holds |
 | --- | --- |
-| `rows` | A dict per row: `qc.STATS_COLUMNS` (a row per column of each part: `row_count`, `non_null`, `nulls`, `min_value`, `max_value` and the rest) or `qc.PROOF_COLUMNS` (a row per value of each proof row: `row_number`, `column_name`, `value`). Numbers are numbers, a missing value is `None` |
+| `rows` | A dict per row, with the columns of `qc.METADATA_COLUMNS`: one per value of a header (`source` is `header`) and one per column of a part (`source` is `data`). Numbers are numbers, a missing value is `None` |
 | `columns` | The columns, in the program's order |
-| `exit_code` | 0 when every part could be read, 1 when one could not (its rows say why, in `error`), 2 when a file could not be opened |
+| `exit_code` | 0 when every header and part could be read, 1 when one could not (its row says why, in `error`), 2 when a file could not be opened |
 | `ok` | `exit_code == 0` |
-| `summary` | The program's `measured:` line: the files, parts and rows |
+| `summary` | The program's `measured:` line: the files, header values, parts and rows |
 | `errors`, `skipped` | As for `check` |
 | `to_pandas()` | The rows as a pandas DataFrame |
 
-The proof rows of a part are the first, the last and rows spread evenly
-between them, and they are the same rows every time the file is read. See
-[Stats and proof values](command-line.md#stats-and-proof-values) for what each
-column holds.
+See [The metadata of a file](command-line.md#the-metadata-of-a-file) for what each
+column holds and how to check a parse or a copy by it.
 
 ## Rule packs and formats
 

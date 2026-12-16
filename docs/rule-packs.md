@@ -14,7 +14,7 @@ formats: [las]
 vocabularies:
   approved_curves: [DEPT, GR, RHOB, NPHI]
 parameters:
-  max_gamma: { default: 300, description: The highest gamma ray we accept, in GAPI }
+  max_gamma: { default: 300, description: 'The highest gamma ray we accept, in GAPI' }
 datasets:
   wells: { file: masters/wells.csv, key: UWI }
 lookups:
@@ -192,6 +192,10 @@ YAML is read strictly:
 - A number written with a leading zero, such as `007`, stays text.
 - `null`, `Null`, `NULL` and `~` are no value: quote a value that is the word
   `NULL` (`null_values: ['NULL']`).
+- Inside `{ }` and `[ ]` a comma ends the value, so quote a text that holds one:
+  `{ default: 300, description: 'The highest we accept, in GAPI' }`.
+- A pattern, an expression and a parameter (`'${max_gamma}'`) go in single
+  quotes, where a backslash stands for itself.
 - A key given twice in one mapping is an error, and so is a field a pack, a
   rule, an override or a check does not have.
 - A file may hold one pack, a list of packs, or several YAML documents (`---`)

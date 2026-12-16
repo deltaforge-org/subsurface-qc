@@ -20,8 +20,8 @@ Key facts for writing rule packs:
 - [Check kinds](docs/check-kinds.md): every check kind and every argument, header field references, column selectors, parts, `where`, lists
 - [Expressions](docs/expressions.md): the expression language of `assert`, `when`, `where` and `find_by`, its functions, value rules and errors
 - [Master data](docs/master-data.md): datasets, lookups, `lookup_found`, `assert` against a dataset row, lists from a dataset
-- [The command line](docs/command-line.md): installing, commands, options, stats and proof values of the files, report, exit status
-- [Python](docs/python.md): the `deltaforge-subsurface-qc` package, `check` and every argument, `CheckResult`, `stats`, `proof`, `MeasureResult`, `rules_check`, `rules_list`, `formats`, `version`
+- [The command line](docs/command-line.md): installing, commands, options, the metadata of a file (its format, header values, column counts and the values of one row), report, exit status
+- [Python](docs/python.md): the `deltaforge-subsurface-qc` package, `check` and every argument, `CheckResult`, `metadata`, `MetadataResult`, `rules_check`, `rules_list`, `formats`, `version`
 - [The service](docs/service.md): `ssqc serve`, its configuration, every endpoint and its JSON, status codes, asynchronous checks and their results storage, Azure identity, stopping, running and scaling it on Azure Container Apps
 
 ## Examples

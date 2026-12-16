@@ -1,19 +1,30 @@
 # DeltaForge Subsurface QC
 
-Quality control for incoming subsurface files, against rules you write down.
+**Know which files to accept and which to send back before you load your data.**
 
-DeltaForge Subsurface QC reads each file of a delivery with the reader for its
-format and holds it to rule packs. It looks at the file's name and the folder
-it was put in, its size, whether it reads as its format at all, what its
-header declares, and what its columns and values hold. It reports what it
-finds and never changes a file. The result is a findings table with one row
-per rule per file.
+Check well logs, seismic files and models against industry standards and your own acceptance rules. DeltaForge Subsurface QC gives you a verdict for each file, shows where a check failed and gives you a list of corrections to share with the supplier. The original files stay untouched.
 
-Rules can also hold a delivery to master data a business already keeps: a
-well master, a curve dictionary, a register of surveys. Master data is a flat
-file kept beside the rules (CSV, TSV or JSON), read once a run into memory;
-a lookup finds each file's row of it, and a rule holds the file to that row
-with a condition written as an expression:
+[Check files locally for free](https://deltaforge.org/subsurface-qc#install) · [Run QC in Azure](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) · [Load accepted data into Delta Lake](https://deltaforge.org/subsurface#load)
+
+## Check your first delivery
+
+[Install the free tool](https://deltaforge.org/subsurface-qc#install) and point it at a folder. You don’t need a DeltaForge account.
+
+```sh
+ssqc check ./delivery
+```
+
+For files already in Azure, [run QC from Azure Marketplace](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) in your own subscription. There is no software charge. Azure resource charges apply.
+
+## After sign-off
+
+Use the [DeltaForge platform](https://deltaforge.org/subsurface#load) to load supported files into Delta Lake in one command. Schedule subsequent deliveries and [connect your reporting tools](https://deltaforge.org/adbc) to the resulting tables. The QC tool runs independently and never loads your files into Delta Lake on its own.
+
+## Check against your own records
+
+Compare header values with your well register, curve dictionary or survey
+register. Keep a CSV, TSV or JSON file beside your rules. This example
+matches the well ID and checks the elevation against the register.
 
 ```yaml
 lookups:
@@ -152,8 +163,7 @@ ssqc check ./delivery --test las.structure.version
 | `ssqc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
 | `ssqc rules list --as <format>` | Lists the rules a check of one format runs |
 | `ssqc formats` | Lists the formats QC reads and the extensions that name them |
-| `ssqc stats <paths>` | Measures what files hold, as a table over them reads them: each part's rows and each column's values, least and greatest, to hold a lake copy to |
-| `ssqc proof <paths>` | Takes rows of each part as proof values: the first, the last and rows spread between them, the same every time |
+| `ssqc metadata <paths>` | Writes what each file holds, to confirm it was parsed and copied correctly: its format and header values, each column's counts, least and greatest, and the values of one row |
 
 `check` takes these options:
 
