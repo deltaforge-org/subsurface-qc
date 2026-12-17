@@ -185,7 +185,9 @@ rules:
       declares, within td_tolerance, both taken to metres. It holds a log to
       the depth of the hole when another log of the well says what that is;
       a log that declares its own TDD is held to it by
-      readings_within_driller_td.
+      readings_within_driller_td. A log whose depth index is not in a unit
+      of length QC knows (a time-indexed log, or an index unit QC does not
+      know) is not judged.
     reference: >
       CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD,
       Total Depth Driller), across the logs of a delivery; inspired by the
@@ -193,11 +195,11 @@ rules:
     remediation: Check the index, and which log's TDD is the well's.
     when: >-
       empty(nullif($header.TDD, $header.well.NULL)) and not empty($lookup.las_same_well.driller_td)
-      and unitDimension($unit.well.STRT) = 'length'
+      and unitDimension(coalesce($unit.curve.DEPT, $unit.curve.DEPTH, $unit.curve.MD, $unit.well.STRT)) = 'length'
     check:
       kind: assert
       that: >-
-        $stat.$first.count = 0 or not (unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length')
+        $stat.$first.count = 0
         or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
         <= $lookup.las_same_well.driller_td + $param.td_tolerance
 
