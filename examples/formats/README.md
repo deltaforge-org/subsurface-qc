@@ -35,7 +35,7 @@ verdict, and every rule that did not pass.
 | `segd` | `2026-03-12_fr_1044.segd` | SEG-D field record | valid |
 | `segy` | `HX-07_ieee32.sgy` | SEG-Y with IEEE float samples | valid; an info finding: its binary header declares no measurement system |
 | `sgz` | `isbre_near.sgz` | SGZ, ZFP-compressed seismic | valid |
-| `shapefile` | `licences.shp` | Shapefile of licence outlines, with its `.shx` and `.dbf` | valid |
+| `shapefile` | `licences.shp` | Shapefile of licence outlines, with its `.shx`, `.dbf` and `.prj` | valid |
 | `ukooa` | `demo_survey.p190` | UKOOA P1/90 navigation | valid |
 | `vds` | `hild_west_vint_zip.vds` | VDS volume, zip-compressed | valid |
 | `witsml` | `2026-06-03_C-9_mechanics.xml` | WITSML log | valid |

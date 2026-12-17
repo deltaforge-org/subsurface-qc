@@ -126,7 +126,9 @@
   },
   "shapefile/licences.shp": {
     "verdict": "valid",
-    "rules": {}
+    "rules": {
+      "shapefile.extended.geographic_extent_on_earth": "not_applicable"
+    }
   },
   "ukooa/demo_survey.p190": {
     "verdict": "valid",
