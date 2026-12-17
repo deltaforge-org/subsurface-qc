@@ -1,0 +1,45 @@
+# Pack geotiff, group Extended. The pack's title and description are in 1-images.yaml.
+#
+# Extended rules on where a raster is: that its full image names the
+# coordinate reference system its model space is in by an EPSG code. The code
+# is read from the GeoKeyDirectory of the first image directory, which is
+# where a GeoTIFF keeps it; the reduced copies of a cloud optimised GeoTIFF
+# share it and do not repeat it. They are inspired by the data-quality rules
+# of industry standards such as PPDM, which are written for a database of
+# spatial records; here they are written anew, in our own words, over the
+# keys a GeoTIFF carries.
+#
+# They inform rather than judge: each fails as a warning, which marks a file
+# "with warnings" and does not fail a run (the command line fails one at
+# error and above unless --fail-on says otherwise). A business that wants one
+# of them to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: geotiff.extended.crs_named_by_code, severity: error }
+pack: geotiff
+formats: [geotiff]
+group: 'Extended'
+subgroup: 'GeoTIFF'
+status: active
+rules:
+  - id: geotiff.extended.crs_named_by_code
+    title: The full image names its coordinate reference system by an EPSG code
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The first image directory's ProjectedCSTypeGeoKey, or for an image in
+      latitude and longitude its GeographicTypeGeoKey, holds an EPSG code. A
+      raster with no such key, or a system it defines itself (user defined,
+      32767), names none, and a reader has to make the system out from its
+      other keys or guess.
+    reference: >
+      OGC GeoTIFF 1.1, ProjectedCSTypeGeoKey (3072) and GeographicTypeGeoKey
+      (2048); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the EPSG code of the coordinate reference system the raster is in.
+    check:
+      kind: null_fraction
+      columns: [epsg]
+      max: 0
+      where: { column: directory_index, in: [0] }
