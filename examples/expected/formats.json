@@ -2,16 +2,28 @@
   "ags4/2026-06-16_wtg_campaign_b.ags": {
     "verdict": "warnings",
     "rules": {
+      "ags4.extended.core_percentage_recovery": "not_applicable",
+      "ags4.extended.core_rock_quality": "not_applicable",
+      "ags4.extended.core_solid_recovery": "not_applicable",
+      "ags4.extended.core_top_above_base": "not_applicable",
+      "ags4.extended.sample_top_above_base": "not_applicable",
       "ags4.references.abbreviations_listed": "fail"
     }
   },
   "bingrid/2026-07-20_hild_west_3d_processing.p611": {
     "verdict": "valid",
-    "rules": {}
+    "rules": {
+      "bingrid.extended.latitude_in_range": "not_applicable",
+      "bingrid.extended.longitude_in_range": "not_applicable"
+    }
   },
   "dlis/NH-21_run2.dlis": {
     "verdict": "valid",
-    "rules": {}
+    "rules": {
+      "dlis.extended.ground_below_drill_floor": "not_applicable",
+      "dlis.extended.ground_below_kelly_bushing": "not_applicable",
+      "dlis.extended.logger_td_within_driller_td": "not_applicable"
+    }
   },
   "eclipse/2026-03-11_HM12.INIT": {
     "verdict": "valid",
@@ -51,6 +63,18 @@
   "las/P12-07_2003_v2_0.las": {
     "verdict": "valid",
     "rules": {
+      "las.extended.azimuth_in_range": "not_applicable",
+      "las.extended.core_top_above_base": "not_applicable",
+      "las.extended.cores_within_driller_td": "not_applicable",
+      "las.extended.inclination_in_range": "not_applicable",
+      "las.extended.logger_td_within_driller_td": "not_applicable",
+      "las.extended.readings_within_driller_td": "not_applicable",
+      "las.extended.readings_within_logger_td": "not_applicable",
+      "las.extended.survey_azimuth_in_range": "not_applicable",
+      "las.extended.survey_inclination_in_range": "not_applicable",
+      "las.extended.survey_stations_deepen": "not_applicable",
+      "las.extended.temperature_unit": "not_applicable",
+      "las.extended.tvd_not_below_md": "not_applicable",
       "las.header.delimiter": "not_applicable",
       "las.parameter.ground_below_depth_reference": "not_applicable",
       "las.parameter.ground_below_drill_floor": "not_applicable",

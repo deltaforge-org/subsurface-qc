@@ -1,11 +1,35 @@
-HC,0,0,0,Format Identification,P6/11,1.0
-HC,0,1,0,Project Name...,Hild West 3D,HW3D,2026:07:20,2026:07:20
-HC,1,0,0,Unit Definition...,1,metre,9001
-HC,1,4,0,CRS Number/EPSG Code/Type/Name...,1,23031,1,projected,ED50 / UTM zone 31N
-HC,1,4,0,CRS Number/EPSG Code/Type/Name...,2,,6,engineering,Hild West 3D bin grid
-H6,0,1,0,Bin Grid Definition...,Hild West 3D,12.5,25.0,120.0
-H6,1,0,0,Bin Node Position Record Definition...,1,1,2,1,100;;Node status;
-H6,2,0,0,Survey Perimeter Definition...,1,Total Coverage,1,2,2,Total Coverage,0,
+OGP,OGP P6,6,1.1,1,2026:07:20,09:00:00,2026-07-20_hild_west_3d_processing.p611,Hild West processing
+HC,0,1,0,Project Name,HW3D,Hild West 3D,2026:07:20,2026:07:20
+HC,1,0,0,Reference Systems Summary,2,1,5,0
+HC,1,1,0,Unit of Measure,1,metre,length,2,,,,,,metre,9001,EPSG Dataset,10.018,9001
+HC,1,1,0,Unit of Measure,2,radian,angle,2,,,,,,radian,9101,EPSG Dataset,10.018,9101
+HC,1,1,0,Unit of Measure,3,degree,angle,2,2,0,3.14159265359,180,0,degree,9102,EPSG Dataset,10.018,9102
+HC,1,1,0,Unit of Measure,4,unity,scale,2,,,,,,unity,9201,EPSG Dataset,10.018,9201
+HC,1,1,0,Unit of Measure,5,(bin),scale,2,4,0,1,1,0,(bin),1024,EPSG Dataset,10.018,1024
+HC,1,4,0,CRS Number/EPSG Code/Type/Name,1,23031,1,projected,ED50 / UTM zone 31N
+HC,1,6,1,Coordinate System Axis 1,1,1,1,Easting,east,E,1,metre
+HC,1,6,1,Coordinate System Axis 2,1,2,2,Northing,north,N,1,metre
+HC,1,4,0,CRS Number/EPSG Code/Type/Name,2,,6,engineering,Hild West 3D bin grid
+HC,1,6,1,Coordinate System Axis 1,2,1,32841,Bin grid I,J-axis plus 90 degrees,I,5,(bin)
+HC,1,6,1,Coordinate System Axis 2,2,2,32842,Bin grid J,See associated operation,J,5,(bin)
+HC,1,7,0,Transformation Number/EPSG Code/Name/Source,1,,Hild West 3D bin grid,,,,
+HC,1,8,0,Transformation Number/EPSG Code/Name,1,,Hild West 3D bin grid,
+HC,1,8,1,Source CRS/Target CRS/Version,1,2,,Hild West 3D bin grid,1,23031,ED50 / UTM zone 31N,
+HC,1,8,2,Transformation Method,1,9666,P6 I=J+90 seismic bin grid coordinate operation,1,10
+HC,1,8,4,Bin grid origin I,1,8733,1000,5,(bin),1
+HC,1,8,4,Bin grid origin J,1,8734,2000,5,(bin),1
+HC,1,8,4,Bin grid origin Easting,1,8735,455000.00,1,metre,1
+HC,1,8,4,Bin grid origin Northing,1,8736,6790000.00,1,metre,1
+HC,1,8,4,Scale factor of bin grid,1,8737,1,4,unity,1
+HC,1,8,4,Bin width on I-axis,1,8738,12.5,1,metre,1
+HC,1,8,4,Bin width on J-axis,1,8739,25.0,1,metre,1
+HC,1,8,4,Map grid bearing of bin grid J-axis,1,8740,30,3,degree,1
+HC,1,8,4,Bin node increment on I-axis,1,8741,1,5,(bin),1
+HC,1,8,4,Bin node increment on J-axis,1,8742,1,5,(bin),1
+HC,1,9,0,Example Point Conversion,1,Far corner,2,1100,2080,,1,457082.53,6791107.05,
+H6,0,0,0,File Contents Description,Hild West 3D bin grid after processing,
+H6,1,0,0,Bin Node Position Record Definition,1,1,2,1,100;;Node status;
+H6,2,0,0,Survey Perimeter Definition,1,Total Coverage,1,2,2,Total Coverage,0,
 B6,0,1,455000.00,6790000.00,,1000.00,2000.00,,OK,455125.00,6790216.51,,1000.00,2010.00,,OK
 B6,0,1,455250.00,6790433.01,,1000.00,2020.00,,OK,455375.00,6790649.52,,1000.00,2030.00,,OK
 B6,0,1,455500.00,6790866.03,,1000.00,2040.00,,OK,455625.00,6791082.53,,1000.00,2050.00,,OK
