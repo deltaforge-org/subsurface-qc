@@ -1,0 +1,278 @@
+# Pack dlis, group Extended, subgroup Well depths. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.logger_td_within_driller_td, severity: error }
+#     - { rule: dlis.extended.logger_td_within_driller_td, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Well depths'
+status: active
+parameters:
+  max_tvd:
+    default: 12500
+    description: >
+      The deepest true vertical depth a depth of the file may have, in metres
+      whatever unit the file writes it in. The deepest hole ever drilled, the
+      Kola Superdeep Borehole, reached 12,262 m; a deeper value is a depth in
+      the wrong unit or a typing slip.
+  td_agreement:
+    default: 30.48
+    description: >
+      How far apart, in metres, the driller's and the logger's total depths
+      of one run may be. The tool stops short of the bottom by the length
+      below its lowest sensor and by any fill in the hole, and the two depths
+      are measured with different equipment; 30.48 m (100 ft) allows for
+      that. A business that holds its runs closer sets less.
+rules:
+  - id: dlis.extended.logger_td_within_driller_td
+    title: The logger's total depth is not deeper than the driller's
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      A logging tool goes no deeper than the hole: the TDL parameter is at
+      most the TDD parameter, within td_tolerance, both taken to metres from
+      the units of length they declare. A file without either, with one that
+      is not a number or is -999.25 (a null value in common use), or with one
+      in a unit QC does not know as a length, is not judged.
+      A TDL or TDD of no more than min_total_depth (1 m unless a run sets it)
+      is a placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TDL Total Depth - Logger and TDD Total Depth - Driller, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TDL and TDD; the two are easily swapped.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDL.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') > $param.min_total_depth
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm')
+        <= convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') + $param.td_tolerance
+
+  - id: dlis.extended.log_interval_within_driller_td
+    title: The bottom of the logged interval is no deeper than the driller's total depth
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The BLI parameter, the bottom of the interval the log covers, is at
+      most the TDD parameter, the depth the hole had been drilled to when the
+      log was run, within td_tolerance, both taken to metres from the units
+      of length they declare. A logging tool cannot read below the bottom of
+      the hole. A file without either, with one that is not a number or is
+      -999.25 (a null value in common use), or with one in a unit QC does not
+      know as a length, is not judged.
+      A TDD of no more than min_total_depth (1 m unless a run sets it) is a
+      placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (BLI Bottom Log Interval and TDD Total Depth - Driller, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check BLI and TDD; a header copied from another run carries that run's TDD.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.BLI.VALUES), $unit.PARAMETER.BLI.VALUES, 'm')
+        <= convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') + $param.td_tolerance
+
+  - id: dlis.extended.tvd_channel_within_driller_td
+    title: The true vertical depth channel goes no deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest value of the TVD channel of the frame the file reads by
+      default is at most the TDD parameter, within td_tolerance, both taken
+      to metres from the units they declare. The vertical depth of a point of
+      a borehole is never more than its measured depth, and TDD is the
+      deepest measured depth of the hole. A channel whose unit is not a
+      length QC knows, and a TDD that is not a number or is -999.25 (a null
+      value in common use), are not judged.
+      A TDD of no more than min_total_depth (1 m unless a run sets it) is a
+      placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §4.1.8 (vertical and borehole depth from the well reference
+      point), §5.5.1 (CHANNEL object, UNITS) and §5.8.2 (PARAMETER object
+      VALUES; TDD Total Depth - Driller, as the logging industry writes it
+      and the files' LONG-NAME says); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the TVD channel, its depth reference, and TDD.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: assert
+      that: >-
+        $stat.TVD.count = 0 or unitDimension(unitOf(TVD)) != 'length'
+        or convert($stat.TVD.max, unitOf(TVD), 'm')
+           <= convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') + $param.td_tolerance
+
+  - id: dlis.extended.driller_td_believable
+    title: The driller's total depth is a depth a hole has and a well can reach
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The TDD parameter, the depth the hole had been drilled to when it was
+      logged, is measured down the hole from the depth reference, so it is
+      more than 0 in whatever unit it is written; taken to metres from the
+      unit of length it declares, it is more than min_total_depth (1 m) and
+      at most max_md (15,240 m), unless a run sets them. A TDD of 0 or a few
+      centimetres is a parameter that was not filled in, a negative one an
+      elevation or a sign turned, and a deeper one is most often feet
+      written as metres. A TDD that is not a number, or is -999.25 (a null
+      value in common use), is not judged, and one in a unit QC does not
+      know as a length is held only to its sign.
+    reference: >
+      API RP66 V1 §4.1.8 (borehole depth is positive below the well reference
+      point) and §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TDD Total Depth - Driller, as the logging industry writes it and the
+      files' LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TDD parameter, its sign and the unit it declares.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        number($header.PARAMETER.TDD.VALUES) > 0
+        and (unitDimension($unit.PARAMETER.TDD.VALUES) != 'length'
+             or (convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+                 and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') <= $param.max_md))
+
+  - id: dlis.extended.logger_td_believable
+    title: The logger's total depth is a depth a hole has and a well can reach
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The TDL parameter, the deepest point the logging tool reached, is
+      measured down the hole from the depth reference, so it is more than 0
+      in whatever unit it is written; taken to metres from the unit of length
+      it declares, it is more than min_total_depth (1 m) and at most max_md
+      (15,240 m), unless a run sets them. A TDL of 0 or a few centimetres is
+      a parameter that was not filled in, a negative one an elevation or a
+      sign turned, and a deeper one is most often feet written as metres. A
+      TDL that is not a number, or is -999.25 (a null value in common use),
+      is not judged, and one in a unit QC does not know as a length is held
+      only to its sign.
+    reference: >
+      API RP66 V1 §4.1.8 (borehole depth is positive below the well reference
+      point) and §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TDL Total Depth - Logger, as the logging industry writes it and the
+      files' LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TDL parameter, its sign and the unit it declares.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        number($header.PARAMETER.TDL.VALUES) > 0
+        and (unitDimension($unit.PARAMETER.TDL.VALUES) != 'length'
+             or (convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') > $param.min_total_depth
+                 and convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') <= $param.max_md))
+
+  - id: dlis.extended.logger_and_driller_td_agree
+    title: The logger's and the driller's total depths agree
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The TDL and TDD parameters, both taken to metres from the units of
+      length they declare, are within td_agreement (30.48 m unless a run sets
+      it) of each other. Both measure the bottom of the same hole on the same
+      run; a larger difference is a depth in the wrong unit, a TDD of another
+      run, or a log tied in to the wrong depth. A file without either, with
+      one that is not a number or is -999.25 (a null value in common use), or
+      with one in a unit QC does not know as a length, is not judged.
+      A TDL or TDD of no more than min_total_depth (1 m unless a run sets it)
+      is a placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TDD Total Depth - Driller and TDL Total Depth - Logger, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TDL and TDD and the units they are written in.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDL.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') > $param.min_total_depth
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: assert
+      that: >-
+        abs(convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm')
+            - convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm')) <= $param.td_agreement
+
+  - id: dlis.extended.tvd_within_reach
+    title: No true vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVD channel, taken to metres from the unit of
+      length the channel declares, is at most max_tvd (12,500 m unless a run
+      sets it). A channel in a unit QC does not know as a length is not
+      judged, and neither is the value -999.25, a null value in common use
+      for a reading not taken.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.6 (frame data), and
+      Appendix B, B.27 UNITS; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TVD channel and its unit.
+    check:
+      kind: row_assert
+      that: convert(TVD, unitOf(TVD), 'm') <= $param.max_tvd
+      where: "not empty(TVD) and TVD != -999.25 and unitDimension(unitOf(TVD)) = 'length'"
+
+  - id: dlis.extended.tvdss_within_reach
+    title: No subsea vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVDSS (or SSTVD) channel, taken to metres from the
+      unit of length the channel declares, is at most max_tvd (12,500 m
+      unless a run sets it). A channel in a unit QC does not know as a length
+      is not judged, and neither is the value -999.25, a null value in common
+      use for a reading not taken.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.6 (frame data), and
+      Appendix B, B.27 UNITS; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the subsea depth channel and its unit.
+    check:
+      kind: row_assert
+      that: convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= $param.max_tvd
+      where: "not empty(`$match:^(TVDSS|SSTVD)$`) and `$match:^(TVDSS|SSTVD)$` != -999.25 and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'"

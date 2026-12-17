@@ -1,0 +1,45 @@
+# Pack bingrid, group Extended, subgroup Seismic acquisition. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records an IOGP P6/11 bin grid file carries. They inform rather than judge:
+# each fails as a warning, which marks a file "with warnings" and does not
+# fail a run. A business that wants one to count raises it in its own pack,
+# or turns it off:
+#
+#   overrides:
+#     - { rule: bingrid.extended.client_named, severity: error }
+#     - { rule: bingrid.extended.client_named, enabled: false }
+pack: bingrid
+formats: [bingrid]
+group: Extended
+subgroup: 'Seismic acquisition'
+status: active
+rules:
+  - id: bingrid.extended.client_named
+    title: A P6/11 file names the client of the survey
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The common header of a P6/11 file has an HC,0,4,0 record whose client
+      company name (field 6) names the client the survey was acquired for:
+      not blank, and not N/A, NONE or UNKNOWN. P6/11 has every file begin
+      with its file identification record and then records HC,0,1,0 to
+      HC,0,7,0. Who a survey belongs to decides who may use its bin grid.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), section 2.5 (each file shall
+      begin with the OGP file identification record and then records
+      HC,0,1,0 to HC,0,7,0) and record HC,0,4,0 (client); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Name the client in an HC,0,4,0 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: ['HC,0,4,0']}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN']}

@@ -1,0 +1,75 @@
+# Pack rmswell, group Extended, subgroup Well depths. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a RMS well file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: rmswell.extended.tvdss_within_reach, severity: error }
+#     - { rule: rmswell.extended.tvdss_within_reach, enabled: false }
+pack: rmswell
+formats: [rmswell]
+group: Extended
+subgroup: 'Well depths'
+status: active
+parameters:
+  max_tvdss:
+    default: 35000
+    description: >
+      The deepest subsea vertical depth a sample may have, in the project's
+      depth unit, which the format does not record: 35,000 holds for a depth
+      in feet, and so for one in metres too.
+  depth_tolerance:
+    default: 0.5
+    description: >
+      How far, in the project's depth unit, one depth may pass another before
+      these rules count it.
+rules:
+  - id: rmswell.extended.tvdss_within_reach
+    title: No sample's subsea depth is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The subsea vertical depth of every sample (z_tvdss) is below max_tvdss
+      (35,000 in the project's depth unit unless a run sets it). A deeper
+      sample is a depth in another unit or a value of another log.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py),
+      sample lines (the third coordinate, the depth below sea level);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the depths of the samples and the unit of the project.
+    check:
+      kind: row_assert
+      that: z_tvdss < $param.max_tvdss
+
+  - id: rmswell.extended.tvdss_not_below_md
+    title: No sample's subsea depth is deeper than its measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      Where the file carries an MD log, the subsea depth of every sample
+      (z_tvdss) is at most its measured depth, within depth_tolerance (0.5 in
+      the project's depth unit unless a run sets it). The measured depth is
+      taken along the hole from the kelly bushing and the subsea depth
+      straight down from sea level, so this holds whenever the RKB the well
+      head line declares is not negative. The samples of a well whose RKB is
+      negative, and a sample whose MD is -999, the format's undefined value,
+      are not judged; in a file of several wells, each well is judged by its
+      own head line.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), the
+      well head line (RKB) and sample lines; borehole geometry; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the MD log and the depths of the samples; they may be of different wells.
+    check:
+      kind: row_assert
+      that: z_tvdss <= MD + $param.depth_tolerance
+      where: well_rkb >= 0 and MD != -999

@@ -1,0 +1,222 @@
+# Pack las, group Extended, subgroup Sample and fluid analysis. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.core_porosity_percent, severity: error }
+#     - { rule: las.extended.core_porosity_percent, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Sample and fluid analysis'
+status: active
+parameters:
+  saturation_tolerance:
+    default: 1.5
+    description: >
+      How far, in percentage points, the water, oil and gas saturations of
+      one sample may sum from 100 before core_saturations_fill_pores counts
+      it. Three saturations each written to a whole percent are off by at
+      most 1.5 points from rounding alone.
+  min_water_saturation:
+    default: 1
+    description: >
+      The least water saturation, in percent of the pore volume,
+      core_water_saturation_floor holds a core sample to. A business that
+      analyses dried or extracted samples sets 0.
+  porosity_tolerance:
+    default: 0.001
+    description: >
+      How far, as a fraction of the rock, an effective porosity may pass the
+      total porosity of the same sample before it is counted: values are
+      rounded to a few decimals.
+rules:
+  - id: las.extended.core_saturations_fill_pores
+    title: Every core sample's water, oil and gas saturations add up to the whole pore space
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      In the ~Core section, on every row that gives all three, the water
+      (SW), oil (SO) and gas (SG) saturations, each taken to percent from the
+      ratio unit it declares, add up to 100 within saturation_tolerance. A
+      row without all three, or a saturation in no unit, or in one that is
+      not a ratio, is not judged. Kept in development: LAS 3.0 names the core
+      saturations OIL, SWTR and GAS, not SW, SO and SG, and laboratory
+      saturations measured on a core brought to the surface need not sum to
+      100, so the rule cannot be affirmed for a sound file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the three saturations of the sample and the units they are written in.
+    check:
+      kind: row_assert
+      that: >-
+        abs(convert(SW, unitOf(SW), '%') + convert(SO, unitOf(SO), '%') + convert(SG, unitOf(SG), '%')
+        - 100)
+        <= $param.saturation_tolerance
+      where: >-
+        not empty(SW) and not empty(SO) and not empty(SG)
+        and unitDimension(unitOf(SW)) = 'ratio' and unitDimension(unitOf(SO)) = 'ratio'
+        and unitDimension(unitOf(SG)) = 'ratio'
+      part: {section: core}
+
+  - id: las.extended.core_porosity_percent
+    title: Every core porosity written in percent is from 0 to 100
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The porosity of every core sample (CPOR, and PHIE or PHIT where the
+      core data writes them) declared in percent (%, PU, PCT, PERCENT) is
+      from 0 to 100: a porosity is a share of the rock's volume. A porosity
+      declared as a fraction is core_porosity_fraction's to judge, so no
+      value is held to both. A value equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CPOR, Core porosity; Appendix I writes CPOR
+      .% and CPOR .PU); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the porosity and its unit; a fraction written as a percent reads 100 times
+      too small.
+    check:
+      kind: value_range
+      columns: ['$match:^(CPOR|PHIE|PHIT)$']
+      min: 0
+      max: 100
+      units: ['%', 'PU', 'P.U.', 'PCT', 'PERCENT']
+      part: {section: core}
+
+  - id: las.extended.core_porosity_fraction
+    title: Every core porosity written as a fraction is from 0 to 1
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The porosity of every core sample (CPOR, PHIE or PHIT) declared as a
+      fraction (V/V, FRAC, FRACTION, DEC, DECIMAL, M3/M3) is from 0 to 1: a
+      porosity is a share of the rock's volume. A porosity declared in
+      percent is core_porosity_percent's to judge, so no value is held to
+      both. A value equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CPOR, Core porosity); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the porosity and its unit; a percentage declared as a fraction reads above 1.
+    check:
+      kind: value_range
+      columns: ['$match:^(CPOR|PHIE|PHIT)$']
+      min: 0
+      max: 1
+      units: ['V/V', 'FRAC', 'FRACTION', 'DEC', 'DECIMAL', 'M3/M3']
+      part: {section: core}
+
+  - id: las.extended.core_fluids_percent
+    title: Every core fluid saturation and volume written in percent is from 0 to 100
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The oil, water and gas saturations (OIL, SWTR, WTR, GAS) and the oil
+      and water volumes (OILVOL, WTR) of every core sample declared in
+      percent (%, PU, PCT, PERCENT) are from 0 to 100: a saturation is a
+      share of the pores, a volume a share of the rock. A second column of
+      one name, read as WTR_2, is held too. A value declared as a fraction is
+      core_fluids_fraction's to judge, so no value is held to both. A value
+      equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition OIL, SWTR, OILVOL and WTR) and Appendix I
+      (GAS, Core gas saturation; WTR .% written twice); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the saturations and volumes and their units.
+    check:
+      kind: value_range
+      columns: ['$match:^(OIL|SWTR|WTR|GAS|OILVOL)(_[0-9]+)?$']
+      min: 0
+      max: 100
+      units: ['%', 'PU', 'P.U.', 'PCT', 'PERCENT']
+      part: {section: core}
+
+  - id: las.extended.core_fluids_fraction
+    title: Every core fluid saturation and volume written as a fraction is from 0 to 1
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The oil, water and gas saturations and the oil and water volumes of
+      every core sample (OIL, SWTR, WTR, GAS, OILVOL) declared as a fraction
+      (V/V, FRAC, FRACTION, DEC, DECIMAL, M3/M3) are from 0 to 1. A value
+      declared in percent is core_fluids_percent's to judge, so no value is
+      held to both. A value equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition OIL, SWTR, OILVOL and WTR) and Appendix I
+      (GAS); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Check the saturations and volumes and their units.
+    check:
+      kind: value_range
+      columns: ['$match:^(OIL|SWTR|WTR|GAS|OILVOL)(_[0-9]+)?$']
+      min: 0
+      max: 1
+      units: ['V/V', 'FRAC', 'FRACTION', 'DEC', 'DECIMAL', 'M3/M3']
+      part: {section: core}
+
+  - id: las.extended.core_water_saturation_floor
+    title: Every core sample holds at least min_water_saturation of water
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      The water saturation of every core sample (SWTR), taken to percent of
+      the pore volume from the unit it declares, is at least
+      min_water_saturation (1 % unless a run sets it). A saturation in a unit
+      that is not a share is not judged. Kept in development: a sample
+      measured after drying or extraction, or of a strongly oil-wet rock,
+      may rightly report less water than the bound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition SWTR, Core water saturation); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the water saturation and its unit; say in the file when a sample was dried or
+      extracted.
+    check:
+      kind: row_assert
+      part: {section: core}
+      where: 'not empty(SWTR) and unitDimension(unitOf(SWTR)) = "ratio"'
+      that: convert(SWTR, unitOf(SWTR), "%") >= $param.min_water_saturation
+
+  - id: las.extended.core_effective_porosity_within_total
+    title: Every core sample's effective porosity is at most its total porosity
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      Where the core data writes both, the effective porosity of a sample
+      (PHIE), the pores that connect, is part of its total porosity (PHIT),
+      so it is at most the total, within porosity_tolerance, both taken to
+      fractions from the units they declare. A row whose porosities are not
+      declared as shares is not judged.
+    reference: >
+      Petrophysics (effective porosity is the connected part of the total
+      porosity), over the core data of a CWLS LAS 3.0 ~Core_Definition
+      section (June 2000); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the two porosities; they are easily swapped.
+    check:
+      kind: row_assert
+      part: {section: core}
+      where: >-
+        not empty(PHIE) and not empty(PHIT)
+        and unitDimension(unitOf(PHIE)) = "ratio" and unitDimension(unitOf(PHIT)) = "ratio"
+      that: convert(PHIE, unitOf(PHIE), "1") <= convert(PHIT, unitOf(PHIT), "1") + $param.porosity_tolerance

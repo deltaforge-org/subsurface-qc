@@ -1,0 +1,1445 @@
+# Pack las, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.inclination_in_range, severity: error }
+#     - { rule: las.extended.inclination_in_range, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: Directional surveys
+status: active
+parameters:
+  max_md:
+    default: 15240
+    description: >
+      The deepest measured depth, along the hole, a depth of the file may
+      have, in metres whatever unit the file writes it in. 15,240 m (50,000
+      ft) is at the limit of the longest extended-reach wells; a deeper value
+      is most often a depth in feet written as metres, or a typing slip. A
+      business whose wells are shorter sets less.
+  max_tvd:
+    default: 12500
+    description: >
+      The deepest true vertical depth a depth of the file may have, in metres
+      whatever unit the file writes it in. The deepest hole ever drilled, the
+      Kola Superdeep Borehole, reached 12,262 m; a deeper value is a depth in
+      the wrong unit or a typing slip.
+  max_horizontal_offset:
+    default: 15240
+    description: >
+      The farthest a station or a reading may lie from the well's origin
+      sideways (east, west, north, south or along the vertical section
+      plane), in metres. No hole reaches farther sideways than it is long,
+      and 15,240 m (50,000 ft) is at the limit of the longest extended-reach
+      wells.
+  tvd_at_surface_tolerance:
+    default: 0.01
+    description: >
+      How far from zero, in the unit the TVD column is written in, the true
+      vertical depth of a survey station at measured depth zero may be: a
+      depth of zero is written as 0, or rounded to a hundredth.
+  min_survey_stations:
+    default: 3
+    description: >
+      The fewest stations survey_has_enough_stations holds a directional
+      survey to. A business sets the fewest stations it accepts in a survey.
+  max_dogleg_severity:
+    default: 12
+    description: >
+      The sharpest bend, in degrees per 100 ft, the dogleg rules hold a
+      borehole to. A business sets the sharpest bend its wells are drilled
+      with; medium and short radius wells bend far more sharply.
+  inclination_tolerance:
+    default: 0.5
+    description: >
+      How far, in degrees, two inclination readings may differ beyond what
+      the dogleg limit allows: an inclination is read to a few tenths of a
+      degree, so two readings of a straight hole close together may differ
+      by that much.
+  max_station_spacing_m:
+    default: 100
+    description: >
+      The longest gap, in metres, between two successive survey stations
+      that survey_station_spacing accepts. A business sets the spacing its
+      surveys are taken at, such as 30.48 (100 ft) for a station at every
+      stand.
+  max_equal_inclinations:
+    default: 9
+    description: >
+      The most successive stations that may read one inclination before
+      survey_inclination_runs counts it. A business with long hold sections
+      sets more.
+rules:
+  - id: las.extended.inclination_in_range
+    title: Every inclination is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An inclination curve of the log (INCL, DEVI, INC or HDEV) in degrees
+      reads from 0 for a vertical hole to 90 for a horizontal one, and never
+      outside 0 to 180: an inclination is the angle of the hole from the
+      vertical. A curve in another unit is not judged; a reading equal to the
+      declared NULL is none.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section; borehole geometry (inclination is the angle from the
+      vertical); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the inclination curve and its unit.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      units: [deg, dega, degree, degrees]
+
+  - id: las.extended.azimuth_in_range
+    title: Every azimuth is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An azimuth curve of the log (AZIM, AZI, HAZI or DAZI) in degrees reads
+      from 0 to 360: an azimuth is a direction measured round from north. A
+      curve in another unit is not judged; a reading equal to the declared
+      NULL is none.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section; borehole geometry (azimuth is a bearing from north);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the azimuth curve and its unit.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:AZIM']
+      min: 0
+      max: 360
+      units: [deg, dega, degree, degrees]
+
+  - id: las.extended.survey_inclination_in_range
+    title: Every inclination of the ~Inclinometry section is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The inclination of every survey station (DEVI, Borehole Deviation, as
+      LAS 3.0 names it, or INCL, INC or HDEV), in degrees, is from 0 to 180.
+      A column in another unit is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition DEVI); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the survey's inclinations and their unit.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_azimuth_in_range
+    title: Every azimuth of the ~Inclinometry section is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The azimuth of every survey station (AZIM, Borehole Azimuth, as LAS 3.0
+      names it, or AZI, HAZI or DAZI), in degrees, is from 0 to 360. A column
+      in another unit is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition AZIM); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the survey's azimuths and their unit.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:AZIM']
+      min: 0
+      max: 360
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_stations_deepen
+    title: The survey stations are in order of measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The stations of the ~Inclinometry section are listed in order of their
+      measured depth (its first column, MD), one way and without a repeat:
+      the first channel of a data section indexes the others, and LAS 3.0
+      has an index channel run continuously one way. A station that turns
+      back, or repeats a depth, is of another survey merged in, or a depth
+      mistyped.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition MD, Measured Depth, first) and
+      Log Data Sections ("The index channel must be continuously increasing
+      or decreasing"); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: List the survey stations in order of measured depth, without repeats.
+    check:
+      kind: monotonic
+      column: $first
+      direction: either
+      strict: true
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvd_not_below_md
+    title: No survey station's true vertical depth is deeper than its measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      In the ~Inclinometry section, every station's TVD is at most its
+      measured depth, the section's first column, within td_tolerance, both
+      taken to metres from the units their definitions declare. A borehole
+      goes down no faster than along itself, so this holds at every station.
+      A station whose TVD or measured depth is not in a unit of length QC
+      knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition MD and TVD); borehole geometry
+      (true vertical depth is at most measured depth); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the survey's TVD column and the depth reference it is measured from.
+    check:
+      kind: row_assert
+      that: "convert(TVD, unitOf(TVD), 'm') <= convert(`$first`, unitOf(`$first`), 'm') + $param.td_tolerance"
+      where: >-
+        not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'
+        and unitDimension(unitOf(`$first`)) = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_md_declares_length_unit
+    title: The survey's measured depths declare a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The first column of the ~Inclinometry section, the measured depth of
+      each station, declares its unit on its definition line, and the unit
+      is a length when it is one QC knows. A depth without its unit cannot
+      be told from feet or metres; a unit QC does not know is not judged for
+      its kind. A unit written after a space following the period is no unit
+      to LAS.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Parameter Data
+      Lines (the unit begins right after the first period) and Inclinometry
+      Data Sections (MD .Unit, Measured Depth); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the measured depth's unit of length on its ~Inclinometry_Definition line, as
+      MD.M.
+    check:
+      kind: assert
+      that: >-
+        not empty(unitOf(`$first`))
+        and (not isUnit(unitOf(`$first`)) or unitDimension(unitOf(`$first`)) = 'length')
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvd_declares_length_unit
+    title: The survey's true vertical depths declare a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A TVD column of the ~Inclinometry section declares its unit on its
+      definition line, and the unit is a length when it is one QC knows. A
+      survey without a TVD column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (TVD .unit, True Vertical Depth); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the true vertical depth's unit of length on its ~Inclinometry_Definition line.
+    check:
+      kind: assert
+      that: >-
+        not empty(unitOf(TVD))
+        and (not isUnit(unitOf(TVD)) or unitDimension(unitOf(TVD)) = 'length')
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvd_within_driller_td
+    title: No survey station is vertically deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest TVD of the ~Inclinometry section is at most TDD, the
+      measured depth the hole was drilled to, within td_tolerance, both taken
+      to metres from the units they declare: a vertical depth is never more
+      than the length of hole above it. A survey whose TVD is not in a unit
+      of length QC knows is not judged, nor is a file whose parameter section
+      declares more than one run (RUNS above 1, or a RUN[2]), which gives a
+      TDD for each.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (TVD) and Appendix I (TDD, Total Depth Driller; RUNS);
+      borehole geometry (true vertical depth is at most measured depth);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the survey's TVD column and TDD.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.TVD.count = 0 or not (unitDimension(unitOf(TVD)) = 'length')
+        or convert($stat.TVD.max, unitOf(TVD), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+      part: {section: inclinometry}
+
+  - id: las.extended.tvd_unit_is_length
+    title: The TVD curve is in a unit of length
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A curve of the log named TVD, the true vertical depth computed from
+      the well's trajectory, declares a unit of length when it declares a
+      unit QC knows. A unit of another kind leaves every vertical depth
+      unknown. A TVD with no unit, or with a unit QC does not know, is not
+      judged here.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section (MNEM.UNIT); TVD is the vertical component of the
+      measured depth; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the TVD curve's unit as a unit of length, such as M or FT.
+    check:
+      kind: assert
+      that: not isUnit(unitOf(TVD)) or unitDimension(unitOf(TVD)) = 'length'
+
+  - id: las.extended.tvdss_unit_is_length
+    title: The subsea vertical depth curve is in a unit of length
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A curve of the log named TVDSS (or SSTVD), the true vertical depth
+      below sea level as files commonly name it, declares a unit of length
+      when it declares a unit QC knows. A curve with no unit, or with a unit
+      QC does not know, is not judged here.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section (MNEM.UNIT); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the subsea depth curve's unit as a unit of length, such as M or FT.
+    check:
+      kind: assert
+      that: >-
+        not isUnit(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        or unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+
+  - id: las.extended.survey_tvdss_unit_is_length
+    title: The ~Inclinometry section's subsea vertical depth is in a unit of length
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A TVDSS (or SSTVD) column of the ~Inclinometry section, the true
+      vertical depth below sea level as files commonly name it, declares a
+      unit of length when it declares a unit QC knows. A column with no
+      unit, or with a unit QC does not know, is not judged here.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MNEM.UNIT); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the survey's subsea depth unit as a unit of length, such as M or FT.
+    check:
+      kind: assert
+      that: >-
+        not isUnit(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        or unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_latitude_not_zero
+    title: No survey station is at a latitude of exactly zero
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      A station's latitude in degrees (a LATI, LAT or LATITUDE column of the
+      ~Inclinometry section) is not exactly 0. A column in another unit, or
+      in none, is not judged. Kept in development: a latitude of 0 is most
+      often a position not known, but a well on the equator has it rightly.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the station's latitude, or leave it as the declared NULL.
+    check:
+      kind: row_assert
+      that: '`$match:^(lati|lat|latitude)$` != 0'
+      where: 'not empty(`$match:^(lati|lat|latitude)$`) and unitSymbol(unitOf(`$match:^(lati|lat|latitude)$`))
+        = "deg"'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_longitude_not_zero
+    title: No survey station is at a longitude of exactly zero
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      A station's longitude in degrees (a LONG, LON or LONGITUDE column of
+      the ~Inclinometry section) is not exactly 0. A column in another unit,
+      or in none, is not judged. Kept in development: a longitude of 0 is
+      most often a position not known, but a well on the prime meridian has
+      it rightly.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the station's longitude, or leave it as the declared NULL.
+    check:
+      kind: row_assert
+      that: '`$match:^(long|lon|longitude)$` != 0'
+      where: 'not empty(`$match:^(long|lon|longitude)$`) and unitSymbol(unitOf(`$match:^(long|lon|longitude)$`))
+        = "deg"'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_within_driller_td
+    title: No survey station is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest measured depth of the ~Inclinometry section (its first
+      column), taken to metres from the unit its definition declares, is at
+      most TDD, the depth the hole was drilled to, within td_tolerance. A
+      survey runs inside the hole; a station below its bottom is of another
+      wellbore or in another unit. A measured depth column whose unit is not
+      a length QC knows is not judged, nor is a file whose parameter section
+      declares more than one run (RUNS above 1, or a RUN[2]), whose first
+      TDD may be an earlier run's.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MD) and Appendix I (TDD, Total Depth Driller; RUNS);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the survey's measured depths and their unit, and that the survey is of this
+      wellbore.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      part: {section: inclinometry}
+      that: >-
+        $stat.$first.count = 0 or not (unitDimension(unitOf(`$first`)) = 'length')
+        or convert($stat.$first.max, unitOf(`$first`), 'm') <= convert(number($header.TDD), $unit.TDD,
+        'm') + $param.td_tolerance
+
+  - id: las.extended.survey_has_enough_stations
+    title: The directional survey has at least min_survey_stations stations
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      The ~Inclinometry section holds at least min_survey_stations rows (3
+      unless a run sets it). A file without an ~Inclinometry section does not
+      apply. Kept in development: LAS sets no fewest number of stations, and
+      a survey of one or two stations, such as a single-shot record, is a
+      sound file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Deliver every station of the survey.
+    check:
+      kind: row_count
+      min: '${min_survey_stations}'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_stations_have_depth
+    title: Every survey station has a measured depth
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the ~Inclinometry section has a value in its first
+      column, the station's measured depth: LAS 3.0 does not let the first
+      channel of a data line that indexes the others be blank or null. A
+      value equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Column Data
+      Lines (an indexed first channel cannot be blank or null) and
+      Inclinometry Data Sections (MD); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the measured depth of every survey station.
+    check:
+      kind: null_fraction
+      columns: [$first]
+      max: 0
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_compute_method_given
+    title: A survey that gives vertical depths or drifts has its I_CP line
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      LAS 3.0 requires the I_CP line (the compute method, such as minimum
+      curvature or radius of curvature) in the ~Inclinometry_Parameter
+      section where the survey supplies TVD, or eastings and northings, so
+      where an ~Inclinometry_Definition section defines a TVD, NSDR
+      (north-south drift) or EWDR (east-west drift) column, the file has an
+      I_CP line in its ~Inclinometry_Parameter section. The standard
+      requires the line and not its value, so a blank I_CP passes. A file
+      without such a column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections ("additional parameters are required if eastings and
+      northings and/or TVD are supplied": I_CP, I_CS) and the note on
+      required Parameter Data lines; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the method the survey was computed with as I_CP in the ~Inclinometry_Parameter
+      section.
+    when: {part: inclinometry}
+    check:
+      kind: assert
+      part: {header_lines: 'true'}
+      that: >-
+        $stat.rows = 0 or upper(trim($stat.mnemonic.first)) = 'I_CP'
+        or upper(trim($stat.mnemonic.last)) = 'I_CP'
+      where: >-
+        (table_name = 'inclinometry' or startsWith(table_name, 'inclinometry['))
+        and upper(trim(mnemonic)) in ['TVD', 'NSDR', 'EWDR', 'I_CP']
+
+  - id: las.extended.survey_coordinate_system_given
+    title: A survey that gives vertical depths or drifts has its I_CS line
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      LAS 3.0 requires the I_CS line (the coordinate system's name, such as
+      UTM18N) in the ~Inclinometry_Parameter section where the survey
+      supplies TVD, or eastings and northings, so where an
+      ~Inclinometry_Definition section defines a TVD, NSDR (north-south
+      drift) or EWDR (east-west drift) column, the file has an I_CS line in
+      its ~Inclinometry_Parameter section. The standard requires the line
+      and not its value, so a blank I_CS passes. A file without such a
+      column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections ("additional parameters are required if eastings and
+      northings and/or TVD are supplied": I_CP, I_CS) and the note on
+      required Parameter Data lines; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the survey's coordinate system as I_CS in the ~Inclinometry_Parameter section.
+    when: {part: inclinometry}
+    check:
+      kind: assert
+      part: {header_lines: 'true'}
+      that: >-
+        $stat.rows = 0 or upper(trim($stat.mnemonic.first)) = 'I_CS'
+        or upper(trim($stat.mnemonic.last)) = 'I_CS'
+      where: >-
+        (table_name = 'inclinometry' or startsWith(table_name, 'inclinometry['))
+        and upper(trim(mnemonic)) in ['TVD', 'NSDR', 'EWDR', 'I_CS']
+
+  - id: las.extended.survey_company_given
+    title: A file with a survey names the company that recorded it
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries an ~Inclinometry section names the company
+      that recorded the survey (I_CO). A value equal to the declared NULL is
+      no value. Kept in development: LAS 3.0 gives I_CO as an example of what
+      an ~Inclinometry_Parameter section holds, not as a required line, and
+      the CWLS 2010 example file carries a survey with no
+      ~Inclinometry_Parameter section, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_CO, Recording Company);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the recording company as I_CO.
+    when: {part: inclinometry}
+    check:
+      kind: header_field_present
+      fields: [name: I_CO]
+      null_field: {section: well, name: null}
+
+  - id: las.extended.survey_date_given
+    title: A file with a survey gives the survey date
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries an ~Inclinometry section gives the date the
+      survey was run (I_DT). A value equal to the declared NULL is no value.
+      Kept in development: LAS 3.0 gives I_DT as an example of what an
+      ~Inclinometry_Parameter section holds, not as a required line, so a
+      file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_DT, SURVEY_DATE); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the survey date as I_DT.
+    when: {part: inclinometry}
+    check:
+      kind: header_field_present
+      fields: [name: I_DT]
+      null_field: {section: well, name: null}
+
+  - id: las.extended.survey_date_not_before_earliest
+    title: The survey date is not before the earliest day allowed
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      I_DT, the survey date, is a day no earlier than earliest_date (1
+      January 1900 unless a run sets it); an older date was written wrong.
+      Only the year matters for that bound, so a date with slashes is read
+      whichever order its day and month are in. A value that is not a date
+      in one of the formats read here is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_DT, SURVEY_DATE {D}) and Data
+      Formats (Date and Time); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the date the survey was run as I_DT.
+    check:
+      kind: header_field_date
+      field: {name: I_DT}
+      formats: ['%Y-%m-%d', '%d-%b-%Y', '%d/%m/%Y', '%m/%d/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+      earliest: '${earliest_date}'
+
+  - id: las.extended.survey_depth_datum_given
+    title: A file with a survey says what its depths are measured from
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries an ~Inclinometry section gives its depth
+      datum: the datum elevation of the survey (I_RF), the file's depth
+      reference (DREF) or its elevation (EREF), or what the drilling or the
+      log is measured from (DMF, LMF), as files of the older versions write
+      it. A value equal to the declared NULL is no value. Kept in
+      development: LAS 3.0 gives I_RF as an example of what an
+      ~Inclinometry_Parameter section holds, not as a required line, so a
+      file without any of them is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_RF, Depth Datum Elevation)
+      and ~Parameter DREF and EREF; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the survey's depth datum elevation as I_RF, or the depth reference as DREF
+      and EREF.
+    when: {part: inclinometry}
+    check:
+      kind: header_field_present
+      require: any
+      fields: [name: I_RF, name: DREF, name: EREF, name: DMF, name: LMF]
+      null_field: {section: well, name: null}
+
+  - id: las.extended.tie_point_inclination_with_azimuth
+    title: A tie point with an azimuth also has an inclination
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Where the survey's tie point declares an azimuth (TIEAZM), it declares
+      the inclination too (TIEDEV, or TIEDEVI as LAS 3.0 Appendix II spells
+      it): a direction of the hole is given by the two together. A value
+      equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIEDEV, Tie Point Deviation, and
+      TIEAZM, Tie Point Azimuth) and Appendix II (TIEDEVI); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the tie point's inclination as TIEDEV.
+    when: not empty(nullif($header.TIEAZM, $header.well.NULL))
+    check:
+      kind: assert
+      that: not empty(nullif(coalesce($header.TIEDEV, $header.TIEDEVI), $header.well.NULL))
+
+  - id: las.extended.tie_point_offsets_paired
+    title: A tie point with a north-south offset also has an east-west offset
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Where the survey's tie point declares its north-south drift (TIENSDR),
+      it declares its east-west drift (TIEEWDR) too: a position is given by
+      the two together. A value equal to the declared NULL is no value.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIENSDR, Tie Point North South drift,
+      and TIEEWDR, Tie Point East West drift); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the tie point's east-west offset as TIEEWDR.
+    when: not empty(nullif($header.TIENSDR, $header.well.NULL))
+    check:
+      kind: assert
+      that: not empty(nullif($header.TIEEWDR, $header.well.NULL))
+
+  - id: las.extended.tie_point_tvd_not_below_md
+    title: The tie point's vertical depth is not deeper than its measured depth
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The tie point's true vertical depth (TIETVD) is at most its measured
+      depth (TIEMD), within td_tolerance, both taken to metres from the units
+      they declare: along a borehole the vertical depth grows no faster than
+      the measured depth. Depths without a unit of length, or equal to the
+      declared NULL, are not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIEMD, Tie Point Measured depth, and
+      TIETVD, Tie Point True Vertical depth); borehole geometry; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the tie point's depths; the two are easily swapped.
+    when: >-
+      matches(trim(nullif($header.TIETVD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TIETVD) = "length"
+      and matches(trim(nullif($header.TIEMD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TIEMD) = "length"
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.TIETVD), $unit.TIETVD, "m")
+        <= convert(number($header.TIEMD), $unit.TIEMD, "m") + $param.td_tolerance
+
+  - id: las.extended.survey_tie_point_given
+    title: A survey that starts below the surface declares its tie point
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A survey whose shallowest station is below the depth reference (its
+      least measured depth is greater than zero) declares the point it was
+      tied to, at least by its measured depth (TIEMD) or its true vertical
+      depth (TIETVD), unless its ~Inclinometry_Definition section defines a
+      TVD column with its unit. A value equal to the declared NULL is no
+      value. Kept in development: the tie point mnemonics appear in the LAS
+      3.0 example only, and the standard does not require them.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIEMD, TIETVD); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the survey's tie point as TIEMD and TIETVD, with its inclination, azimuth and
+      offsets.
+    check:
+      kind: assert
+      part: {section: inclinometry}
+      that: >-
+        $stat.$first.count = 0 or $stat.$first.min <= 0
+        or not empty(nullif(coalesce($header.TIEMD, $header.TIETVD), $header.well.NULL))
+        or not empty($unit.`~Inclinometry_Definition`.TVD)
+
+  - id: las.extended.survey_dogleg_within_limit
+    title: No survey station bends the hole more sharply than the dogleg limit
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      The dogleg severity of every station of the ~Inclinometry section (a
+      DLS or DOGL column, as some files name it) is below
+      max_dogleg_severity, taken to degrees per 100 ft from the unit the
+      column declares. A column in a unit QC does not know as a dogleg
+      severity is not judged. Kept in development: the limit is a choice of
+      drilling practice, and wells drilled to a medium or short radius bend
+      far more sharply.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the dogleg severity column and its unit, and the stations around the sharp
+      bend.
+    check:
+      kind: row_assert
+      that: "convert(`$match:^(DLS|DOGL)$`, unitOf(`$match:^(DLS|DOGL)$`), 'deg/100ft') < $param.max_dogleg_severity"
+      where: "not empty(`$match:^(DLS|DOGL)$`) and unitDimension(unitOf(`$match:^(DLS|DOGL)$`)) = 'dogleg
+        severity'"
+      part: {section: inclinometry}
+
+  - id: las.extended.log_dogleg_within_limit
+    title: No dogleg severity reading of the log is sharper than the dogleg limit
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      A log that carries a dogleg severity curve (DLS or DOGL, as some files
+      name it) reads below max_dogleg_severity on every row, taken to degrees
+      per 100 ft from the unit the curve declares. A curve in a unit QC does
+      not know as a dogleg severity is not judged. Kept in development: the
+      limit is a choice of drilling practice, and wells drilled to a medium
+      or short radius bend far more sharply.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the dogleg severity curve and its unit.
+    check:
+      kind: row_assert
+      that: "convert(`$match:^(DLS|DOGL)$`, unitOf(`$match:^(DLS|DOGL)$`), 'deg/100ft') < $param.max_dogleg_severity"
+      where: "not empty(`$match:^(DLS|DOGL)$`) and unitDimension(unitOf(`$match:^(DLS|DOGL)$`)) = 'dogleg
+        severity'"
+
+  - id: las.extended.survey_inclination_steps_within_dogleg_limit
+    title: The inclination changes between stations no faster than the dogleg limit allows
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      From one station of the ~Inclinometry section to the next, the
+      inclination changes by at most max_dogleg_severity degrees per 100 ft
+      of measured depth between them, give or take inclination_tolerance.
+      The inclination is taken to degrees and the measured depth (the first
+      column) to feet from the units they declare; a station whose units QC
+      does not know is not judged. Kept in development: it holds a survey to
+      the dogleg limit, which is a choice of drilling practice.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MD first, DEVI); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check where the survey jumps; split merged surveys, or correct the station's
+      inclination.
+    check:
+      kind: row_assert
+      that: >-
+        abs(convert(`$mnemonic:INCL`, unitOf(`$mnemonic:INCL`), 'deg') - convert(previous(`$mnemonic:INCL`),
+        unitOf(`$mnemonic:INCL`), 'deg')) <= $param.max_dogleg_severity * abs(convert(`$first`, unitOf(`$first`),
+        'ft') - convert(previous(`$first`), unitOf(`$first`), 'ft')) / 100 + $param.inclination_tolerance
+      where: >-
+        not empty(`$mnemonic:INCL`) and unitDimension(unitOf(`$mnemonic:INCL`)) = 'angle' and unitDimension(unitOf(`$first`))
+        = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_vertical_section_within_reach
+    title: No station's vertical section is longer than a well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The vertical section of every station of the ~Inclinometry section (a
+      VS or VSEC column, as files commonly name it), whichever way it
+      points, is at most max_horizontal_offset (15,240 m unless a run sets
+      it), taken to metres from the unit the column declares: a hole reaches
+      no farther sideways than it is long. A longer vertical section is a
+      unit written wrong or a value of another column. A column whose unit
+      is not a length QC knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; borehole geometry; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the vertical section column and its unit.
+    check:
+      kind: row_assert
+      that: "abs(convert(`$match:^(VS|VSEC)$`, unitOf(`$match:^(VS|VSEC)$`), 'm')) <= $param.max_horizontal_offset"
+      where: "not empty(`$match:^(VS|VSEC)$`) and unitDimension(unitOf(`$match:^(VS|VSEC)$`)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.log_vertical_section_within_reach
+    title: No vertical section reading of the log is longer than a well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      A log that carries a vertical section curve (VS or VSEC, as files
+      commonly name it, in a unit of length) reads, whichever way it points,
+      at most max_horizontal_offset (15,240 m unless a run sets it), taken
+      to metres from the unit the curve declares: a hole reaches no farther
+      sideways than it is long. A VS curve in another unit, such as a shear
+      velocity, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 (June 2000)
+      ~Curve section; borehole geometry; inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check the vertical section curve and its unit.
+    check:
+      kind: row_assert
+      that: "abs(convert(`$match:^(VS|VSEC)$`, unitOf(`$match:^(VS|VSEC)$`), 'm')) <= $param.max_horizontal_offset"
+      where: "not empty(`$match:^(VS|VSEC)$`) and unitDimension(unitOf(`$match:^(VS|VSEC)$`)) = 'length'"
+
+  - id: las.extended.survey_vertical_section_on_every_station
+    title: Every survey station has a vertical section, when the survey carries one
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      An ~Inclinometry section with a vertical section column (VS or VSEC)
+      gives it on every station; a station without one, or with the declared
+      NULL, is counted. Kept in development: LAS 3.0 lets a data item of a
+      comma or tab delimited section be absent, read as the NULL, so a
+      station without a computed value is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Column Data
+      Lines (absent items are NULL) and Inclinometry Data Sections; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the vertical section of every station, or leave the column out.
+    check:
+      kind: row_assert
+      that: "not empty(`$match:^(VS|VSEC)$`)"
+      empty_values: judge
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_offsets_in_pairs
+    title: Every survey station gives both its north-south and its east-west drift, or neither
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      In an ~Inclinometry section with both drift columns LAS 3.0 defines,
+      NSDR (North-South Drift) and EWDR (East-West Drift), a station that
+      gives one gives the other: a horizontal position needs both. A value
+      equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition NSDR and EWDR); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write both drifts of every station that has one.
+    check:
+      kind: row_assert
+      that: >-
+        (empty(NSDR) and empty(EWDR)) or (not empty(NSDR) and not empty(EWDR))
+      empty_values: judge
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_east_offset_within_reach
+    title: No station lies farther east or west than a well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The east-west drift of every station of the ~Inclinometry section
+      (EWDR), whichever way it points, is at most max_horizontal_offset
+      (15,240 m unless a run sets it), taken to metres from the unit the
+      column declares: a hole reaches no farther sideways than it is long. A
+      larger drift is a unit written wrong or a value of another well. A
+      column whose unit is not a length QC knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition EWDR, East-West Drift);
+      borehole geometry; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the east-west drifts and their unit.
+    check:
+      kind: row_assert
+      that: "abs(convert(EWDR, unitOf(EWDR), 'm')) <= $param.max_horizontal_offset"
+      where: "not empty(EWDR) and unitDimension(unitOf(EWDR)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_north_offset_within_reach
+    title: No station lies farther north or south than a well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The north-south drift of every station of the ~Inclinometry section
+      (NSDR), whichever way it points, is at most max_horizontal_offset
+      (15,240 m unless a run sets it), taken to metres from the unit the
+      column declares. A column whose unit is not a length QC knows is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Definition NSDR, North-South Drift);
+      borehole geometry; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the north-south drifts and their unit.
+    check:
+      kind: row_assert
+      that: "abs(convert(NSDR, unitOf(NSDR), 'm')) <= $param.max_horizontal_offset"
+      where: "not empty(NSDR) and unitDimension(unitOf(NSDR)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_depths_within_reach
+    title: No survey station's measured depth is deeper than the longest well reaches
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured depth of every station of the ~Inclinometry section (its
+      first column), taken to metres from the unit it declares, is at most
+      max_md (15,240 m unless a run sets it). A deeper station is a unit
+      written wrong or a value of another column. A column whose unit is not
+      a length QC knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MD); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the measured depths of the survey and their unit.
+    check:
+      kind: row_assert
+      that: "convert(`$first`, unitOf(`$first`), 'm') <= $param.max_md"
+      where: "not empty(`$first`) and unitDimension(unitOf(`$first`)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_depths_not_negative
+    title: No survey station has a negative measured depth
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured depth of every station of the ~Inclinometry section (MD,
+      DEPT, DEPTH or DMEA) counts down the hole from the depth reference, so
+      none is negative. A value equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MD, Measured Depth); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check the survey's depth reference; a negative station depth is often an elevation
+      or a sign error.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:DEPT']
+      min: 0
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_inclination_on_every_station
+    title: Every survey station has an inclination
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every station of the ~Inclinometry section gives its inclination
+      (DEVI, INCL, INC or HDEV); a station without one, or with the declared
+      NULL, is counted. Kept in development: LAS 3.0 lets a data item be
+      absent and read as the NULL, so a station without a reading is a sound
+      line of the file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Column Data
+      Lines (absent items are NULL) and Inclinometry Data Sections (DEVI);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the inclination of every station, or leave out the stations not surveyed.
+    check:
+      kind: row_assert
+      that: "not empty(`$mnemonic:INCL`)"
+      empty_values: judge
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_azimuth_on_every_station
+    title: Every survey station has an azimuth
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every station of the ~Inclinometry section gives its azimuth (AZIM,
+      AZI, HAZI or DAZI); a station without one, or with the declared NULL,
+      is counted. Kept in development: an azimuth is undefined where the
+      hole is vertical, and LAS 3.0 lets a data item be absent and read as
+      the NULL, so a station without one is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Column Data
+      Lines (absent items are NULL) and Inclinometry Data Sections (AZIM);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the azimuth of every station, or leave out the stations not surveyed.
+    check:
+      kind: row_assert
+      that: "not empty(`$mnemonic:AZIM`)"
+      empty_values: judge
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_readings_are_numbers
+    title: Every reading of the survey is a number
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      No reading of the ~Inclinometry section is a word or a mark where a
+      number belongs, such as an azimuth written as a quadrant (N45E): the
+      reader reads such a reading as no value, so the station loses it. LAS
+      3.0 has a channel without a format field hold floating point numbers.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Parameter Data
+      Lines (FORMAT: without it, numerical data is floating point) and
+      Inclinometry Data Sections ({F}); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write every inclination, azimuth and depth of the survey as a number, in degrees or
+      the declared unit.
+    check: {kind: reader_note, note: las.non_numeric_readings, part: {section: inclinometry}}
+
+  - id: las.extended.survey_values_declare_units
+    title: Every angle, drift and other depth of the survey declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The inclination (DEVI or INCL), the azimuth (AZIM), the relative
+      bearing (RB), the drifts (NSDR, EWDR), the closure (CLSR) and whichever
+      of TVDSS (or SSTVD) and vertical section (VS, VSEC) the ~Inclinometry
+      section carries each declare a unit on their definition line. A survey
+      value without a unit cannot be converted or compared; LAS reads the
+      unit only when it follows the period with no space. The measured depth
+      and the TVD are survey_md_declares_length_unit's and
+      survey_tvd_declares_length_unit's to report.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Parameter Data
+      Lines (UNIT) and Inclinometry Data Sections (AZIM .unit, DEVI .unit, RB
+      .unit, NSDR .unit, EWDR .unit, CLSR .unit); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit right after the period of each survey column's definition line (AZIM.DEG).
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$mnemonic:INCL'
+        - '$mnemonic:AZIM'
+        - '$match:^(RB|NSDR|EWDR|CLSR|TVDSS|SSTVD|VS|VSEC)$'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvdss_not_below_md
+    title: No survey station's subsea vertical depth is deeper than its measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every station of the ~Inclinometry section, TVDSS (or SSTVD) is at
+      most the measured depth (the first column), within td_tolerance, both
+      taken to metres. It holds when the depth reference is at or above sea
+      level, so the rule applies only to a file whose reference elevation
+      (EREF, else EKB, else EDF) is declared and not below 0; without EREF,
+      a file whose depth reference (DREF, else LMF) is the ground or the
+      seabed is not judged, since the kelly bushing then says nothing of it.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections and ~Parameter DREF and EREF; borehole geometry;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the subsea depths of the stations and the elevation they are reduced by.
+    when: >-
+      matches(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL))), '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL)))) >= 0
+      and (not empty(nullif($header.EREF, $header.well.NULL))
+           or not matches(upper(trim(coalesce(nullif($header.DREF, $header.well.NULL), nullif($header.LMF,
+      $header.well.NULL), 'KB'))), '^(GL|GRD|GROUND.*|SB|SEABED|SEA BED|ML|MUDLINE)$'))
+    check:
+      kind: row_assert
+      that: >-
+        convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= convert(`$first`,
+        unitOf(`$first`), 'm') + $param.td_tolerance
+      where: >-
+        not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+        and unitDimension(unitOf(`$first`)) = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvdss_not_below_tvd
+    title: No survey station's subsea vertical depth is deeper than its true vertical depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every station of the ~Inclinometry section, TVDSS (or SSTVD) is at
+      most TVD, within td_tolerance, both taken to metres: the subsea depth
+      is the vertical depth less the elevation of the depth reference, so it
+      is the shallower of the two when that elevation is not below sea level.
+      The rule applies only to a file whose reference elevation (EREF, else
+      EKB, else EDF) is declared and not below 0; without EREF, a file whose
+      depth reference (DREF, else LMF) is the ground or the seabed is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (TVD) and ~Parameter EREF; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the subsea depths against the vertical depths and the reference elevation.
+    when: >-
+      matches(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL))), '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL)))) >= 0
+      and (not empty(nullif($header.EREF, $header.well.NULL))
+           or not matches(upper(trim(coalesce(nullif($header.DREF, $header.well.NULL), nullif($header.LMF,
+      $header.well.NULL), 'KB'))), '^(GL|GRD|GROUND.*|SB|SEABED|SEA BED|ML|MUDLINE)$'))
+    check:
+      kind: row_assert
+      that: >-
+        convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= convert(TVD, unitOf(TVD),
+        'm') + $param.td_tolerance
+      where: >-
+        not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+        and not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvd_within_reach
+    title: No survey station's true vertical depth is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The TVD of every station of the ~Inclinometry section, taken to metres
+      from the unit its definition declares, is at most max_tvd (12,500 m
+      unless a run sets it). A deeper value is a depth in the wrong unit. A
+      TVD whose unit is not a length QC knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (TVD, True Vertical Depth); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the TVD of the stations and its unit.
+    check:
+      kind: row_assert
+      that: "convert(TVD, unitOf(TVD), 'm') <= $param.max_tvd"
+      where: "not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvdss_within_reach
+    title: No survey station's subsea vertical depth is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The TVDSS (or SSTVD) of every station of the ~Inclinometry section,
+      taken to metres from the unit its definition declares, is at most
+      max_tvd (12,500 m unless a run sets it). A value whose unit is not a
+      length QC knows is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the subsea depths of the stations and their unit.
+    check:
+      kind: row_assert
+      that: "convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= $param.max_tvd"
+      where: "not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_station_spacing
+    title: No two successive survey stations are further apart than max_station_spacing_m
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      From one station of the ~Inclinometry section to the next, the
+      measured depth changes by at most max_station_spacing_m (100 m unless
+      a run sets it), taken to metres from the unit it declares. Kept in
+      development: LAS sets no spacing for survey stations, and a survey
+      taken at a wider spacing is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check whether stations are missing from the survey, and deliver them.
+    check:
+      kind: row_assert
+      that: >-
+        abs(convert(`$first` - previous(`$first`), unitOf(`$first`), 'm'))
+        <= $param.max_station_spacing_m
+      where: >-
+        not empty(`$first`) and unitDimension(unitOf(`$first`)) = 'length'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_inclinations_vary
+    title: The survey's inclinations are not all one value
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      Of a survey of two stations or more, the inclinations (DEVI, INCL, INC
+      or HDEV) are not every one the same. Kept in development: a straight
+      hole keeps one inclination from top to bottom, so one value
+      throughout may be a sound survey.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the survey tool's readings and how the survey was loaded.
+    check:
+      kind: assert
+      that: >-
+        $stat.`$mnemonic:INCL`.count < 2
+        or $stat.`$mnemonic:INCL`.min < $stat.`$mnemonic:INCL`.max
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_azimuths_vary
+    title: The survey's azimuths are not all one value
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      Of a survey of two stations or more, the azimuths (AZIM, AZI, HAZI or
+      DAZI) are not every one the same. Kept in development: a hole drilled
+      on one bearing, or a tool that measures inclination only, gives one
+      azimuth throughout in a sound survey.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the survey tool's readings and how the survey was loaded.
+    check:
+      kind: assert
+      that: >-
+        $stat.`$mnemonic:AZIM`.count < 2
+        or $stat.`$mnemonic:AZIM`.min < $stat.`$mnemonic:AZIM`.max
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_inclinations_not_minutes
+    title: The survey's inclinations are not degrees and minutes written as decimals
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      At least one inclination of the survey, to two decimals, ends in other
+      than .00, .15, .30, .45 or .60. A survey whose every inclination ends in
+      one of them may have been read in degrees and minutes to the quarter
+      degree and written as if the minutes were hundredths. Kept in
+      development: a
+      survey written to whole degrees or to quarter degrees fails it too,
+      and is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (angles as floating point numbers); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Convert the inclinations from degrees and minutes to decimal degrees.
+    check:
+      kind: row_count
+      min: 1
+      part: {section: inclinometry}
+      where: >-
+        not empty(`$mnemonic:INCL`)
+        and number(right(text(round(`$mnemonic:INCL` * 100, 0)), 2)) not in [0, 15, 30, 45, 60]
+
+  - id: las.extended.survey_inclinations_not_tenths_of_minutes
+    title: The survey's inclinations are not degrees and six-minute steps written as decimals
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      At least one inclination of the survey, to two decimals, ends in other
+      than .00, .06, .12, .18, .24, .30, .36, .42, .48 or .54. A survey whose
+      every inclination ends in one of them may have been read in degrees and
+      minutes at a six-minute step and written as if the minutes were
+      hundredths. Kept in development: a survey written to whole degrees or
+      to fewer decimals fails it too, and is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (angles as floating point numbers); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Convert the inclinations from degrees and minutes to decimal degrees.
+    check:
+      kind: row_count
+      min: 1
+      part: {section: inclinometry}
+      where: >-
+        not empty(`$mnemonic:INCL`)
+        and number(right(text(round(`$mnemonic:INCL` * 100, 0)), 2)) not in [0, 6, 12, 18, 24, 30, 36,
+        42, 48, 54]
+
+  - id: las.extended.survey_azimuths_not_minutes
+    title: The survey's azimuths are not degrees and minutes written as decimals
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      At least one azimuth of the survey, to two decimals, ends in other than
+      .00, .15, .30, .45 or .60. A survey whose every azimuth ends in one of
+      them may have been read in degrees and minutes to the quarter degree and
+      written as if the minutes were hundredths. Kept in development: a survey
+      written to whole degrees or to quarter degrees fails it too, and is
+      sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (angles as floating point numbers); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Convert the azimuths from degrees and minutes to decimal degrees.
+    check:
+      kind: row_count
+      min: 1
+      part: {section: inclinometry}
+      where: >-
+        not empty(`$mnemonic:AZIM`)
+        and number(right(text(round(`$mnemonic:AZIM` * 100, 0)), 2)) not in [0, 15, 30, 45, 60]
+
+  - id: las.extended.survey_azimuths_not_tenths_of_minutes
+    title: The survey's azimuths are not degrees and six-minute steps written as decimals
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      At least one azimuth of the survey, to two decimals, ends in other than
+      .00, .06, .12, .18, .24, .30, .36, .42, .48 or .54. A survey whose
+      every azimuth ends in one of them may have been read in degrees and
+      minutes at a six-minute step and written as if the minutes were
+      hundredths. Kept in development: a survey written to whole degrees or
+      to fewer decimals fails it too, and is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (angles as floating point numbers); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Convert the azimuths from degrees and minutes to decimal degrees.
+    check:
+      kind: row_count
+      min: 1
+      part: {section: inclinometry}
+      where: >-
+        not empty(`$mnemonic:AZIM`)
+        and number(right(text(round(`$mnemonic:AZIM` * 100, 0)), 2)) not in [0, 6, 12, 18, 24, 30, 36,
+        42, 48, 54]
+
+  - id: las.extended.survey_inclination_runs
+    title: No long run of survey stations reads one inclination
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      No more than max_equal_inclinations successive stations (9 unless a
+      run sets it) read one inclination. Kept in development: a well held at
+      one angle through a long tangent section reads one inclination station
+      after station in a sound survey.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the stations of the run against the survey tool's record.
+    check:
+      kind: flat_run
+      columns: ['$mnemonic:INCL']
+      max_run: '${max_equal_inclinations}'
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_starts_at_zero_tvd
+    title: A survey station at measured depth zero is at true vertical depth zero
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      At the depth reference both depths are zero: a station of the
+      ~Inclinometry section at measured depth 0 has a TVD of 0, within
+      tvd_at_surface_tolerance. A TVD there that is not zero is measured from
+      another datum than the measured depths, such as sea level, or was
+      computed from another tie-in. A survey with no station at 0, or no TVD
+      column, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MD and TVD); borehole geometry; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Compute TVD from the same depth reference as the measured depths, or name the
+      column TVDSS if it is below sea level.
+    check:
+      kind: row_assert
+      that: abs(TVD) <= $param.tvd_at_surface_tolerance
+      where: not empty(TVD) and `$first` = 0
+      part: {section: inclinometry}

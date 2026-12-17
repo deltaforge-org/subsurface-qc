@@ -1,0 +1,488 @@
+# Pack las, group Extended, subgroup Well location. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.latitude_and_longitude_together, severity: error }
+#     - { rule: las.extended.latitude_and_longitude_together, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Well location'
+status: active
+parameters:
+  contiguous_us_south:
+    default: 24.44
+    description: >
+      The southernmost latitude, in degrees, of a well in the contiguous
+      United States: Western Dry Rocks in the Florida Keys lie at 24.447
+      degrees north. A business that works one state or basin sets the
+      bounds of its own area.
+  contiguous_us_north:
+    default: 49.39
+    description: >
+      The northernmost latitude, in degrees, of a well in the contiguous
+      United States: the Northwest Angle of Minnesota reaches 49.385 degrees
+      north.
+  contiguous_us_west:
+    default: -124.79
+    description: >
+      The westernmost longitude, in degrees, of a well in the contiguous
+      United States: the rocks off Cape Alava, Washington, reach 124.785
+      degrees west.
+  contiguous_us_east:
+    default: -66.94
+    description: >
+      The easternmost longitude, in degrees, of a well in the contiguous
+      United States: Sail Rock, Maine, lies at 66.947 degrees west.
+rules:
+  - id: las.extended.township_with_range
+    title: A numbered township is given with its range, and a range with its township
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A land survey that numbers townships and ranges, as the US Public Land
+      Survey System and the Canadian Dominion Land Survey do, needs both to
+      place a township: a header that gives a numbered township (TOWN, as US
+      logs write it, such as 30S) gives the range (RANG, such as 39W), and
+      one that gives a numbered range gives the township, in the ~Well or a
+      parameter section. A TOWN or RANG that is not a number, or the
+      declared NULL, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (additional ~Well lines
+      are allowed); SECT, TOWN and RANG as the Kansas Geological Survey's LAS
+      files write them; the US Public Land Survey System (a township is
+      placed by its township and range numbers together); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the missing township or range of the well's land survey location.
+    when: >-
+      matches(coalesce(nullif($header.well.TOWN, $header.well.NULL), nullif($header.parameter.TOWN, $header.well.NULL)),
+      '(?i)^\\s*(T|TWP)?\\.?\\s*[0-9]')
+      or matches(coalesce(nullif($header.well.RANG, $header.well.NULL), nullif($header.parameter.RANG,
+      $header.well.NULL)), '(?i)^\\s*(R|RGE)?\\.?\\s*[0-9]')
+    check:
+      kind: assert
+      that: not empty(coalesce(nullif($header.well.TOWN, $header.well.NULL),
+        nullif($header.parameter.TOWN, $header.well.NULL))) and not
+        empty(coalesce(nullif($header.well.RANG, $header.well.NULL), nullif($header.parameter.RANG,
+        $header.well.NULL)))
+
+  - id: las.extended.latitude_and_longitude_together
+    title: A latitude is never given without its longitude, nor a longitude without its latitude
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A header that writes the well's latitude (LATI, or LAT) writes its
+      longitude (LONG, or LON) too, in the well or a parameter section, and
+      the other way round: a position on the earth is the two together, and
+      half of one places the well nowhere. A value equal to the declared
+      NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (LATI, LONG and GDAT as one set); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write both the latitude and the longitude of the well, or neither.
+    when: >-
+      not empty(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+      $header.well.NULL),
+        nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL)))
+      or not empty(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+      $header.well.NULL),
+        nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL)))
+    check:
+      kind: assert
+      that: >-
+        not empty(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+        $header.well.NULL),
+          nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL)))
+        and not empty(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+        $header.well.NULL),
+          nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL)))
+
+  - id: las.extended.grid_position_names_crs
+    title: A LAS 3.0 grid X and Y name the coordinate system they are in
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      Where a LAS 3.0 file gives the well's X or Y a value it names their
+      horizontal coordinate system in HZCS, the line LAS 3.0 lists beside
+      them. An X and Y without a coordinate system are two numbers that place
+      the well nowhere. A value equal to the declared NULL is none. LAS 1.2
+      and 2.0 define no such mnemonic, so their files are not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (X, Y, GDAT and HZCS, Horizontal Co-ordinate System,
+      as one set); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Name the projected coordinate system of X and Y in HZCS, by name or EPSG code.
+    when: >-
+      not empty(coalesce(nullif($header.well.X, $header.well.NULL), nullif($header.parameter.X, $header.well.NULL)))
+      or not empty(coalesce(nullif($header.well.Y, $header.well.NULL), nullif($header.parameter.Y, $header.well.NULL)))
+    check:
+      kind: assert
+      that: not empty(coalesce(nullif($header.well.HZCS, $header.well.NULL),
+        nullif($header.parameter.HZCS, $header.well.NULL)))
+
+  - id: las.extended.datum_has_position
+    title: A datum or coordinate system the header names has a position in it
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A header that names a geodetic datum (GDAT) gives the well's latitude
+      and longitude, or its X and Y, and one that names a horizontal
+      coordinate system (HZCS) gives its X and Y. Values equal to the
+      declared NULL are none. Kept in development: LAS 3.0 requires the
+      position lines and not their values, so a file that names a datum and
+      leaves its position blank is sound, and a missing position is
+      surface_position_declared's to report.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (LATI, LONG, GDAT, X, Y and HZCS); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the well's position in the datum or coordinate system named, or remove the
+      name.
+    when: >-
+      not empty(coalesce(nullif($header.well.GDAT, $header.well.NULL), nullif($header.parameter.GDAT,
+      $header.well.NULL)))
+      or not empty(coalesce(nullif($header.well.HZCS, $header.well.NULL), nullif($header.parameter.HZCS,
+      $header.well.NULL)))
+    check:
+      kind: assert
+      that: >-
+        (empty(coalesce(nullif($header.well.GDAT, $header.well.NULL), nullif($header.parameter.GDAT, $header.well.NULL)))
+        or (not empty(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+        $header.well.NULL), nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT,
+        $header.well.NULL))) and not empty(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+        $header.well.NULL))))
+        or (not empty(coalesce(nullif($header.well.X, $header.well.NULL), nullif($header.parameter.X,
+        $header.well.NULL))) and not empty(coalesce(nullif($header.well.Y, $header.well.NULL), nullif($header.parameter.Y,
+        $header.well.NULL)))))
+        and (empty(coalesce(nullif($header.well.HZCS, $header.well.NULL), nullif($header.parameter.HZCS,
+        $header.well.NULL)))
+        or (not empty(coalesce(nullif($header.well.X, $header.well.NULL), nullif($header.parameter.X,
+        $header.well.NULL))) and not empty(coalesce(nullif($header.well.Y, $header.well.NULL), nullif($header.parameter.Y,
+        $header.well.NULL)))))
+
+  - id: las.extended.section_number_in_range
+    title: A land survey section is numbered from 1 to 36
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      Where the header places the well by a numbered township (TOWN) and
+      range (RANG), its section (SECT) is a whole number from 1 to 36. A
+      header without both a numbered township and range is not judged. Kept
+      in development: a few US townships carry irregular sections numbered
+      past 36, so a section above 36 may be sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (additional ~Well lines
+      are allowed); SECT, TOWN and RANG as the Kansas Geological Survey's LAS
+      files write them; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the section number, and that it is not the township or the range.
+    when: >-
+      matches(coalesce(nullif($header.well.SECT, $header.well.NULL), nullif($header.parameter.SECT, $header.well.NULL)),
+      '^\\s*[0-9]+\\s*$')
+      and matches(coalesce(nullif($header.well.TOWN, $header.well.NULL), nullif($header.parameter.TOWN,
+      $header.well.NULL)), '(?i)^\\s*(T|TWP)?\\.?\\s*[0-9]')
+      and matches(coalesce(nullif($header.well.RANG, $header.well.NULL), nullif($header.parameter.RANG,
+      $header.well.NULL)), '(?i)^\\s*(R|RGE)?\\.?\\s*[0-9]')
+    check:
+      kind: assert
+      that: number(coalesce(nullif($header.well.SECT, $header.well.NULL),
+        nullif($header.parameter.SECT, $header.well.NULL))) >= 1 and
+        number(coalesce(nullif($header.well.SECT, $header.well.NULL), nullif($header.parameter.SECT,
+        $header.well.NULL))) <= 36
+
+  - id: las.extended.township_direction
+    title: A US township number says whether it is north or south of the base line
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      In a log of a US well (CTRY is the United States, or the header gives
+      an API number and no country), a numbered township (TOWN) is written
+      with its direction from the base line, N or S (30S, T12N), and a
+      direction is written with its number. A TOWN that is neither, such as
+      the name of a civil township, is not judged. Kept in development: LAS
+      does not fix how a township is written, and a file of a state whose
+      townships all lie one way may rightly leave the direction out.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (additional ~Well lines
+      are allowed); TOWN as the Kansas Geological Survey's LAS files write
+      it; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the township with its direction, N or S.
+    when: >-
+      (upper(trim($header.well.CTRY)) in ["US", "USA", "U.S.A.", "U.S.", "UNITED STATES", "UNITED STATES
+      OF AMERICA"]
+      or (empty(nullif($header.well.CTRY, $header.well.NULL)) and not empty(nullif($header.well.API, $header.well.NULL))))
+      and matches(coalesce(nullif($header.well.TOWN, $header.well.NULL), nullif($header.parameter.TOWN,
+      $header.well.NULL)), '(?i)^\\s*((T|TWP)?\\.?\\s*[0-9]|(N|S|NORTH|SOUTH)\\.?\\s*$)')
+    check:
+      kind: assert
+      that: matches(coalesce(nullif($header.well.TOWN, $header.well.NULL),
+        nullif($header.parameter.TOWN, $header.well.NULL)),
+        '(?i)^\\s*(T|TWP)?\\.?\\s*[0-9]+(\\.[0-9]+)?\\s*-?\\s*(N|S|NORTH|SOUTH)\\.?\\s*$')
+
+  - id: las.extended.range_direction
+    title: A US range number says whether it is east or west of the meridian
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      In a log of a US well (CTRY is the United States, or the header gives
+      an API number and no country), a numbered range (RANG) is written with
+      its direction from the principal meridian, E or W (39W, R4W), and a
+      direction is written with its number. A RANG that is neither is not
+      judged. Kept in development: LAS does not fix how a range is written,
+      and a file of an area whose ranges all lie one way may rightly leave
+      the direction out.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (additional ~Well lines
+      are allowed); RANG as the Kansas Geological Survey's LAS files write
+      it; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the range with its direction, E or W.
+    when: >-
+      (upper(trim($header.well.CTRY)) in ["US", "USA", "U.S.A.", "U.S.", "UNITED STATES", "UNITED STATES
+      OF AMERICA"]
+      or (empty(nullif($header.well.CTRY, $header.well.NULL)) and not empty(nullif($header.well.API, $header.well.NULL))))
+      and matches(coalesce(nullif($header.well.RANG, $header.well.NULL), nullif($header.parameter.RANG,
+      $header.well.NULL)), '(?i)^\\s*((R|RGE)?\\.?\\s*[0-9]|(E|W|EAST|WEST)\\.?\\s*$)')
+    check:
+      kind: assert
+      that: matches(coalesce(nullif($header.well.RANG, $header.well.NULL),
+        nullif($header.parameter.RANG, $header.well.NULL)),
+        '(?i)^\\s*(R|RGE)?\\.?\\s*[0-9]+(\\.[0-9]+)?\\s*-?\\s*(E|W|EAST|WEST)\\.?\\s*$')
+
+  - id: las.extended.contiguous_us_latitude
+    title: A well in the lower 48 states has a latitude within them
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      Where CTRY names the United States and STAT (or PROV) names a state
+      that is not Alaska, Hawaii or an overseas territory, the latitude
+      written as decimal degrees (LATI, or LAT, in the well or a parameter
+      section) is from contiguous_us_south to contiguous_us_north, the
+      southernmost and northernmost latitudes of the 48 states. A latitude
+      outside them is most often a sign dropped or the latitude and
+      longitude swapped. A latitude written in degrees, minutes and seconds,
+      or declared in a unit other than degrees, is not judged. A business
+      with wells in federal waters beyond these bounds widens them.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (CTRY, STAT) and CWLS
+      LAS 3.0 ~Well section (LATI); the extreme points of the contiguous
+      United States; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the latitude's sign and that it is not the longitude.
+    when: >-
+      upper(trim($header.well.CTRY)) in ['US', 'USA', 'U.S.', 'U.S.A.', 'UNITED STATES', 'UNITED STATES
+      OF AMERICA']
+      and not empty(coalesce(nullif($header.well.STAT, $header.well.NULL), nullif($header.well.PROV, $header.well.NULL)))
+      and not matches(upper(trim(coalesce(nullif($header.well.STAT, $header.well.NULL), nullif($header.well.PROV,
+      $header.well.NULL)))),
+        '^(AK|HI|PR|GU|VI|AS|MP|UM)$|ALASK|HAWAI|PUERTO|GUAM|SAMOA|VIRGIN ISLAND|MARIANA|MINOR OUTLYING')
+      and matches(trim(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+      $header.well.NULL), nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL))),
+        '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      and (empty(coalesce($unit.well.LATI, $unit.parameter.LATI, $unit.well.LAT, $unit.parameter.LAT))
+      or unitSymbol(coalesce($unit.well.LATI, $unit.parameter.LATI, $unit.well.LAT, $unit.parameter.LAT))
+      = 'deg')
+    check:
+      kind: assert
+      that: >-
+        number(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI, $header.well.NULL),
+        nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL)))
+        >= $param.contiguous_us_south
+        and number(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+        $header.well.NULL), nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT,
+        $header.well.NULL))) <= $param.contiguous_us_north
+
+  - id: las.extended.contiguous_us_longitude
+    title: A well in the lower 48 states has a longitude within them
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      Where CTRY names the United States and STAT (or PROV) names a state
+      that is not Alaska, Hawaii or an overseas territory, the longitude
+      written as decimal degrees (LONG, or LON, in the well or a parameter
+      section) is from contiguous_us_west to contiguous_us_east, the
+      westernmost and easternmost longitudes of the 48 states. A positive
+      longitude there is a minus sign dropped. A longitude written in
+      degrees, minutes and seconds, or declared in a unit other than
+      degrees, is not judged. A business with wells in federal waters beyond
+      these bounds widens them.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (CTRY, STAT) and CWLS
+      LAS 3.0 ~Well section (LONG); the extreme points of the contiguous
+      United States; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the longitude's sign and that it is not the latitude.
+    when: >-
+      upper(trim($header.well.CTRY)) in ['US', 'USA', 'U.S.', 'U.S.A.', 'UNITED STATES', 'UNITED STATES
+      OF AMERICA']
+      and not empty(coalesce(nullif($header.well.STAT, $header.well.NULL), nullif($header.well.PROV, $header.well.NULL)))
+      and not matches(upper(trim(coalesce(nullif($header.well.STAT, $header.well.NULL), nullif($header.well.PROV,
+      $header.well.NULL)))),
+        '^(AK|HI|PR|GU|VI|AS|MP|UM)$|ALASK|HAWAI|PUERTO|GUAM|SAMOA|VIRGIN ISLAND|MARIANA|MINOR OUTLYING')
+      and matches(trim(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+      $header.well.NULL), nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL))),
+        '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      and (empty(coalesce($unit.well.LONG, $unit.parameter.LONG, $unit.well.LON, $unit.parameter.LON))
+      or unitSymbol(coalesce($unit.well.LONG, $unit.parameter.LONG, $unit.well.LON, $unit.parameter.LON))
+      = 'deg')
+    check:
+      kind: assert
+      that: >-
+        number(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG, $header.well.NULL),
+        nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL)))
+        >= $param.contiguous_us_west
+        and number(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+        $header.well.NULL), nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON,
+        $header.well.NULL))) <= $param.contiguous_us_east
+
+  - id: las.extended.surface_position_declared
+    title: A LAS 3.0 well section has the lines of the well's geographic position
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      LAS 3.0 requires the ~Well section to carry one complete set of
+      position lines: LATI, LONG and GDAT, or X, Y, GDAT and HZCS. A LAS 3.0
+      file that gives no value in X, Y or HZCS has the first set: its LATI,
+      LONG and GDAT lines. A file that places the well on a grid (a value in
+      X, Y or HZCS) uses the second set and is not judged here. The standard
+      requires the lines and not their values, so lines left blank pass.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents ("X/Y location co-ordinate parameters are required.
+      The Value fields are optional": LATI, LONG and GDAT, or X, Y, GDAT and
+      HZCS); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the well's surface latitude and longitude as LATI and LONG, with their datum
+      as GDAT, or its grid position as X, Y, GDAT and HZCS.
+    when: >-
+      empty(nullif($header.well.X, $header.well.NULL)) and empty(nullif($header.well.Y, $header.well.NULL))
+      and empty(nullif($header.well.HZCS, $header.well.NULL))
+    check:
+      kind: header_field_present
+      fields:
+        - {section: well, name: LATI}
+        - {section: well, name: LONG}
+        - {section: well, name: GDAT}
+      non_empty: false
+
+  - id: las.extended.survey_latitude_in_conterminous_us
+    title: Every survey station of a well in the conterminous United States is at a latitude inside
+      it
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      For a file whose STAT names one of the 48 conterminous states or the
+      District of Columbia, by its two-letter code or its name, and whose
+      CTRY is the United States or is not given, every latitude of the
+      ~Inclinometry section (a LAT, LATI or LATITUDE column in degrees) is
+      from contiguous_us_south to contiguous_us_north, the southernmost and
+      northernmost latitudes of the 48 states. A latitude outside is a
+      position in another datum or projection, or a well of another state.
+      WA without a CTRY is not judged, since Western Australia writes it
+      too.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections and ~Well section (STAT, CTRY); the extreme points of
+      the contiguous United States; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the stations' latitudes and the state the well is in.
+    when: >-
+      upper(trim(nullif($header.well.STAT, $header.well.NULL))) in [
+        'AL', 'ALABAMA', 'AZ', 'ARIZONA', 'AR', 'ARKANSAS', 'CA', 'CALIFORNIA', 'CO',
+        'COLORADO', 'CT', 'CONNECTICUT', 'DE', 'DELAWARE', 'DC', 'DISTRICT OF COLUMBIA',
+        'FL', 'FLORIDA', 'GA', 'GEORGIA', 'ID', 'IDAHO', 'IL', 'ILLINOIS', 'IN', 'INDIANA',
+        'IA', 'IOWA', 'KS', 'KANSAS', 'KY', 'KENTUCKY', 'LA', 'LOUISIANA', 'ME', 'MAINE',
+        'MD', 'MARYLAND', 'MA', 'MASSACHUSETTS', 'MI', 'MICHIGAN', 'MN', 'MINNESOTA', 'MS',
+        'MISSISSIPPI', 'MO', 'MISSOURI', 'MT', 'MONTANA', 'NE', 'NEBRASKA', 'NV', 'NEVADA',
+        'NH', 'NEW HAMPSHIRE', 'NJ', 'NEW JERSEY', 'NM', 'NEW MEXICO', 'NY', 'NEW YORK',
+        'NC', 'NORTH CAROLINA', 'ND', 'NORTH DAKOTA', 'OH', 'OHIO', 'OK', 'OKLAHOMA', 'OR',
+        'OREGON', 'PA', 'PENNSYLVANIA', 'RI', 'RHODE ISLAND', 'SC', 'SOUTH CAROLINA', 'SD',
+        'SOUTH DAKOTA', 'TN', 'TENNESSEE', 'TX', 'TEXAS', 'UT', 'UTAH', 'VT', 'VERMONT',
+        'VA', 'VIRGINIA', 'WA', 'WASHINGTON', 'WV', 'WEST VIRGINIA', 'WI', 'WISCONSIN', 'WY',
+        'WYOMING']
+      and (upper(trim(nullif($header.well.CTRY, $header.well.NULL))) in ['US', 'USA', 'U.S.', 'U.S.A.',
+      'UNITED STATES', 'UNITED STATES OF AMERICA']
+           or (empty(nullif($header.well.CTRY, $header.well.NULL)) and upper(trim($header.well.STAT))
+      != 'WA'))
+    check:
+      kind: value_range
+      columns: [LAT, LATI, LATITUDE]
+      min: '${contiguous_us_south}'
+      max: '${contiguous_us_north}'
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_longitude_in_conterminous_us
+    title: Every survey station of a well in the conterminous United States is at a longitude inside
+      it
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      For a file whose STAT names one of the 48 conterminous states or the
+      District of Columbia, by its two-letter code or its name, and whose
+      CTRY is the United States or is not given, every longitude of the
+      ~Inclinometry section (a LON, LONG or LONGITUDE column in degrees) is
+      from contiguous_us_west to contiguous_us_east, the westernmost and
+      easternmost longitudes of the 48 states. A longitude outside is a
+      position with its sign lost, in another datum or projection, or of a
+      well of another state. WA without a CTRY is not judged, since Western
+      Australia writes it too.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections and ~Well section (STAT, CTRY); the extreme points of
+      the contiguous United States; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the stations' longitudes, their sign and the state the well is in.
+    when: >-
+      upper(trim(nullif($header.well.STAT, $header.well.NULL))) in [
+        'AL', 'ALABAMA', 'AZ', 'ARIZONA', 'AR', 'ARKANSAS', 'CA', 'CALIFORNIA', 'CO',
+        'COLORADO', 'CT', 'CONNECTICUT', 'DE', 'DELAWARE', 'DC', 'DISTRICT OF COLUMBIA',
+        'FL', 'FLORIDA', 'GA', 'GEORGIA', 'ID', 'IDAHO', 'IL', 'ILLINOIS', 'IN', 'INDIANA',
+        'IA', 'IOWA', 'KS', 'KANSAS', 'KY', 'KENTUCKY', 'LA', 'LOUISIANA', 'ME', 'MAINE',
+        'MD', 'MARYLAND', 'MA', 'MASSACHUSETTS', 'MI', 'MICHIGAN', 'MN', 'MINNESOTA', 'MS',
+        'MISSISSIPPI', 'MO', 'MISSOURI', 'MT', 'MONTANA', 'NE', 'NEBRASKA', 'NV', 'NEVADA',
+        'NH', 'NEW HAMPSHIRE', 'NJ', 'NEW JERSEY', 'NM', 'NEW MEXICO', 'NY', 'NEW YORK',
+        'NC', 'NORTH CAROLINA', 'ND', 'NORTH DAKOTA', 'OH', 'OHIO', 'OK', 'OKLAHOMA', 'OR',
+        'OREGON', 'PA', 'PENNSYLVANIA', 'RI', 'RHODE ISLAND', 'SC', 'SOUTH CAROLINA', 'SD',
+        'SOUTH DAKOTA', 'TN', 'TENNESSEE', 'TX', 'TEXAS', 'UT', 'UTAH', 'VT', 'VERMONT',
+        'VA', 'VIRGINIA', 'WA', 'WASHINGTON', 'WV', 'WEST VIRGINIA', 'WI', 'WISCONSIN', 'WY',
+        'WYOMING']
+      and (upper(trim(nullif($header.well.CTRY, $header.well.NULL))) in ['US', 'USA', 'U.S.', 'U.S.A.',
+      'UNITED STATES', 'UNITED STATES OF AMERICA']
+           or (empty(nullif($header.well.CTRY, $header.well.NULL)) and upper(trim($header.well.STAT))
+      != 'WA'))
+    check:
+      kind: value_range
+      columns: [LON, LONG, LONGITUDE]
+      min: '${contiguous_us_west}'
+      max: '${contiguous_us_east}'
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}

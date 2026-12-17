@@ -1,0 +1,70 @@
+# Pack dlis, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.inclination_in_range, severity: error }
+#     - { rule: dlis.extended.inclination_in_range, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Directional surveys'
+status: active
+rules:
+  - id: dlis.extended.inclination_in_range
+    title: Every inclination of the frame is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An inclination channel (INCL, DEVI, INC or HDEV) whose UNITS are
+      degrees, however they are spelled (deg, dega, degree, °), reads from 0
+      for a vertical hole to 90 for a horizontal one, and never outside 0 to
+      180: an inclination is the angle between the borehole and the
+      vertical. A channel in another unit is not judged, and neither is the
+      value -999.25, a null value in common use for a reading not taken.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.6 (frame data); the
+      channel names are the logging industry's mnemonics, which RP66 leaves
+      to the producer's dictionary; borehole geometry; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the inclination channel and its units.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:INCL` != -999.25"
+
+  - id: dlis.extended.azimuth_in_range
+    title: Every azimuth of the frame is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An azimuth channel (AZIM, AZI, HAZI or DAZI) whose UNITS are degrees,
+      however they are spelled (deg, dega, degree, °), reads from 0 to 360:
+      an azimuth is the direction of the borehole measured clockwise from
+      north. A channel in another unit is not judged, and neither is the
+      value -999.25, a null value in common use for a reading not taken.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.6 (frame data); §4.1.8
+      measures angles eastwardly from north; the channel names are the
+      logging industry's mnemonics, which RP66 leaves to the producer's
+      dictionary; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the azimuth channel and its units; a negative azimuth is written plus 360.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:AZIM']
+      min: 0
+      max: 360
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:AZIM` != -999.25"

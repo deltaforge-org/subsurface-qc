@@ -1,0 +1,442 @@
+# Pack las, group Extended, subgroup Cores and samples. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.core_top_above_base, severity: error }
+#     - { rule: las.extended.core_top_above_base, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: Cores and samples
+status: active
+parameters:
+  td_tolerance:
+    default: 0.5
+    description: >
+      How far, in metres, a depth or a length may pass another it should not
+      pass (a total depth, a measured depth, a core's interval) before the
+      extended rules count it: depths are shifted, rounded and tied in by a
+      few decimetres between one service and the next.
+  max_core_diameter:
+    default: 210
+    description: >
+      The widest a core may be, in millimetres, whatever unit the file writes
+      it in, for core_diameter_believable. A core is narrower than the barrel
+      that cuts it; a business that cuts wider cores sets a larger value.
+rules:
+  - id: las.extended.core_top_above_base
+    title: Every core's top is above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      In the ~Core section, every core's top depth (CORT, or CORET as the
+      CWLS 2010 example file writes it) is at most its base depth (CORB, or
+      COREB), compared as written. A top below its base is the two swapped,
+      or a row of another core. A row without both depths is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CORT, Core Top depth, and CORB, Core Bottom
+      Depth); CWLS LAS 3.0 example file (revised 2010), CORET and COREB;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the core depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      that: '`$match:^CORE?T$` <= `$match:^CORE?B$`'
+      part: {section: core}
+
+  - id: las.extended.cores_within_driller_td
+    title: No core is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest core base of the ~Core section (CORB, or COREB as the CWLS
+      2010 example file writes it) is at most TDD, the depth the hole was
+      drilled to, within td_tolerance, both taken to metres from the units
+      they declare. A core is cut from the hole, never from below its
+      bottom; a deeper one is of another wellbore, or written in another
+      unit. A core base whose unit is not a length QC knows, a TDD equal to
+      the declared NULL or not a number in a unit of length, and a file
+      whose parameter section declares more than one run (RUNS above 1, or a
+      RUN[2]), which gives a TDD for each, are not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (CORB) and Appendix I (TDD, Total Depth Driller; RUNS);
+      CWLS LAS 3.0 example file (revised 2010), COREB; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the core depths, the unit they declare, and TDD.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.`$match:^CORE?B$`.count = 0 or not (unitDimension(unitOf(`$match:^CORE?B$`)) = 'length')
+        or convert($stat.`$match:^CORE?B$`.max, unitOf(`$match:^CORE?B$`), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+      part: {section: core}
+
+  - id: las.extended.core_depth_units_are_lengths
+    title: Every core's top and base depth is in a unit of length
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The top and base depth columns of the ~Core section (CORT and CORB, or
+      CORET and COREB as the CWLS 2010 example file writes them) each
+      declare a unit of length when they declare a unit. A unit of another
+      kind leaves the cored interval unknown. A column with no unit is not
+      judged here (core_sample_depth_units_declared reports it).
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CORT and CORB); CWLS LAS 3.0 example file
+      (revised 2010), CORET and COREB; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the core depths' unit as a unit of length, such as M or FT.
+    check:
+      kind: assert
+      that: >-
+        (empty(unitOf(`$match:^CORE?T$`)) or unitDimension(unitOf(`$match:^CORE?T$`)) = 'length')
+        and (empty(unitOf(`$match:^CORE?B$`)) or unitDimension(unitOf(`$match:^CORE?B$`)) = 'length')
+      part: {section: core}
+
+  - id: las.extended.core_interval_given
+    title: A file with core data declares the core's top and base depths
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries a ~Core section declares, in its
+      ~Core_Parameter section, the depth of the top of the cored interval
+      (C_TP, or C_TOP) and of its base (C_BS). A value equal to the declared
+      NULL is no value. Kept in development: LAS 3.0 gives C_TP and C_BS as
+      an example of what a ~Core_Parameter section holds, not as required
+      lines, and the CWLS 2010 example file carries core data with no
+      ~Core_Parameter section at all, so a file without them is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP and C_BS); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write C_TP and C_BS in the ~Core_Parameter section, with their unit of depth.
+    when: {part: core}
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif(coalesce($header.C_TP, $header.C_TOP), $header.well.NULL))
+        and not empty(nullif($header.C_BS, $header.well.NULL))
+
+  - id: las.extended.core_diameter_given
+    title: A file with core data declares the core's diameter
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries a ~Core section declares the diameter of
+      the core (C_DI) in its ~Core_Parameter section. A value equal to the
+      declared NULL is no value. Kept in development: LAS 3.0 gives C_DI as
+      an example of what a ~Core_Parameter section holds, not as a required
+      line, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_DI, Core Diameter); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the core's diameter as C_DI, with its unit.
+    when: {part: core}
+    check: {kind: assert, that: 'not empty(nullif($header.C_DI, $header.well.NULL))'}
+
+  - id: las.extended.core_type_given
+    title: A file with core data declares the type of core
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 file that carries a ~Core section says what kind of core it
+      is (C_TY: conventional, sidewall, and so on) in its ~Core_Parameter
+      section. A value equal to the declared NULL is no value. Kept in
+      development: LAS 3.0 gives C_TY as an example of what a
+      ~Core_Parameter section holds, not as a required line, so a file
+      without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TY, Core Type); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the type of core as C_TY.
+    when: {part: core}
+    check: {kind: assert, that: 'not empty(nullif($header.C_TY, $header.well.NULL))'}
+
+  - id: las.extended.core_depths_below_reference
+    title: Every core's top and base depths are greater than zero
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Each C_TP (or C_TOP) and C_BS of every ~Core_Parameter section is a
+      depth measured down the hole from the depth reference, so it is
+      greater than zero. A value equal to the declared NULL, and a value
+      that is not a number, are not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP, Core Top Depth, and C_BS, Core Base
+      Depth; Appendix II spells the top C_TOP); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write each core's depths as measured depths below the depth reference.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and upper(trim(mnemonic)) in ["C_TP", "C_TOP", "C_BS"]
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      that: number(value) > 0
+
+  - id: las.extended.core_top_not_below_base
+    title: Every core's top is not deeper than its base
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      In each ~Core_Parameter section, the top of the cored interval (C_TP
+      or C_TOP) is at most its base (C_BS), both taken to metres from the
+      units they declare. A single sidewall core may have its top at its
+      base. Each core's two depths are compared with each other, however
+      many cores the file holds; a depth without a unit of length, or equal
+      to the declared NULL, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP and C_BS); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the core's depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic in ["C_TP", "C_TOP", "C_BS"]
+        and not empty(nullif(value, $header.well.NULL))
+        and unitDimension(unit) = "length"
+      that: >-
+        previous(table_name) != table_name
+        or (mnemonic = "C_BS" and previous(mnemonic) = "C_BS")
+        or (mnemonic != "C_BS" and previous(mnemonic) != "C_BS")
+        or iif(mnemonic = "C_BS", convert(number(previous(value)), previous(unit), "m"), convert(number(value),
+        unit, "m"))
+           <= iif(mnemonic = "C_BS", convert(number(value), unit, "m"), convert(number(previous(value)),
+        previous(unit), "m"))
+
+  - id: las.extended.core_recovery_within_interval
+    title: A core's recovered length is no longer than its cored interval
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      The recovered length of the core (C_RC) is at most the length of the
+      interval it was cut over, C_BS less C_TP, within td_tolerance, all
+      taken to metres from the units they declare. It applies to a file with
+      one core section; a value without a unit of length, or equal to the
+      declared NULL, leaves the rule not applicable. Kept in development: a
+      stub of rock left in the hole by the core before is at times brought up
+      with the next, and core expands at the surface, so a sound record may
+      show more rock than its interval.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP, C_BS and C_RC, Recovered Amount
+      (Length)); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the recovered length and the core's depths, and the unit each is written in.
+    when: >-
+      empty($header.`~Core_Parameter[2]`.C_TP) and empty($header.`~Core_Parameter[2]`.C_BS)
+      and empty($header.`~Core_Parameter[2]`.C_RC)
+      and not empty(nullif($header.C_RC, $header.well.NULL)) and unitDimension($unit.C_RC) = "length"
+      and not empty(nullif(coalesce($header.C_TP, $header.C_TOP), $header.well.NULL))
+      and unitDimension(coalesce($unit.C_TP, $unit.C_TOP)) = "length"
+      and not empty(nullif($header.C_BS, $header.well.NULL)) and unitDimension($unit.C_BS) = "length"
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.C_RC), $unit.C_RC, "m")
+        <= convert(number($header.C_BS), $unit.C_BS, "m")
+           - convert(number(coalesce($header.C_TP, $header.C_TOP)), coalesce($unit.C_TP, $unit.C_TOP),
+        "m")
+           + $param.td_tolerance
+
+  - id: las.extended.core_diameter_believable
+    title: Every core's diameter is one a core barrel cuts
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      Each C_DI of every ~Core_Parameter section, taken to millimetres from
+      the unit it declares, is greater than zero and less than
+      max_core_diameter (210 mm unless a run sets it). A diameter without a
+      unit of length, or equal to the declared NULL, is not judged. Kept in
+      development: the upper bound is a choice, not a size no core can have.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_DI, Core Diameter); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the core's diameter and its unit.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic = "C_DI"
+        and not empty(nullif(value, $header.well.NULL))
+        and unitDimension(unit) = "length"
+      that: >-
+        convert(number(value), unit, "mm") > 0
+        and convert(number(value), unit, "mm") < $param.max_core_diameter
+
+  - id: las.extended.core_analysed_after_recovery
+    title: Every core is analysed no earlier than it was recovered
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      In each ~Core_Parameter section, the analysis date (C_AD) is not before
+      the recovery date (C_DT, or C_DATE): a core is analysed once it is at
+      the surface. A date is read when it is written year first
+      (2024-03-15), with its month as a word (15-Mar-2024), or with slashes
+      in the order its description declares ({DD/MM/YYYY} or {MM/DD/YYYY});
+      any other date is not judged, so a day and a month are never confused.
+      Each core's dates are compared with each other, however many cores the
+      file holds.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_DT, Recovery Date, and C_AD, Analysis
+      Date; Appendix II spells the first C_DATE); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the recovery and analysis dates, and the order the day and month are written
+      in.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic in ["C_DT", "C_DATE", "C_AD"]
+        and (matches(value, '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          or matches(value, '^[0-9]{1,2}-[A-Za-z]{3}-[0-9]{4}$')
+          or (matches(value, '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$')
+              and (contains(description, "DD/MM/YYYY") or contains(description, "MM/DD/YYYY"))))
+      that: >-
+        previous(table_name) != table_name
+        or (mnemonic = "C_AD" and previous(mnemonic) = "C_AD")
+        or (mnemonic != "C_AD" and previous(mnemonic) != "C_AD")
+        or iif(mnemonic = "C_AD",
+               iif(matches(previous(value), '^[0-9]{4}-'), date(previous(value), '%Y-%m-%d'),
+                 iif(matches(previous(value), '^[0-9]{1,2}-[A-Za-z]'), date(previous(value), '%d-%b-%Y'),
+                   iif(contains(previous(description), "MM/DD/YYYY"), date(previous(value), '%m/%d/%Y'),
+        date(previous(value), '%d/%m/%Y')))),
+               iif(matches(value, '^[0-9]{4}-'), date(value, '%Y-%m-%d'),
+                 iif(matches(value, '^[0-9]{1,2}-[A-Za-z]'), date(value, '%d-%b-%Y'),
+                   iif(contains(description, "MM/DD/YYYY"), date(value, '%m/%d/%Y'), date(value, '%d/%m/%Y')))))
+           <= iif(mnemonic = "C_AD",
+               iif(matches(value, '^[0-9]{4}-'), date(value, '%Y-%m-%d'),
+                 iif(matches(value, '^[0-9]{1,2}-[A-Za-z]'), date(value, '%d-%b-%Y'),
+                   iif(contains(description, "MM/DD/YYYY"), date(value, '%m/%d/%Y'), date(value, '%d/%m/%Y')))),
+               iif(matches(previous(value), '^[0-9]{4}-'), date(previous(value), '%Y-%m-%d'),
+                 iif(matches(previous(value), '^[0-9]{1,2}-[A-Za-z]'), date(previous(value), '%d-%b-%Y'),
+                   iif(contains(previous(description), "MM/DD/YYYY"), date(previous(value), '%m/%d/%Y'),
+        date(previous(value), '%d/%m/%Y')))))
+
+  - id: las.extended.core_samples_within_core
+    title: Every sample of the core data lies within the cored interval
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      Every row of the ~Core_Data section lies within the core's interval,
+      from C_TP to C_BS, within td_tolerance: its top depth (CORT, or CORET)
+      is not above C_TP, and its base depth (CORB, or COREB), or its top on a
+      row that gives no base, is not below C_BS, all taken to metres from the
+      units they declare. It applies to a file with one core section whose
+      core data defines both depth columns; depths without a unit of length,
+      or equal to the declared NULL, are not judged. Kept in development:
+      sample depths are commonly shifted to the log's depths while C_TP and
+      C_BS stay the driller's, so a sound file may hold samples a few metres
+      outside the cored interval.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP and C_BS, ~Core_Definition CORT and
+      CORB); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Check the samples' depths against the core's; say in the file when they are shifted
+      to the log.
+    when: >-
+      empty($header.`~Core_Parameter[2]`.C_TP) and empty($header.`~Core_Parameter[2]`.C_BS)
+      and not empty(nullif(coalesce($header.C_TP, $header.C_TOP), $header.well.NULL))
+      and unitDimension(coalesce($unit.C_TP, $unit.C_TOP)) = "length"
+      and not empty(nullif($header.C_BS, $header.well.NULL)) and unitDimension($unit.C_BS) = "length"
+    check:
+      kind: row_assert
+      part: {section: core}
+      empty_values: judge
+      where: >-
+        not empty(`$match:^CORE?T$`) and unitDimension(unitOf(`$match:^CORE?T$`)) = "length"
+        and unitDimension(unitOf(`$match:^CORE?B$`)) = "length"
+      that: >-
+        convert(`$match:^CORE?T$`, unitOf(`$match:^CORE?T$`), "m")
+          >= convert(number(coalesce($header.C_TP, $header.C_TOP)), coalesce($unit.C_TP, $unit.C_TOP),
+        "m") - $param.td_tolerance
+        and iif(empty(`$match:^CORE?B$`),
+                convert(`$match:^CORE?T$`, unitOf(`$match:^CORE?T$`), "m"),
+                convert(`$match:^CORE?B$`, unitOf(`$match:^CORE?B$`), "m"))
+          <= convert(number($header.C_BS), $unit.C_BS, "m") + $param.td_tolerance
+
+  - id: las.extended.core_description_given
+    title: The core data carries a description of the rock
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      The ~Core_Definition section defines CDES, the description of the core
+      at each sample, so the lithology of the core travels with its
+      analyses. Kept in development: LAS 3.0 names CDES among the columns a
+      core section may define, and does not require it, so core data without
+      a description is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CDES, Core description) and Appendix II;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Add the core description as CDES to the core data.
+    check: {kind: column_present, columns: [CDES], part: {section: core}}
+
+  - id: las.extended.core_depths_not_negative
+    title: No core top or base depth is negative
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The top and base depths of every core of the ~Core section (CORT and
+      CORB, or CORET and COREB as the CWLS 2010 example file writes them)
+      are measured down the hole from the depth reference, so neither is
+      negative. A value equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CORT and CORB); CWLS LAS 3.0 example file
+      (revised 2010), CORET and COREB; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the core depths and the reference they are measured from.
+    check:
+      kind: value_range
+      columns: ['$match:^CORE?[TB]$']
+      min: 0
+      part: {section: core}

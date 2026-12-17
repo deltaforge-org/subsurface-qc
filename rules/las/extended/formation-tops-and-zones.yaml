@@ -1,0 +1,202 @@
+# Pack las, group Extended, subgroup Formation tops and zones. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.top_depth_unit_is_length, severity: error }
+#     - { rule: las.extended.top_depth_unit_is_length, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Formation tops and zones'
+status: active
+rules:
+  - id: las.extended.top_depth_unit_is_length
+    title: The depth of the formation tops is in a unit of length
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      TOPT, the depth of each top in the ~Tops section, declares a unit of
+      length when it declares a unit QC knows. A unit of another kind leaves
+      every pick's depth unknown. A TOPT with no unit, or with a unit QC does
+      not know, is not judged here.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (~Tops_Definition TOPT .Unit, Formation Top Depth); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write TOPT's unit as a unit of length, such as M or FT.
+    check:
+      kind: assert
+      that: not isUnit(unitOf(TOPT)) or unitDimension(unitOf(TOPT)) = 'length'
+      part: {section: tops}
+
+  - id: las.extended.tops_not_repeated
+    title: No formation top is listed twice at the same depth
+    severity: warning
+    category: data
+    dimension: uniqueness
+    description: >
+      In the ~Tops section, no two rows give the same formation name (TOPN)
+      at the same depth (TOPT). One set of tops is one set of picks, and the
+      same pick written twice is a copy that a count of tops or an import
+      counts twice. Where the file numbers its tops data sections
+      (~Tops_Data[1], ~Tops_Data[2]), each numbered set is judged on its own,
+      since two sets may rightly agree on a pick. Two picks of one formation
+      at different depths are not judged here, nor is a row without a name or
+      a depth.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (~Tops_Definition TOPN and TOPT) and Section Title Arrays
+      (numbered sections); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Remove the repeated row, or move a second interpretation to a data section of its own.
+    check:
+      kind: unique
+      # data_set is the number of a numbered data section; a file whose tops
+      # are not numbered has no such column, and the key is TOPN and TOPT.
+      columns: [data_set, TOPN, TOPT]
+      where: not empty(TOPN) and not empty(TOPT)
+      part: {section: tops}
+
+  - id: las.extended.tops_depth_believable
+    title: Every formation top is within what a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every top depth (TOPT) of the ~Tops section, taken to metres from the
+      unit it declares, is at most max_md (15,240 m unless a run sets it),
+      the deepest a depth along the hole may be, which also bounds a
+      vertical or subsea depth. A deeper top is most often a depth in feet
+      written as metres. A top whose unit is not a length QC knows is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (TOPT, Formation Top Depth); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check each top's depth against the unit the ~Tops_Definition declares.
+    check:
+      kind: row_assert
+      that: convert(TOPT, unitOf(TOPT), 'm') <= $param.max_md
+      where: not empty(TOPT) and unitDimension(unitOf(TOPT)) = 'length'
+      part: {section: tops}
+
+  - id: las.extended.tops_unit_declared
+    title: The formation tops declare the unit of their depths
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The ~Tops_Definition gives TOPT and TOPB, the depths of a zone's top
+      and base, a unit, as LAS 3.0 defines them (TOPT .Unit, TOPB .Unit). A
+      depth without its unit is read as metres by one program and feet by
+      another.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (~Tops_Definition TOPT .Unit and TOPB .Unit); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of TOPT and TOPB in the ~Tops_Definition.
+    check:
+      kind: column_unit_declared
+      columns: [TOPT, TOPB]
+      part: {section: tops}
+
+  - id: las.extended.tops_unit_feet_or_metres
+    title: The formation tops are in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      A top depth (TOPT) in a unit of length declares the foot
+      (international or US survey) or the metre, the units well depths are
+      commonly delivered in. A unit that is not a length is
+      top_depth_unit_is_length's to report, and no unit is
+      tops_unit_declared's. Kept in development: LAS 3.0 does not restrict
+      the unit of a top, so a top in another unit of length is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (TOPT .Unit); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the tops in feet or metres.
+    check:
+      kind: assert
+      that: not (unitDimension(unitOf(TOPT)) = 'length') or unitSymbol(unitOf(TOPT)) in ['m', 'ft', 'ftUS']
+      part: {section: tops}
+
+  - id: las.extended.tops_top_above_base
+    title: Every zone of the ~Tops section has its top above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the ~Tops section that writes both as depths below the
+      reference (0 or more), the depth of the zone's top (TOPT) is at most
+      that of its base (TOPB). The two are compared as written where they
+      declare one unit (or none), and in metres where they declare different
+      units of length. A zone whose base is above its top has the two
+      swapped, or a base that is the next zone's. Tops written as subsea
+      elevations, negative below sea level as the LAS 3.0 example writes
+      them where TOPDR says Subsea, run the other way and are not judged; nor
+      is a row without both depths, or a file without a ~Tops section.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (TOPT, Formation Top Depth; TOPB, Formation Base Depth;
+      TOPDR, Formation Tops Depth Reference) and the Appendix I example
+      (TOPDR Subsea, tops -1545.50 to -1603.00); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the zone's top and base depths; the two are easily swapped.
+    when: >-
+      not matches(upper(trim(coalesce(nullif($header.TOPDR, $header.well.NULL), ''))), 'SUB|SEA|SS|MSL|ELEV')
+    check:
+      kind: row_assert
+      that: >-
+        (unitOf(TOPT) = unitOf(TOPB) and TOPT <= TOPB)
+        or (unitDimension(unitOf(TOPT)) = 'length' and unitDimension(unitOf(TOPB)) = 'length'
+        and convert(TOPT, unitOf(TOPT), 'm') <= convert(TOPB, unitOf(TOPB), 'm'))
+      where: >-
+        not empty(TOPT) and not empty(TOPB) and TOPT >= 0 and TOPB >= 0
+        and (unitOf(TOPT) = unitOf(TOPB)
+        or (unitDimension(unitOf(TOPT)) = 'length' and unitDimension(unitOf(TOPB)) = 'length'))
+      part: {section: tops}
+
+  - id: las.extended.tops_within_driller_td
+    title: No formation top is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest top (TOPT) of the ~Tops section is at most TDD, the depth
+      the hole was drilled to, within td_tolerance, both taken to metres
+      from the units they declare. A formation is picked on what the hole
+      reached; a top below the total depth is of another wellbore, in
+      another unit, or a projection written as a pick. A top whose unit is
+      not a length QC knows is not judged, nor is a file whose parameter
+      section declares more than one run (RUNS above 1, or a RUN[2]), which
+      gives a TDD for each.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Tops Data
+      Sections (TOPT) and Appendix I (TDD, Total Depth Driller; RUNS);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the tops' depths and unit, and the TDD of the log; a top projected below the
+      hole is not a pick.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.TOPT.count = 0
+        or not (unitDimension(unitOf(TOPT)) = 'length')
+        or convert($stat.TOPT.max, unitOf(TOPT), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+      part: {section: tops}

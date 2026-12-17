@@ -1,0 +1,71 @@
+# Pack witsml, group Extended, subgroup Well identity. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.well_name_characters, severity: error }
+#     - { rule: witsml.extended.well_name_characters, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Well identity'
+status: active
+parameters:
+  well_name_pattern:
+    default: '^[^\x00-\x1F\x7F\x{FFFD}]+$'
+    description: >
+      The regular expression a log's well name must match as a whole. The
+      default refuses only control characters and the Unicode replacement
+      character, which no well name holds and which come from a name written
+      in one encoding and read in another. A business with a naming
+      convention writes its own pattern here.
+rules:
+  - id: witsml.extended.well_name_characters
+    title: The well name of a log holds no control or unreadable character
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The well name each log gives (nameWell) matches well_name_pattern. By
+      default that refuses a control character and the replacement character
+      a reader puts where bytes were not text, so a name that will not match
+      the same well in another file is found.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object, nameWell
+      (obj_log.xsd, 1.4.1.1 schema: "human recognizable context for the
+      well"); inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the well name in plain characters.
+    check:
+      kind: value_matches
+      columns: [well_name]
+      pattern: '${well_name_pattern}'
+      part: {log_data: 'true'}
+
+  - id: witsml.extended.well_name_not_placeholder
+    title: The well name of a log is a name, not a word for unknown
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The well name each log gives (nameWell) is not UNKNOWN, UNKN, UNK, N/A,
+      NONE, TBD, TBA, NULL, a dash or a question mark. Those are written where
+      the name was not known, and a log under one of them cannot be matched
+      to its well.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object, nameWell
+      (obj_log.xsd, 1.4.1.1 schema: "human recognizable context for the
+      well"); inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the well's name as the operator or the regulator gives it.
+    check:
+      kind: value_not_in
+      columns: [well_name]
+      in: ['UNKNOWN', 'UNKN', 'UNK', 'N/A', 'NONE', 'TBD', 'TBA', 'NULL', '-', '?']
+      part: {log_data: 'true'}

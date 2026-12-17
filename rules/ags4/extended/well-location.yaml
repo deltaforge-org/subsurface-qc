@@ -1,0 +1,100 @@
+# Pack ags4, group Extended, subgroup Well location. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.national_grid_position_whole, severity: error }
+#     - { rule: ags4.extended.national_grid_position_whole, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Well location'
+status: active
+parameters:
+  min_position_decimals:
+    default: 5
+    description: >
+      The fewest decimals, as written, a hole's latitude and longitude in
+      decimal degrees must both have for two holes to be compared by them.
+      Five decimals of a degree are about a metre on the ground; coarser
+      positions can coincide for holes metres apart, so they are not
+      compared.
+rules:
+  - id: ags4.extended.national_grid_position_whole
+    title: No hole gives its national grid easting without its northing, nor its northing without its easting
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      On every LOCA row, LOCA_NATE and LOCA_NATN, the national grid easting
+      and northing of the location or of the start of a traverse, are both
+      given or both left null. Half a grid position places the hole nowhere.
+      A hole that gives neither may be placed by a local grid or by latitude
+      and longitude, and passes.
+    reference: >
+      AGS4 data format, group LOCA, headings LOCA_NATE and LOCA_NATN (AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write both the easting and the northing of each hole placed on the national grid.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: '(empty(LOCA_NATE) and empty(LOCA_NATN)) or (not empty(LOCA_NATE) and not empty(LOCA_NATN))'
+      empty_values: judge
+
+  - id: ags4.extended.latitude_and_longitude_together
+    title: A hole's latitude is never given without its longitude, nor its longitude without its latitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      On every LOCA row, LOCA_LAT and LOCA_LON are both given or both left
+      null. Half a position places the hole on a whole parallel or meridian.
+    reference: >
+      AGS4 data format, group LOCA, headings LOCA_LAT and LOCA_LON (AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write both the latitude and the longitude of each hole, or neither.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: '(empty(LOCA_LAT) and empty(LOCA_LON)) or (not empty(LOCA_LAT) and not empty(LOCA_LON))'
+      empty_values: judge
+
+  - id: ags4.extended.positions_unique
+    title: No two holes are at the same latitude and longitude
+    severity: warning
+    category: data
+    dimension: uniqueness
+    status: development
+    description: >
+      No two LOCA rows give the same LOCA_LAT and LOCA_LON, compared where
+      both are written as decimal degrees with at least
+      min_position_decimals decimals. The same position twice is most often
+      a hole listed twice under two names, or a position copied from one
+      hole to the next. The AGS4 rules key a location by LOCA_ID alone, and
+      a hole re-drilled within a metre of an abandoned attempt, or a probe
+      pushed beside a borehole, can share a position to that many decimals,
+      so the rule is in development: a run asks for it (--status all), or a
+      business that gives every hole its own surveyed position copies it
+      with status: active. Positions written as degrees, minutes and seconds
+      are not compared.
+    reference: >
+      AGS4 data format, group LOCA, headings LOCA_ID, LOCA_LAT and LOCA_LON;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the holes that share a position; give each its own surveyed position, or remove the copy.
+    check:
+      kind: unique
+      part: {group: LOCA}
+      columns: [LOCA_LAT, LOCA_LON]
+      where: >-
+        matches(trim(text(LOCA_LAT)), '^[-+]?[0-9]+[.][0-9]+$')
+        and matches(trim(text(LOCA_LON)), '^[-+]?[0-9]+[.][0-9]+$')
+        and length(capture(trim(text(LOCA_LAT)), '[.](?P<d>[0-9]+)$', 'd')) >= $param.min_position_decimals
+        and length(capture(trim(text(LOCA_LON)), '[.](?P<d>[0-9]+)$', 'd')) >= $param.min_position_decimals

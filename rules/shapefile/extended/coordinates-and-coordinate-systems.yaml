@@ -1,0 +1,255 @@
+# Pack shapefile, group Extended, subgroup Coordinates and coordinate systems.
+# The pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# spatial records; here they are written anew, in our own words, over the
+# files a shapefile is: the .shp main file header, whose bounding box holds
+# every shape, and the .prj, whose well-known text is read for its root's
+# keyword and name. They inform rather than judge: each fails as a warning,
+# which marks a file "with warnings" and does not fail a run. A business that
+# wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: shapefile.extended.crs_declared, severity: error }
+#     - { rule: shapefile.extended.crs_declared, enabled: false }
+pack: shapefile
+formats: [shapefile]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: shapefile.extended.crs_declared
+    title: The shapefile names its coordinate system in a .prj
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A .prj beside the .shp holds the coordinate system its coordinates are
+      in. Without it a coordinate is a pair of numbers: a reader guesses the
+      system, and a guess that is wrong moves every shape. The 1998 technical
+      description names the .shp, .shx and .dbf only; the .prj is the file
+      ESRI's software writes beside them to hold the coordinate system, which
+      shapefile readers commonly take it from.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), the files of a
+      shapefile; ESRI ArcMap documentation, Shapefile file extensions (.prj,
+      the file that stores the coordinate system information); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the .prj of the coordinate system the shapes were digitised in.
+    check:
+      kind: assert
+      that: not empty($header.projection.wkt)
+
+
+  - id: shapefile.extended.crs_is_wkt
+    title: The .prj is a coordinate system
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      A .prj that is there is a coordinate system in well-known text: a
+      keyword such as PROJCS, GEOGCS, PROJCRS or GEOGCRS, and its name. A
+      shapefile without a .prj passes; crs_declared tells it.
+    reference: >
+      ESRI ArcMap documentation, Shapefile file extensions (.prj); OGC 01-009
+      Coordinate Transformation Services 1.00, section 7.2 (WKT 1), and OGC
+      18-010r7 / ISO 19162:2019 (WKT 2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Replace the .prj with the coordinate system's well-known text.
+    check:
+      kind: assert
+      that: >
+        empty($header.projection.wkt) or
+        (not empty($header.projection.kind) and not empty($header.projection.name))
+
+
+  - id: shapefile.extended.geographic_extent_on_earth
+    title: A shapefile in latitude and longitude has its shapes on the earth
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Where the .prj is a geographic coordinate system (GEOGCS, GEOGCRS) in
+      degrees, the bounding box of the main file header, which holds every
+      shape, has its latitudes from -90 to 90 and its longitudes from -180 to
+      360 (360 for files that count longitude from 0 to 360). Eastings and
+      northings under a .prj that says degrees put every shape in the wrong
+      place. A geographic system whose angular unit is the grad or the radian
+      is not judged.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), main file header bytes
+      36 to 67 (Xmin, Ymin, Xmax, Ymax); OGC 01-009 section 7.2 and OGC 18-010r7 (GEOGCS, GEOGCRS);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: >
+      Give the shapefile the .prj of the projection its coordinates are in, or
+      convert its coordinates to latitude and longitude.
+    when: >
+      (upper(coalesce($header.projection.kind, '')) = 'GEOGCS' or
+      upper(coalesce($header.projection.kind, '')) = 'GEOGCRS' or
+      upper(coalesce($header.projection.kind, '')) = 'GEOGRAPHICCRS')
+      and not matches($header.projection.wkt, '(?i)(ANGLE)?UNIT\\[ *"(grad|gon|rad)')
+    check:
+      kind: assert
+      that: >
+        $header.`main file header`.ymin >= -90 and
+        $header.`main file header`.ymax <= 90 and
+        $header.`main file header`.xmin >= -180 and
+        $header.`main file header`.xmax <= 360
+
+  - id: shapefile.extended.bounding_box_filled_in
+    title: A shapefile of lines or polygons has its bounding box filled in
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The main file header gives the box every shape lies in: its least and
+      greatest X (longitude or easting) and Y (latitude or northing). Lines
+      and polygons have extent, so a box of four zeros around them is a box
+      the writer never filled in, and a reader that takes the box to find the
+      shapes finds nothing. The rule counts the shapes such a box leaves
+      unbounded, so it fails once for a file with any. Points are not judged,
+      since a point layer may rightly lie at the origin of its grid; nor is a
+      file whose records are all null shapes, whose box the technical
+      description leaves unspecified.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), main file header bytes 36 to 67 (the bounding
+      box, the actual extent of the shapes) and the PolyLine and Polygon
+      shapes (degenerate, zero length or zero area parts are not allowed);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the shapefile again with software that computes the bounding box of its shapes.
+    when: >-
+      $header.`main file header`.shape_type not in
+      ["Null", "Point", "PointZ", "PointM", "MultiPoint", "MultiPointZ", "MultiPointM"]
+    check:
+      kind: row_count
+      max: 0
+      where: >-
+        geometry_type != "Null"
+        and number($header.`main file header`.xmin) = 0
+        and number($header.`main file header`.ymin) = 0
+        and number($header.`main file header`.xmax) = 0
+        and number($header.`main file header`.ymax) = 0
+
+
+  - id: shapefile.extended.bounding_box_south_below_north
+    title: The bounding box's least Y is not north of its greatest
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The least Y of the main file header's bounding box, the latitude or
+      northing of its southern edge, is at most its greatest Y, its northern
+      edge; for polygons, which enclose an area, it is less. A multipatch
+      may be a vertical face, flat in Y, and is held to at most. The rule
+      counts the shapes of a file whose box breaks this, so it fails once for
+      a file with any. A box of four zeros is bounding_box_filled_in's to
+      report, and a file whose records are all null shapes, whose box is
+      unspecified, is not judged.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), main file header bytes 44 to 51 and 60 to 67
+      (Ymin, Ymax; the box is unspecified for a shapefile without records),
+      and the Polygon shape (zero area parts are not allowed); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the shapefile again with software that computes the bounding box of its shapes.
+    check:
+      kind: row_count
+      max: 0
+      where: >-
+        geometry_type != "Null"
+        and not (number($header.`main file header`.xmin) = 0
+                 and number($header.`main file header`.ymin) = 0
+                 and number($header.`main file header`.xmax) = 0
+                 and number($header.`main file header`.ymax) = 0)
+        and (number($header.`main file header`.ymin) > number($header.`main file header`.ymax)
+             or ($header.`main file header`.shape_type in ["Polygon", "PolygonZ", "PolygonM"]
+                 and number($header.`main file header`.ymin) = number($header.`main file header`.ymax)))
+
+
+  - id: shapefile.extended.bounding_box_west_before_east
+    title: The bounding box's least X is not east of its greatest
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The least X of the main file header's bounding box, the longitude or
+      easting of its western edge, is at most its greatest X, its eastern
+      edge; for polygons, which enclose an area, it is less. A multipatch
+      may be a vertical face, flat in X, and is held to at most. The box is
+      the least and greatest of the coordinates as numbers, so a layer that
+      crosses the antimeridian does not wrap. The rule counts the shapes of
+      a file whose box breaks this, so it fails once for a file with any. A
+      box of four zeros is bounding_box_filled_in's to report, and a file
+      whose records are all null shapes, whose box is unspecified, is not
+      judged.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), main file header bytes 36 to 43 and 52 to 59
+      (Xmin, Xmax; the box is unspecified for a shapefile without records),
+      and the Polygon shape (zero area parts are not allowed); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the shapefile again with software that computes the bounding box of its shapes.
+    check:
+      kind: row_count
+      max: 0
+      where: >-
+        geometry_type != "Null"
+        and not (number($header.`main file header`.xmin) = 0
+                 and number($header.`main file header`.ymin) = 0
+                 and number($header.`main file header`.xmax) = 0
+                 and number($header.`main file header`.ymax) = 0)
+        and (number($header.`main file header`.xmin) > number($header.`main file header`.xmax)
+             or ($header.`main file header`.shape_type in ["Polygon", "PolygonZ", "PolygonM"]
+                 and number($header.`main file header`.xmin) = number($header.`main file header`.xmax)))
+
+  - id: shapefile.extended.crs_declares_unit
+    title: The coordinate system in the .prj names its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A projected coordinate system in the .prj (PROJCS, PROJCRS) names the
+      unit of its eastings and northings after its projection (UNIT,
+      LENGTHUNIT), and a geographic one (GEOGCS, GEOGCRS) the unit of its
+      latitudes and longitudes (UNIT, ANGLEUNIT). Coordinates without a unit
+      cannot be read: feet read as metres move every shape. A shapefile
+      without a .prj, or with a .prj of another kind, is not judged here.
+    reference: >
+      OGC 01-009 Coordinate Transformation Services 1.00, section 7.2 (WKT 1:
+      PROJCS ends with its linear unit, GEOGCS with its angular unit), and
+      OGC 18-010r7 / ISO 19162:2019 (WKT 2: LENGTHUNIT, ANGLEUNIT or UNIT);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Replace the .prj with the complete well-known text of the coordinate system.
+    when: >-
+      upper($header.projection.kind) in ['PROJCS', 'PROJCRS', 'PROJECTEDCRS', 'GEOGCS', 'GEOGCRS', 'GEOGRAPHICCRS']
+    check:
+      kind: assert
+      that: >-
+        (upper($header.projection.kind) in ['PROJCS', 'PROJCRS', 'PROJECTEDCRS']
+        and matches($header.projection.wkt, '(?is)(PROJECTION|CONVERSION)\\[.*\\b(UNIT|LENGTHUNIT)\\['))
+        or (upper($header.projection.kind) in ['GEOGCS', 'GEOGCRS', 'GEOGRAPHICCRS']
+        and matches($header.projection.wkt, '(?i)\\b(UNIT|ANGLEUNIT)\\['))
+
+
+  - id: shapefile.extended.datum_has_ellipsoid
+    title: The geodetic datum in the .prj names its ellipsoid
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A geodetic datum in the .prj (DATUM, GEODETICDATUM or TRF) names the
+      ellipsoid it is on (SPHEROID, ELLIPSOID), with its semi-major axis and
+      inverse flattening, as the well-known text grammar requires.
+      Without it the datum cannot be told from another of the same name, and
+      no position on it can be converted. A .prj without a geodetic datum,
+      or a shapefile without a .prj, is not judged.
+    reference: >
+      OGC 01-009 Coordinate Transformation Services 1.00, section 7.2 (WKT 1:
+      DATUM holds its SPHEROID), and OGC 18-010r7 / ISO 19162:2019 (WKT 2:
+      DATUM, GEODETICDATUM or TRF holds its ELLIPSOID or SPHEROID); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Replace the .prj with the complete well-known text of the coordinate system.
+    when: >-
+      matches($header.projection.wkt, '(?i)(^|[^A-Z_])((GEODETIC)?DATUM|TRF)\\[')
+    check:
+      kind: assert
+      that: matches($header.projection.wkt, '(?i)\\b(SPHEROID|ELLIPSOID)\\[')

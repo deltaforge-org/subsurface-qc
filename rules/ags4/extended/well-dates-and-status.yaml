@@ -1,0 +1,248 @@
+# Pack ags4, group Extended, subgroup Well dates and status. The pack's title
+# and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.location_work_starts_before_it_ends, severity: error }
+#     - { rule: ags4.extended.location_work_starts_before_it_ends, enabled: false }
+#
+# LOCA_STAR and LOCA_ENDD are of data type DT, a date in the international
+# format the group's UNIT row gives (yyyy-mm-dd in the AGS4 data dictionary),
+# so these rules read a date written year first, with or without a time of
+# day after it; a date written another way is not judged.
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Well dates and status'
+status: active
+parameters:
+  earliest_date:
+    default: '1900-01-01'
+    description: >
+      The first day a date of the file may be, written YYYY-MM-DD. An earlier
+      date is most often a date format misread or a typing slip; a business
+      that keeps older records sets an earlier day.
+rules:
+  - id: ags4.extended.location_work_starts_before_it_ends
+    title: The work at every location starts before it ends
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the LOCA group, the date work at the location started,
+      LOCA_STAR, is not after the date it ended, LOCA_ENDD; where both give a
+      time of day, the start is not after the end to the minute. A hole
+      started and finished on one day has one date for both. A row without
+      either date, or with one that is not a day of the calendar written year
+      first, is not judged.
+    reference: >
+      AGS4 data format, group LOCA, headings LOCA_STAR and LOCA_ENDD (DT,
+      yyyy-mm-dd in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the two dates; a start and an end are easily swapped, or a date written day first.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: >-
+        date(left(trim(text(LOCA_STAR)), 10)) <= date(left(trim(text(LOCA_ENDD)), 10))
+        and (not matches(trim(text(LOCA_STAR)), '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]([01][0-9]|2[0-3]):[0-5][0-9]')
+        or not matches(trim(text(LOCA_ENDD)), '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]([01][0-9]|2[0-3]):[0-5][0-9]')
+        or date(replace(left(trim(text(LOCA_STAR)), 16), ' ', 'T') & ':00Z') <= date(replace(left(trim(text(LOCA_ENDD)), 16), ' ', 'T') & ':00Z'))
+      where: >-
+        matches(trim(text(LOCA_STAR)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')
+        and matches(trim(text(LOCA_ENDD)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')
+
+  - id: ags4.extended.start_date_not_before_earliest
+    title: No hole was started before the earliest day allowed
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every LOCA_STAR written as a day of the calendar, year first, is no
+      earlier than earliest_date (1900-01-01 unless a run sets it). A start
+      date in the 1800s, or in year 0026, is a date typed or converted wrong.
+      A date written another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_STAR (DT, yyyy-mm-dd in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the day the hole was started, as yyyy-mm-dd.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: "date(left(trim(text(LOCA_STAR)), 10), '%Y-%m-%d') >= date($param.earliest_date, '%Y-%m-%d')"
+      where: "matches(trim(text(LOCA_STAR)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')"
+
+  - id: ags4.extended.start_date_not_in_future
+    title: No hole was started after the day the file is checked
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every LOCA_STAR written as a day of the calendar, year first, is no
+      later than the day of the run, with a day allowed for a file written in
+      another time zone. A hole is described once it has been started; a
+      start date to come is a planned date or a typing slip. A date written
+      another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_STAR (DT, yyyy-mm-dd in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the day the hole was started; a planned hole is delivered once it is drilled.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: "daysBetween(today(), date(left(trim(text(LOCA_STAR)), 10), '%Y-%m-%d')) <= 1"
+      where: "matches(trim(text(LOCA_STAR)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')"
+
+  - id: ags4.extended.end_date_not_in_future
+    title: No hole was finished after the day the file is checked
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every LOCA_ENDD written as a day of the calendar, year first, is no
+      later than the day of the run, with a day allowed for a file written in
+      another time zone. An end date to come is a planned date or a typing
+      slip. A date written another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_ENDD (DT, yyyy-mm-dd in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the day the hole was finished.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: "daysBetween(today(), date(left(trim(text(LOCA_ENDD)), 10), '%Y-%m-%d')) <= 1"
+      where: "matches(trim(text(LOCA_ENDD)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')"
+
+  - id: ags4.extended.end_date_not_before_earliest
+    title: No hole was finished before the earliest day allowed
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every LOCA_ENDD written as a day of the calendar, year first, is no
+      earlier than earliest_date (1900-01-01 unless a run sets it). An end
+      date in the 1800s, or in year 0026, is a date typed or converted wrong.
+      A date written another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_ENDD (DT, yyyy-mm-dd in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the day the hole was finished, as yyyy-mm-dd.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: "date(left(trim(text(LOCA_ENDD)), 10), '%Y-%m-%d') >= date($param.earliest_date, '%Y-%m-%d')"
+      where: "matches(trim(text(LOCA_ENDD)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')"
+
+  - id: ags4.extended.end_date_where_final_depth
+    title: A hole with a final depth has an end date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Where the LOCA group has an end date heading (LOCA_ENDD), every row
+      that gives a final depth (LOCA_FDEP) gives an end date too: a hole
+      taken to its final depth was finished on a day. Both are OTHER headings
+      of the AGS4 data dictionary, which rule 12 lets a row leave null, so a
+      file that gives a final depth without an end date is sound by the
+      format; the rule is in development: a run asks for it (--status all),
+      or a business that wants both copies it with status: active.
+    reference: >
+      AGS4 data format, rule 12, group LOCA, headings LOCA_FDEP and LOCA_ENDD
+      (OTHER in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the day each hole was finished in LOCA_ENDD.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: not empty(LOCA_ENDD)
+      empty_values: judge
+      where: not empty(LOCA_FDEP)
+
+  - id: ags4.extended.end_date_where_start_date
+    title: A hole with a start date has an end date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Where the LOCA group has an end date heading (LOCA_ENDD), every row
+      that gives a start date (LOCA_STAR) gives an end date too, so how long
+      each hole took is known. Both are OTHER headings of the AGS4 data
+      dictionary, which rule 12 lets a row leave null, and a file sent while
+      a hole is still being drilled has no end date for it yet; the rule is
+      in development: a run asks for it (--status all), or a business that
+      takes only finished holes copies it with status: active.
+    reference: >
+      AGS4 data format, rule 12, group LOCA, headings LOCA_STAR and LOCA_ENDD
+      (OTHER in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the day each hole was finished in LOCA_ENDD.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: not empty(LOCA_ENDD)
+      empty_values: judge
+      where: not empty(LOCA_STAR)
+
+  - id: ags4.extended.start_date_where_end_date
+    title: A hole with an end date has a start date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Where the LOCA group has a start date heading (LOCA_STAR), every row
+      that gives an end date (LOCA_ENDD) gives a start date too: a hole that
+      was finished was started. Both are OTHER headings of the AGS4 data
+      dictionary, which rule 12 lets a row leave null, so a file that gives
+      the end date alone is sound by the format; the rule is in development:
+      a run asks for it (--status all), or a business that wants both copies
+      it with status: active.
+    reference: >
+      AGS4 data format, rule 12, group LOCA, headings LOCA_STAR and LOCA_ENDD
+      (OTHER in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the day each hole was started in LOCA_STAR.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: not empty(LOCA_STAR)
+      empty_values: judge
+      where: not empty(LOCA_ENDD)
+
+  - id: ags4.extended.final_depth_where_end_date
+    title: A hole with an end date has a final depth
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Where the LOCA group has a final depth heading (LOCA_FDEP), every row
+      that gives an end date (LOCA_ENDD) gives a final depth too: a finished
+      hole has a depth it was finished at. Both are OTHER headings of the
+      AGS4 data dictionary, which rule 12 lets a row leave null, so a file
+      that gives the end date alone is sound by the format; the rule is in
+      development: a run asks for it (--status all), or a business that
+      wants both copies it with status: active.
+    reference: >
+      AGS4 data format, rule 12, group LOCA, headings LOCA_ENDD and LOCA_FDEP
+      (OTHER in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the depth each finished hole reached in LOCA_FDEP.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: not empty(LOCA_FDEP)
+      empty_values: judge
+      where: not empty(LOCA_ENDD)

@@ -1,0 +1,381 @@
+# Pack las, group Extended, subgroup Well identity. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.country_named, severity: error }
+#     - { rule: las.extended.country_named, enabled: false }
+#
+# LAS 3.0 requires certain ~Well lines and not their values ("The Value field
+# of each required Parameter Data line does not have to filled in for LAS
+# compliance"), so the rules on those lines hold a file to the line.
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Well identity'
+status: active
+parameters:
+  well_name_pattern:
+    default: '^[^\x00-\x1F\x7F\x{FFFD}]+$'
+    description: >
+      The regular expression a well name (WELL) must match as a whole. The
+      default refuses only control characters, which LAS 2.0 does not allow,
+      and the Unicode replacement character, which a reader puts where the
+      bytes of a file written in one encoding were read in another. A
+      business with a naming convention writes its own pattern here.
+datasets:
+  las_well_positions:
+    description: >
+      The logs checked together, one row for each surface position and
+      driller's total depth they declare, with the count of different UWIs
+      that declare it
+    delivery:
+      formats: [las]
+      by:
+        position: >-
+          iif(empty(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL)))
+              or empty(nullif($header.LONG, $header.well.NULL))
+              or empty(nullif($header.TDD, $header.well.NULL))
+              or not matches(trim($header.TDD), '^[-+]?[0-9]+([.][0-9]+)?$')
+              or not (unitDimension($unit.TDD) = 'length'),
+            null,
+            iif(matches(trim(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL))),
+          '^[-+]?[0-9]+([.][0-9]+)?$'),
+              text(round(number(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT,
+          $header.well.NULL))), 5)),
+              upper(trim(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL)))))
+            & ' / '
+            & iif(matches(trim($header.LONG), '^[-+]?[0-9]+([.][0-9]+)?$'),
+              text(round(number($header.LONG), 5)),
+              upper(trim($header.LONG)))
+            & ' / '
+            & text(round(convert(number($header.TDD), $unit.TDD, 'm'), 1)))
+      facts:
+        wells:
+          value: "upper(replace(replace(replace(replace(trim(nullif($header.well.UWI, $header.well.NULL)),
+            ' ', ''), '-', ''), '_', ''), '/', ''))"
+          keep: distinct
+lookups:
+  las_same_position:
+    dataset: las_well_positions
+    description: The row of the log's surface position and total depth among the logs checked with
+      it
+    find_by: >-
+      position = iif(empty(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL)))
+          or empty(nullif($header.LONG, $header.well.NULL))
+          or empty(nullif($header.TDD, $header.well.NULL))
+          or not matches(trim($header.TDD), '^[-+]?[0-9]+([.][0-9]+)?$')
+          or not (unitDimension($unit.TDD) = 'length'),
+        null,
+        iif(matches(trim(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL))),
+      '^[-+]?[0-9]+([.][0-9]+)?$'),
+          text(round(number(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL))),
+      5)),
+          upper(trim(coalesce(nullif($header.LATI, $header.well.NULL), nullif($header.LAT, $header.well.NULL)))))
+        & ' / '
+        & iif(matches(trim($header.LONG), '^[-+]?[0-9]+([.][0-9]+)?$'),
+          text(round(number($header.LONG), 5)),
+          upper(trim($header.LONG)))
+        & ' / '
+        & text(round(convert(number($header.TDD), $unit.TDD, 'm'), 1)))
+rules:
+  - id: las.extended.us_well_names_its_state
+    title: A LAS 3.0 log of a well in the United States has its STAT line
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      Where CTRY in the ~Well section says the well is in the United States
+      (us, as LAS 3.0 writes the country code, or US, USA, United States),
+      the ~Well section has a STAT line, the state, which LAS 3.0 requires
+      with CNTY and API for such a well. The standard requires the line and
+      not its value. A file whose CTRY is blank, the declared NULL or another
+      country is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents ("If Country (CTRY) has the value of us, (USA), then
+      these three Parameter Data lines must be included": STAT, CNTY, API);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the state the well is in as STAT in the ~Well section.
+    when: >-
+      upper(trim(nullif($header.well.CTRY, $header.well.NULL)))
+      in ["US", "USA", "U.S.", "U.S.A.", "U.S.A", "UNITED STATES", "UNITED STATES OF AMERICA"]
+    check:
+      kind: header_field_present
+      fields: [{section: well, name: STAT}]
+      non_empty: false
+
+  - id: las.extended.uwi_survey_digit
+    title: A Canadian UWI begins with the digit of its land survey system
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      A Canadian unique well identifier opens with the digit of the survey
+      system its location part is written in: 1 for the Dominion Land Survey
+      (legal subdivision, section, township, range west of a meridian, as in
+      100/06-12-045-25W4/00 or 100061204525W400) and 2 for the National
+      Topographic System (quarter unit, unit, block, map sheet, as in
+      200/A-001-B/094-A-16/00). A UWI written in one of these layouts with
+      another first digit names a survey its location is not in. A UWI in
+      neither layout, such as a US API number, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (UWI; the common
+      Canadian UWI of 16 characters, as 100123401234W500); Alberta Energy
+      Regulator, UWI Description (the DLS system is a 1 in the first
+      position); BC Energy Regulator, Unique Well Identifier format (the
+      first character of an NTS identifier is 2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the UWI's first digit against the survey its location is written in.
+    when: >-
+      matches(nullif($header.well.UWI, $header.well.NULL), '(?i)^\\s*\\d[0-9A-Z]{2}/?\\d{2}-?\\d{2}-?\\d{3}-?\\d{2}\\s*W\\s*\\d/?[0-9A-Z]{1,2}\\s*$')
+      or matches(nullif($header.well.UWI, $header.well.NULL), '(?i)^\\s*\\d[0-9A-Z]{2}/?[A-D]-?\\d{3}-?[A-L]/?\\d{3}-?[A-P]-?\\d{2}/?[0-9A-Z]{1,2}\\s*$')
+    check:
+      kind: assert
+      that: >-
+        (matches($header.well.UWI, '(?i)^\\s*1[0-9A-Z]{2}/?\\d{2}-?\\d{2}-?\\d{3}-?\\d{2}\\s*W\\s*\\d/?[0-9A-Z]{1,2}\\s*$'))
+        or (matches($header.well.UWI, '(?i)^\\s*2[0-9A-Z]{2}/?[A-D]-?\\d{3}-?[A-L]/?\\d{3}-?[A-P]-?\\d{2}/?[0-9A-Z]{1,2}\\s*$'))
+
+  - id: las.extended.country_named
+    title: A LAS 3.0 well section has its CTRY line
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      LAS 3.0 requires a CTRY line, the country the well is in, in every
+      ~Well section. The standard requires the line and not its value, so a
+      CTRY line left blank passes. A LAS 2.0 log may name a province or
+      state instead (las.well.region), so only LAS 3.0 is held to it here.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (CTRY, Country) and the note on required Parameter
+      Data lines; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the country the well is in as CTRY, as its two-letter internet country code.
+    check:
+      kind: header_field_present
+      fields: [{section: well, name: CTRY}]
+      non_empty: false
+
+  - id: las.extended.us_county_named
+    title: A LAS 3.0 log of a well in the United States has its CNTY line
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      Where CTRY says the well is in the United States, the ~Well section
+      has a CNTY line, the county, which LAS 3.0 requires with STAT and API
+      for such a well. The standard requires the line and not its value. A
+      file whose CTRY is blank, the declared NULL or another country is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents ("If Country (CTRY) has the value of us, (USA), then
+      these three Parameter Data lines must be included": STAT, CNTY, API);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the county the well is in as CNTY.
+    when: >-
+      upper(trim(nullif($header.well.CTRY, $header.well.NULL)))
+      in ["US", "USA", "U.S.", "U.S.A.", "U.S.A", "UNITED STATES", "UNITED STATES OF AMERICA"]
+    check:
+      kind: header_field_present
+      fields: [{section: well, name: CNTY}]
+      non_empty: false
+
+  - id: las.extended.well_name_characters
+    title: The well name holds no control or unreadable character
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      WELL matches well_name_pattern. By default that refuses a tab, a line
+      feed or another control character, which LAS 2.0 does not allow in a
+      file, and the replacement character a reader puts where bytes were not
+      text in the file's encoding, so a name that will not match the same
+      well in another file is found.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 3.0 (the character set is
+      limited to ASCII 13, 10 and 32 to 126) and section 5.4 (WELL); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the well name in plain characters, saved in the file's own encoding.
+    check:
+      kind: header_field_matches
+      field: {section: well, name: WELL}
+      pattern: '${well_name_pattern}'
+
+  - id: las.extended.well_name_not_placeholder
+    title: The well name is a name, not a word for unknown
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      WELL, the well's name, is not UNKNOWN, UNKN, UNK, N/A, NONE, TBD, TBA,
+      NULL, a dash, a question mark or the declared NULL value. Those are
+      written where the name was not known, and a log under one of them
+      cannot be matched to its well. A blank WELL is las.well.identity's to
+      report.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (II) and LAS 2.0 (update February 2017)
+      section 5.4 (WELL, the well name; NULL); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the well's name as the operator or the regulator gives it.
+    when: not empty($header.well.WELL)
+    check:
+      kind: assert
+      that: >-
+        upper(trim($header.well.WELL)) not in ['UNKNOWN', 'UNKN', 'UNK', 'N/A', 'NONE', 'TBD', 'TBA',
+        'NULL', '-', '?']
+        and not (trim($header.well.WELL) = trim($header.well.NULL))
+
+  - id: las.extended.alberta_licence_seven_digits
+    title: An Alberta well's licence number is seven digits
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      Where PROV (or, without it, STAT) names Alberta (ALBERTA, AB or ALTA)
+      and LIC has a value, LIC is seven digits. A LIC equal to the declared
+      NULL is none. Kept in development: the CWLS LAS 2.0 examples of an
+      Alberta well give licence numbers of five digits (12345, 23412) beside
+      one of seven (0323470), so no document available here affirms the
+      length.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (LIC, a regulatory
+      licence number, "Required by ERCB in Alberta") and its examples;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the licence number with all its digits, leading zeros kept.
+    when: >-
+      upper(trim(coalesce(nullif($header.well.PROV, $header.well.NULL), nullif($header.well.STAT, $header.well.NULL))))
+        in ['ALBERTA', 'AB', 'ALTA', 'ALTA.']
+      and not empty(nullif($header.well.LIC, $header.well.NULL))
+    check:
+      kind: assert
+      that: "matches(trim($header.well.LIC), '^[0-9]{7}$')"
+
+  - id: las.extended.us_well_api_number
+    title: The API number of a well in the United States has 10, 12 or 14 digits
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      Where CTRY names the United States and the file gives the well's API
+      number (API, or, where API is not given, UWI), it has 10 digits (2 for
+      the state, 3 for the county, 5 for the well), 12 with the two of the
+      sidetrack, or 14 with the two of the event, dashes and spaces between
+      groups allowed. A number of another length does not find the well in
+      the regulator's records. A blank number, or the declared NULL, is not
+      judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (API, API NUMBER, for
+      areas in the United States) and CWLS LAS 3.0 ~Well section (API); the
+      US API well number as state regulators publish it (state, county and
+      unique well digits, then sidetrack and event digits); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the well's API number in API, with all its digits.
+    when: >-
+      upper(trim($header.well.CTRY)) in ['US', 'USA', 'U.S.', 'U.S.A.', 'UNITED STATES', 'UNITED STATES
+      OF AMERICA']
+      and not empty(coalesce(nullif($header.well.API, $header.well.NULL), nullif($header.well.UWI, $header.well.NULL)))
+    check:
+      kind: assert
+      that: >-
+        matches(replace(replace(trim(coalesce(nullif($header.well.API, $header.well.NULL),
+        nullif($header.well.UWI, $header.well.NULL))), '-', ''), ' ', ''),
+        '^([0-9]{10}|[0-9]{12}|[0-9]{14})$')
+
+  - id: las.extended.canadian_licence_number
+    title: A LAS 3.0 log of a well in Canada has its LIC line
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      Where CTRY says the well is in Canada (ca, as LAS 3.0 writes the
+      country code, or CAN, CANADA), the ~Well section has a LIC line, the
+      licence number the well was drilled under, which LAS 3.0 requires with
+      PROV and UWI for such a well. The standard requires the line and not
+      its value. A log of another country is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents ("If Country (CTRY) has the value of ca, (Canada)
+      then these three Parameter Data lines must be included": PROV, UWI,
+      LIC); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the well's licence number as LIC.
+    when: upper(trim(nullif($header.well.CTRY, $header.well.NULL))) in ['CA', 'CAN', 'CANADA']
+    check:
+      kind: header_field_present
+      fields: [{section: well, name: LIC}]
+      non_empty: false
+
+  - id: las.extended.api_surface_location_digits
+    title: A US API number does not end its first ten digits in 00000
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      In a US API well number the first two digits are the state, the next
+      three the county, and digits 6 to 10 the unique number of the well. An
+      API of 10 to 14 digits (hyphens and spaces left out) whose digits 6 to
+      10 are 00000 is counted. The API field is judged unless CTRY names a
+      country other than the United States; the UWI is judged when CTRY names
+      the United States. Kept in development: the published descriptions of
+      the API number available here do not say that 00000 is never assigned.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (API); the US API well
+      number as state regulators publish it; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the full API number of the well, with its five-digit unique well code.
+    when: >-
+      (matches(replace(replace(trim(nullif($header.well.API, $header.well.NULL)), '-', ''), ' ', ''),
+      '^[0-9]{10,14}$')
+       and (empty(nullif($header.well.CTRY, $header.well.NULL))
+        or upper(trim($header.well.CTRY)) in ['US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA']))
+      or (matches(replace(replace(trim(nullif($header.well.UWI, $header.well.NULL)), '-', ''), ' ', ''),
+      '^[0-9]{10,14}$')
+       and upper(trim($header.well.CTRY)) in ['US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA'])
+    check:
+      kind: assert
+      that: >-
+        not matches(replace(replace(trim(nullif($header.well.API, $header.well.NULL)), '-', ''), ' ',
+        ''), '^[0-9]{5}00000[0-9]{0,4}$')
+        and not (upper(trim($header.well.CTRY)) in ['US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA']
+         and matches(replace(replace(trim(nullif($header.well.UWI, $header.well.NULL)), '-', ''), ' ',
+        ''), '^[0-9]{5}00000[0-9]{0,4}$'))
+
+  - id: las.extended.one_well_at_a_position_and_depth
+    title: No other well of the delivery has this log's surface position and total depth
+    severity: warning
+    category: header
+    dimension: uniqueness
+    status: development
+    description: >
+      Of the logs checked together, those that declare one surface latitude
+      and longitude (LATI or LAT, and LONG) and one driller's total depth
+      (TDD, taken to metres to a decimetre) give one UWI, ignoring case,
+      spaces, hyphens, underscores and slashes. A log without a UWI, a
+      position or a TDD is not judged. Kept in development: the wellbores
+      and events of one well (a Canadian UWI's last two characters) may
+      rightly share a position and a total depth under different UWIs.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      (UWI, LATI, LONG) and Appendix I (TDD), across the logs of a delivery;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Find which UWI is the well's, and correct or merge the logs that give the other.
+    when: >-
+      not empty(nullif($header.well.UWI, $header.well.NULL))
+      and $lookup.las_same_position.files > 1
+    check:
+      kind: assert
+      that: $lookup.las_same_position.wells <= 1

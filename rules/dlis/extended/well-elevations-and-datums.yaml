@@ -1,0 +1,577 @@
+# Pack dlis, group Extended, subgroup Well elevations and datums. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.ground_below_kelly_bushing, severity: error }
+#     - { rule: dlis.extended.ground_below_kelly_bushing, enabled: false }
+#
+# The elevations EKB, EDF, EGL and ELZ are written above the permanent datum
+# PDAT names (the logging companies' dictionaries define them so), which is
+# mean sea level in most files; some files write them above sea level when
+# the permanent datum is the ground. A rule that would read the two
+# differently says how it reads them.
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Well elevations and datums'
+status: active
+parameters:
+  min_kb_elevation:
+    default: -450
+    description: >
+      The lowest a kelly bushing or a drill floor may stand, in metres above
+      sea level. No land lies lower than the shore of the Dead Sea, about
+      430 m below sea level, and an offshore rig floor stands above the sea,
+      so a lower value is an elevation of the wrong sign, or a depth.
+  max_elevation:
+    default: 9000
+    description: >
+      The highest the ground, a kelly bushing, a drill floor or a depth
+      reference may stand, in metres above sea level whatever unit the file
+      writes it in. No ground on earth stands higher than 8,849 m, the summit
+      of Mount Everest, so a higher value is an elevation in feet written as
+      metres, or a typing slip. A business that knows its wells sets less.
+  elevation_tolerance:
+    default: 0.5
+    description: >
+      How far, in metres, one elevation may pass another it should not pass,
+      or two elevations of one point may differ, before the extended rules
+      count it: elevations are rounded to a decimetre or two and surveyed
+      apart.
+  max_kb_above_ground:
+    default: 10.668
+    description: >
+      How far, in metres, the kelly bushing of a land well may stand above
+      the ground. 10.668 m is 35 ft, higher than the drill floor of a typical
+      land rig stands; a business with taller rigs raises it.
+rules:
+  - id: dlis.extended.ground_below_kelly_bushing
+    title: The ground level is below the kelly bushing
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The EGL parameter is less than the EKB parameter, both taken to metres
+      from the units of length they declare: the kelly bushing stands on the
+      rig, above the ground or the seabed. A file without either, with one
+      that is not a number or is -999.25 (a null value in common use), or
+      with one in a unit QC does not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EGL Elevation of Ground Level and EKB Elevation of Kelly Bushing, as
+      the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check EGL and EKB; an offshore seabed is written as a negative elevation.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EGL.VALUES), $unit.PARAMETER.EGL.VALUES, 'm')
+        < convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm')
+
+  - id: dlis.extended.ground_below_drill_floor
+    title: The ground level is below the drill floor
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The EGL parameter is less than the EDF parameter, both taken to metres
+      from the units of length they declare: the drill floor stands on the
+      rig, above the ground or the seabed. A file without either, with one
+      that is not a number or is -999.25 (a null value in common use), or
+      with one in a unit QC does not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EGL Elevation of Ground Level and EDF Elevation of Derrick Floor, as
+      the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check EGL and EDF; an offshore seabed is written as a negative elevation.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EGL.VALUES), $unit.PARAMETER.EGL.VALUES, 'm')
+        < convert(number($header.PARAMETER.EDF.VALUES), $unit.PARAMETER.EDF.VALUES, 'm')
+
+  - id: dlis.extended.rig_elevations_above_lowest
+    title: The kelly bushing and the drill floor stand above the lowest ground on earth
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The EKB and EDF parameters, each taken to metres from the unit of
+      length it declares, are above min_kb_elevation (-450 m unless a run
+      sets it), whether they are written above sea level or above a
+      permanent datum at the ground. No land lies lower than the shore of the
+      Dead Sea and an offshore rig floor stands above the sea, so a lower
+      value is an elevation of the wrong sign, or a depth. A parameter that
+      is not a number, of -999.25 (a null value in common use), or in a unit
+      QC does not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EKB and EDF, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write EKB and EDF as elevations, in the unit they declare.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+      or (matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+         or convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm') > $param.min_kb_elevation)
+        and (not (matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+             or convert(number($header.PARAMETER.EDF.VALUES), $unit.PARAMETER.EDF.VALUES, 'm') > $param.min_kb_elevation)
+
+  - id: dlis.extended.elevations_below_highest
+    title: No elevation of the well is higher than the earth's surface allows
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The EGL, EDF and EKB parameters, each taken to metres from the unit of
+      length it declares, are at most max_elevation (9,000 m unless a run
+      sets it), whether they are written above sea level or above a
+      permanent datum. No ground stands higher than the summit of Mount
+      Everest, so a higher elevation is most often written in feet under a
+      unit of metres. A parameter that is not a number, of -999.25 (a null
+      value in common use), or in a unit QC does not know as a length, is not
+      judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EGL, EDF and EKB, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check each elevation against the unit it declares.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
+      or (matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+      or (matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
+         or convert(number($header.PARAMETER.EGL.VALUES), $unit.PARAMETER.EGL.VALUES, 'm') <= $param.max_elevation)
+        and (not (matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+             or convert(number($header.PARAMETER.EDF.VALUES), $unit.PARAMETER.EDF.VALUES, 'm') <= $param.max_elevation)
+        and (not (matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+             or convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm') <= $param.max_elevation)
+
+  - id: dlis.extended.permanent_datum_named
+    title: A file that measures from the permanent datum names it
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A file whose PARAMETER set gives the elevation of the permanent datum
+      (EPD) or the height of the depth reference above it (APD) names that
+      datum in the PDAT parameter, such as mean sea level or ground level.
+      EPD and APD say nothing until the datum they are measured from is
+      known. A value of -999.25 (a null value in common use) is none.
+    reference: >
+      API RP66 V1 §5.2.2 (a well reference point is defined against a named
+      permanent datum, Figure 5-4) and §5.8.2, PARAMETER object VALUES (PDAT
+      Permanent Datum, EPD Elevation of Permanent Datum and APD Above
+      Permanent Datum, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give the permanent datum as the PDAT parameter, such as MSL or GL.
+    when: >-
+      not empty(nullif($header.PARAMETER.EPD.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.APD.VALUES, -999.25))
+    check:
+      kind: assert
+      that: not empty($header.PARAMETER.PDAT.VALUES)
+
+  - id: dlis.extended.depth_reference_elevation_stated
+    title: A file that names its depth reference or its permanent datum says how high the depth reference stands
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Where the LMF parameter (or, without it, DMF) says the depths are
+      measured from a point on the rig (the kelly bushing, the drill floor or
+      the rotary table), or the PDAT parameter names the permanent datum, the
+      PARAMETER set ties the depth reference to that datum: APD (the height
+      of the reference above the permanent datum), ELZ (the elevation of the
+      log's zero), or the elevation of the reference itself (EKB for the
+      kelly bushing, EDF for the drill floor, either for the rotary table,
+      EGL for the ground); or the depths are measured from the permanent
+      datum itself. Without the tie the depths cannot be compared with logs
+      measured from another reference. A value of -999.25 (a null value in
+      common use) is none.
+    reference: >
+      API RP66 V1 §4.1.8 and §5.2.2 (the vertical distance of the well
+      reference point from the permanent datum must be stated, Figure 5-4)
+      and §5.8.2, PARAMETER object VALUES (LMF Log Measured From, DMF
+      Drilling Measured From, PDAT, APD, ELZ, EKB, EDF and EGL, as the
+      logging industry writes them and the files' LONG-NAME says); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Give the height of the depth reference above the permanent datum as the APD parameter, or the reference's elevation.
+    when: >-
+      upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) in
+        ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DF', 'DFE', 'RF', 'DRILL FLOOR', 'DRILLING FLOOR',
+         'DERRICK FLOOR', 'RIG FLOOR', 'RT', 'RTE', 'ROTARY TABLE']
+      or not empty($header.PARAMETER.PDAT.VALUES)
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.PARAMETER.APD.VALUES, -999.25))
+        or not empty(nullif($header.PARAMETER.ELZ.VALUES, -999.25))
+        or (upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) in ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING']
+            and not empty(nullif($header.PARAMETER.EKB.VALUES, -999.25)))
+        or (upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) in ['DF', 'DFE', 'RF', 'DRILL FLOOR', 'DRILLING FLOOR', 'DERRICK FLOOR', 'RIG FLOOR']
+            and not empty(nullif($header.PARAMETER.EDF.VALUES, -999.25)))
+        or (upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) in ['RT', 'RTE', 'ROTARY TABLE']
+            and (not empty(nullif($header.PARAMETER.EKB.VALUES, -999.25)) or not empty(nullif($header.PARAMETER.EDF.VALUES, -999.25))))
+        or (upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) in ['GL', 'GROUND', 'GROUND LEVEL']
+            and not empty(nullif($header.PARAMETER.EGL.VALUES, -999.25)))
+        or (not empty(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))
+            and upper(trim(coalesce($header.PARAMETER.LMF.VALUES, $header.PARAMETER.DMF.VALUES))) = upper(trim($header.PARAMETER.PDAT.VALUES)))
+
+  - id: dlis.extended.depth_reference_named
+    title: A file that gives elevations or total depths says what the depths are measured from
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Where the PARAMETER set gives an elevation (EKB, EDF, EGL, ELZ, EPD or
+      APD) or a total depth (TDD, TDL), it also names the point the depths
+      are measured from: LMF (log measured from) or DMF (drilling measured
+      from), such as KB, DF or GL. A depth is a distance from a reference,
+      and without the reference named the depths cannot be turned into
+      elevations or compared with another service's. A value of -999.25 (a
+      null value in common use) is none.
+    reference: >
+      API RP66 V1 §5.2.2 (VERTICAL-ZERO names the point of zero depth,
+      Figure 5-4) and §5.8.2, PARAMETER object VALUES (LMF Log Measured From
+      and DMF Drilling Measured From, and the elevations and total depths, as
+      the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write LMF as the point the depths are measured from, such as KB, DF or GL.
+    when: >-
+      not empty(nullif($header.PARAMETER.EKB.VALUES, -999.25)) or not empty(nullif($header.PARAMETER.EDF.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.EGL.VALUES, -999.25)) or not empty(nullif($header.PARAMETER.ELZ.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.EPD.VALUES, -999.25)) or not empty(nullif($header.PARAMETER.APD.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.TDD.VALUES, -999.25)) or not empty(nullif($header.PARAMETER.TDL.VALUES, -999.25))
+    check:
+      kind: header_field_present
+      require: any
+      fields:
+        - {section: PARAMETER, object: LMF, name: VALUES}
+        - {section: PARAMETER, object: DMF, name: VALUES}
+
+  - id: dlis.extended.kelly_bushing_not_below_drill_floor
+    title: The kelly bushing is not below the drill floor
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The EKB parameter is at least the EDF parameter, less
+      elevation_tolerance (0.5 m unless a run sets it), both taken to metres
+      from the units of length they declare: the kelly bushing sits in the
+      rotary table on the drill floor. A file without either, with one that
+      is not a number or is -999.25 (a null value in common use), or with one
+      in a unit QC does not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EKB Elevation of Kelly Bushing and EDF Elevation of Derrick Floor, as
+      the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check EKB and EDF; the two are easily swapped.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.EDF.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm')
+        >= convert(number($header.PARAMETER.EDF.VALUES), $unit.PARAMETER.EDF.VALUES, 'm') - $param.elevation_tolerance
+
+  - id: dlis.extended.ground_below_logging_reference
+    title: The ground is below the point the log is measured from on the rig
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      Where LMF names a point on the rig (the kelly bushing, the drill floor
+      or the rotary table), that point stands above the ground. APD is its
+      height above the permanent datum and EPD the permanent datum's
+      elevation, so it stands at APD above the datum and at EPD plus APD
+      above sea level; EGL is the ground's elevation above the permanent
+      datum or, in some files, above sea level. The rule fails only when EGL
+      is not below the reference read either way, all taken to metres. A
+      file without one of them, with one that is not a number or is -999.25
+      (a null value in common use), or with a unit that is not a length QC
+      knows, is not judged.
+    reference: >
+      API RP66 V1 §5.2.2, WELL-REFERENCE-POINT (PERMANENT-DATUM-ELEVATION
+      above sea level and ABOVE-PERMANENT-DATUM, Figure 5-4) and §5.8.2,
+      PARAMETER object VALUES (LMF, EPD, APD and EGL, as the logging industry
+      writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check EGL, EPD and APD; an offshore seabed is written as a negative elevation.
+    when: >-
+      upper(trim($header.PARAMETER.LMF.VALUES)) in ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DF', 'DFE', 'RF',
+        'DRILL FLOOR', 'DRILLING FLOOR', 'DERRICK FLOOR', 'RIG FLOOR', 'RT', 'RTE', 'ROTARY TABLE']
+      and matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.APD.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EGL.VALUES), $unit.PARAMETER.EGL.VALUES, 'm')
+        < greatest(convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm'),
+                   convert(number($header.PARAMETER.EPD.VALUES), $unit.PARAMETER.EPD.VALUES, 'm')
+                   + convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm'))
+
+  - id: dlis.extended.depth_reference_above_sea_level
+    title: The depth reference on the rig stands above the lowest ground on earth
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      Where LMF names a point on the rig, its elevation above sea level, EPD
+      (the permanent datum's elevation above sea level) plus APD (the point's
+      height above the datum) taken to metres, is above min_kb_elevation
+      (-450 m unless a run sets it). A rig floor stands above the sea
+      offshore and above the ground on land, and no land lies lower than the
+      shore of the Dead Sea, so a lower value is a sign turned or a depth
+      written where an elevation belongs. A file without those parameters,
+      with one that is not a number or is -999.25 (a null value in common
+      use), or with a unit that is not a length QC knows, is not judged.
+    reference: >
+      API RP66 V1 §5.2.2, WELL-REFERENCE-POINT (PERMANENT-DATUM-ELEVATION
+      above mean sea level and ABOVE-PERMANENT-DATUM, Figure 5-4) and §5.8.2,
+      PARAMETER object VALUES (LMF, EPD and APD, as the logging industry
+      writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the signs of EPD and APD, and that they are elevations, not depths.
+    when: >-
+      upper(trim($header.PARAMETER.LMF.VALUES)) in ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DF', 'DFE', 'RF',
+        'DRILL FLOOR', 'DRILLING FLOOR', 'DERRICK FLOOR', 'RIG FLOOR', 'RT', 'RTE', 'ROTARY TABLE']
+      and matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.APD.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EPD.VALUES), $unit.PARAMETER.EPD.VALUES, 'm')
+        + convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm') > $param.min_kb_elevation
+
+  - id: dlis.extended.depth_reference_elevation_believable
+    title: The elevation of the depth reference is no higher than the earth's surface allows
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      The elevation of the point the log's depths are measured from is at
+      most max_elevation (9,000 m unless a run sets it), taken to metres,
+      whichever way the file gives it: ELZ, the elevation of the log's zero,
+      and, where LMF names a point on the rig, EPD plus APD, the permanent
+      datum's elevation and the point's height above it. No ground stands
+      higher than the summit of Mount Everest, so a higher value is most
+      often feet written as metres, or a depth written where an elevation
+      belongs. A parameter that is not a number, of -999.25 (a null value in
+      common use), or in a unit QC does not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.2.2, WELL-REFERENCE-POINT (Figure 5-4) and §5.8.2,
+      PARAMETER object VALUES (ELZ Elevation of Log Zero, LMF, EPD and APD,
+      as the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check ELZ, EPD and APD and the units they are written in.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.ELZ.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.ELZ.VALUES) = 'length')
+      or (upper(trim($header.PARAMETER.LMF.VALUES)) in ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DF', 'DFE', 'RF',
+            'DRILL FLOOR', 'DRILLING FLOOR', 'DERRICK FLOOR', 'RIG FLOOR', 'RT', 'RTE', 'ROTARY TABLE']
+          and matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length'
+          and matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          and unitDimension($unit.PARAMETER.APD.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.ELZ.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.ELZ.VALUES) = 'length')
+         or convert(number($header.PARAMETER.ELZ.VALUES), $unit.PARAMETER.ELZ.VALUES, 'm') <= $param.max_elevation)
+        and (not (upper(trim($header.PARAMETER.LMF.VALUES)) in ['KB', 'RKB', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DF', 'DFE', 'RF',
+                    'DRILL FLOOR', 'DRILLING FLOOR', 'DERRICK FLOOR', 'RIG FLOOR', 'RT', 'RTE', 'ROTARY TABLE']
+                  and matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length'
+                  and matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.APD.VALUES) = 'length')
+             or convert(number($header.PARAMETER.EPD.VALUES), $unit.PARAMETER.EPD.VALUES, 'm')
+                + convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm') <= $param.max_elevation)
+
+  - id: dlis.extended.kelly_bushing_near_ground
+    title: A land well's kelly bushing is within a rig's height of the ground
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      Where the EGL parameter is above 0, so the ground stands above the
+      permanent datum or sea level and the well is on land, the EKB
+      parameter is at most max_kb_above_ground (10.668 m unless a run sets
+      it) above it, both taken to metres. A larger height is most often an
+      elevation in feet written as metres. An offshore well, whose EGL is the
+      seabed, and a file whose permanent datum is the ground (EGL 0) are not
+      judged, nor is a parameter that is not a number, of -999.25 (a null
+      value in common use), or in a unit QC does not know as a length.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EKB and EGL, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check EKB and EGL, and that both are elevations above one datum in the units they declare.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.EGL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and number($header.PARAMETER.EGL.VALUES) > 0
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm')
+        - convert(number($header.PARAMETER.EGL.VALUES), $unit.PARAMETER.EGL.VALUES, 'm') <= $param.max_kb_above_ground
+
+  - id: dlis.extended.depth_reference_elevation_in_feet_or_metres
+    title: The elevation of the depth reference is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      EPD and APD, which make the elevation of the log's depth reference, are
+      each in metres or in feet (the international or the US survey foot)
+      when they have a value in a unit of length, however the unit is
+      spelled. Logging companies commonly write elevations in metres or feet,
+      which RP66 does not require. A parameter that is not a number, of
+      -999.25 (a null value in common use), or in a unit QC does not know or
+      that is not a length, is not judged here.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EPD and APD, as the logging industry writes them and the files'
+      LONG-NAME says); a convention of the logging industry, which the
+      standard does not define; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Give EPD and APD in metres or feet, the unit the well's depths are measured in.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length')
+      or (matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.APD.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.EPD.VALUES) = 'length')
+         or unitSymbol($unit.PARAMETER.EPD.VALUES) in ['m', 'ft', 'ftUS'])
+        and (not (matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.APD.VALUES) = 'length')
+             or unitSymbol($unit.PARAMETER.APD.VALUES) in ['m', 'ft', 'ftUS'])
+
+  - id: dlis.extended.rotary_table_not_above_kelly_bushing
+    title: The rotary table is not above the kelly bushing
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The kelly bushing sits in the rotary table, so the rotary table's
+      elevation is at most the kelly bushing's (EKB), within
+      elevation_tolerance (0.5 m unless a run sets it); on a rig with a top
+      drive the two are often written alike. Where the log is measured from
+      the rotary table (LMF is RT), the rotary table is APD above the
+      permanent datum, which is EPD above sea level. Some files write EKB
+      above sea level and some above the permanent datum, so the rotary
+      table is held to EKB read either way, and the rule fails only when it
+      is above EKB both ways. The rule needs EPD, or a permanent datum (PDAT)
+      at mean sea level, to know the two datums. Each length is taken to
+      metres from the unit it declares. A file measured from another
+      reference, without them, without EKB and APD in a unit of length, or
+      with -999.25 (a null value in common use) for one of them, is not
+      judged.
+    reference: >
+      API RP66 V1 §5.2.2, WELL-REFERENCE-POINT (Figure 5-4) and §5.8.2,
+      PARAMETER object VALUES (EKB, PDAT, EPD, LMF and APD, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check EKB, EPD and APD, and the datum each is written above; a kelly bushing below the rotary table is most often two elevations swapped, or one of them of another rig.
+    when: >-
+      upper(trim($header.PARAMETER.LMF.VALUES)) in ['RT', 'RTE', 'ROTARY TABLE']
+      and matches(trim(text(nullif($header.PARAMETER.EKB.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length'
+      and matches(trim(text(nullif($header.PARAMETER.APD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.APD.VALUES) = 'length'
+      and ((matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            and (number($header.PARAMETER.EPD.VALUES) = 0 or unitDimension($unit.PARAMETER.EPD.VALUES) = 'length'))
+           or (not matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+               and upper(trim($header.PARAMETER.PDAT.VALUES)) in ['MSL', 'MEAN SEA LEVEL', 'SEA LEVEL', 'SL']))
+    check:
+      kind: assert
+      that: >-
+        least(convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm'),
+              convert(number($header.PARAMETER.APD.VALUES), $unit.PARAMETER.APD.VALUES, 'm')
+              + iif(matches(trim(text(nullif($header.PARAMETER.EPD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                    and number($header.PARAMETER.EPD.VALUES) != 0,
+                    convert(number($header.PARAMETER.EPD.VALUES), $unit.PARAMETER.EPD.VALUES, 'm'), 0))
+        <= convert(number($header.PARAMETER.EKB.VALUES), $unit.PARAMETER.EKB.VALUES, 'm') + $param.elevation_tolerance
+
+  - id: dlis.extended.water_depth_in_feet_or_metres
+    title: The water depth parameter is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      WD, the depth of water at an offshore well (written by some files as
+      the elevation of the seabed, below sea level), is in metres or in feet
+      (the international or the US survey foot) when it has a value in a
+      unit of length, however the unit is spelled. Logging companies commonly
+      write it in metres or feet, which RP66 does not require. A WD that is
+      not a number, of -999.25 (a null value in common use), or in a unit QC
+      does not know or that is not a length, is not judged here.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (WD Water Depth, as the logging industry writes it and the files'
+      LONG-NAME says); a convention of the logging industry, which the
+      standard does not define; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Give the WD parameter in metres or feet.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.WD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.WD.VALUES) = 'length'
+    check:
+      kind: assert
+      that: unitSymbol($unit.PARAMETER.WD.VALUES) in ['m', 'ft', 'ftUS']

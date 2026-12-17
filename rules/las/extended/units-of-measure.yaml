@@ -1,0 +1,1141 @@
+# Pack las, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.index_unit_as_declared, severity: error }
+#     - { rule: las.extended.index_unit_as_declared, enabled: false }
+#
+# A header value "holds a number" here when it begins with one (an optional
+# sign, an optional point, then a digit): 25, -3.5, .5, and also 136 m, a
+# number with its unit typed into the value, where LAS does not read a unit.
+# A word (N/A, NONE, UNKNOWN) and the declared NULL hold none.
+pack: las
+formats: [las]
+group: Extended
+subgroup: Units of measure
+status: active
+rules:
+  - id: las.extended.index_unit_as_declared
+    title: The index curve is in the unit STRT and STOP declare
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The first curve, the index, declares a unit on its ~Curve line, and the
+      interval of the ~Well section declares one too. They are one unit,
+      however each is spelled (F and FT are the foot). A unit QC does not
+      know on either side is not judged here.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("Units must match on
+      the lines relating to STRT, STOP, STEP and the index (first) channel
+      in the ~C section"); CWLS LAS 3.0 Appendix VI (units on STRT, STOP,
+      STEP and the first index channel match); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the index curve's unit and the interval's unit alike.
+    check:
+      kind: assert
+      that: >-
+        not isUnit($unit.well.STRT) or not isUnit(unitOf(`$first`))
+        or unitSymbol(unitOf(`$first`)) = unitSymbol($unit.well.STRT)
+
+  - id: las.extended.interval_units_agree
+    title: STRT, STOP and STEP are written in one unit
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The start, stop and step of the log are written in one unit, however
+      each is spelled. A STEP with no unit is not judged here
+      (step_unit_declared reports it).
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("Units must match on
+      the lines relating to STRT, STOP, STEP and the index (first) channel");
+      CWLS LAS 3.0 Appendix VI; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write STRT, STOP and STEP in the unit of the index.
+    when: not empty($unit.well.STRT) and not empty($unit.well.STOP)
+    check:
+      kind: assert
+      that: >-
+        (upper(trim($unit.well.STOP)) = upper(trim($unit.well.STRT))
+         or unitSymbol($unit.well.STOP) = unitSymbol($unit.well.STRT))
+        and (empty($unit.well.STEP)
+         or upper(trim($unit.well.STEP)) = upper(trim($unit.well.STRT))
+         or unitSymbol($unit.well.STEP) = unitSymbol($unit.well.STRT))
+
+  - id: las.extended.depth_units_are_lengths
+    title: Every depth and elevation of the header is in a unit of length
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      STRT, STOP, STEP of a depth-indexed log, and the elevations and total
+      depths the parameter section writes (EKB, EDF, EGL, EREF, TDD, TDL) and
+      the bit size (BS), each declare a unit of length when they declare a
+      unit QC knows. A time-indexed log's interval is in time and is not
+      judged; a unit QC does not know is not judged here, since what it
+      measures is not known.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB .M, EGL .M, BS .MM); CWLS LAS 3.0 ~Parameter
+      (EREF .Unit) and Appendix I (TDD .M, TDL .M); EDF as files commonly
+      write it; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write each depth and elevation with the unit of length it is measured in.
+    check:
+      kind: assert
+      that: >-
+        (not isUnit($unit.EKB) or unitDimension($unit.EKB) = 'length')
+        and (not isUnit($unit.EDF) or unitDimension($unit.EDF) = 'length')
+        and (not isUnit($unit.EGL) or unitDimension($unit.EGL) = 'length')
+        and (not isUnit($unit.EREF) or unitDimension($unit.EREF) = 'length')
+        and (not isUnit($unit.TDD) or unitDimension($unit.TDD) = 'length')
+        and (not isUnit($unit.TDL) or unitDimension($unit.TDL) = 'length')
+        and (not isUnit($unit.BS) or unitDimension($unit.BS) = 'length')
+        and (not isUnit($unit.well.STRT) or unitDimension($unit.well.STRT) in ['length', 'time'])
+
+  - id: las.extended.index_unit_is_length_or_time
+    title: The index curve is in a unit of length or of time
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A log is indexed by depth or by time, so a first curve that declares a
+      unit QC knows declares a unit of length or of time. An index with no
+      unit is las.curve.index_unit's to report, and a unit QC does not know
+      (a clock format such as HHMMSS) is not judged. A log indexed by an
+      index number (an INDEX curve), whose unit LAS 2.0 leaves free, is not
+      judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (the first channel is
+      depth, time or index: DEPT, DEPTH, TIME or INDEX); CWLS LAS 3.0 ~Curve
+      section; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the index curve's unit as the depth or time unit it is in.
+    when: empty($unit.curve.INDEX) and empty($unit.`~Log_Definition`.INDEX)
+    check:
+      kind: assert
+      that: not isUnit(unitOf(`$first`)) or unitDimension(unitOf(`$first`)) in ['length', 'time']
+
+  - id: las.extended.temperature_unit
+    title: The bottom hole temperature is in a unit of temperature
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      BHT, when it declares a unit QC knows, declares a temperature (DEGC,
+      DEGF, K). A unit QC does not know is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (BHT .DEGC, Bottom Hole Temperature); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write BHT with its temperature unit.
+    when: isUnit($unit.BHT)
+    check: {kind: assert, that: "unitDimension($unit.BHT) = 'temperature'"}
+
+  - id: las.extended.depth_units_known
+    title: The interval, total depths, run depths and depth reference are in units QC knows
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      The unit declared for STRT and STOP, for TDD and TDL, for RUN_DEPTH and
+      for EREF is a unit QC knows, however it is spelled: M, METRES, F, FT,
+      FEET, .1IN. A field that declares no unit is not judged here, nor is a
+      STRT or STOP whose unit is a clock or calendar format (HHMMSS,
+      DD/MM/YYYY). Kept in development: a unit QC does not know is a limit of
+      QC rather than a fault of the file, and LAS does not restrict these
+      units beyond the index (interval_in_metres_or_feet).
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4; CWLS LAS 3.0 ~Parameter
+      (EREF) and Appendix I (TDD, TDL, RUN_Depth); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write each of these units as a standard unit symbol, such as M or FT.
+    when: >-
+      not empty($unit.well.STRT) or not empty($unit.well.STOP) or not empty($unit.TDD)
+      or not empty($unit.TDL) or not empty($unit.RUN_DEPTH) or not empty($unit.EREF)
+    check:
+      kind: assert
+      that: >-
+        (empty($unit.well.STRT) or isUnit($unit.well.STRT)
+         or matches(trim($unit.well.STRT), '(?i)^[hmsdy]+([:/._ -]+[hmsdy]+)*$'))
+        and (empty($unit.well.STOP) or isUnit($unit.well.STOP)
+         or matches(trim($unit.well.STOP), '(?i)^[hmsdy]+([:/._ -]+[hmsdy]+)*$'))
+        and (empty($unit.TDD) or isUnit($unit.TDD))
+        and (empty($unit.TDL) or isUnit($unit.TDL))
+        and (empty($unit.RUN_DEPTH) or isUnit($unit.RUN_DEPTH))
+        and (empty($unit.EREF) or isUnit($unit.EREF))
+
+  - id: las.extended.interval_in_metres_or_feet
+    title: A LAS 2.0 log indexed by depth has its interval in metres or feet
+    severity: warning
+    category: header
+    dimension: conformity
+    versions: ['2.0']
+    description: >
+      LAS 2.0 has the units of a depth index be M (metres), F or FT (feet), so
+      where STRT and STOP are lengths they are in metres or in feet,
+      however the unit is spelled (METRES and FEET, and the US survey foot,
+      are read as those units). A log in another unit of length, such as
+      tenths of an inch or centimetres, is not one LAS 2.0 allows. A
+      time-indexed log, and a unit QC does not know, are not judged. LAS 1.2
+      and 3.0 do not restrict the unit, so their files are not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("If the index is
+      depth, the units must be M (metres), F (feet) or FT (feet)"); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Deliver the log with its depths in metres or feet.
+    when: unitDimension($unit.well.STRT) = 'length' or unitDimension($unit.well.STOP) = 'length'
+    check:
+      kind: assert
+      that: >-
+        (unitDimension($unit.well.STRT) != 'length' or unitSymbol($unit.well.STRT) in ['m', 'ft', 'ftUS'])
+        and (unitDimension($unit.well.STOP) != 'length' or unitSymbol($unit.well.STOP) in ['m', 'ft',
+        'ftUS'])
+
+  - id: las.extended.driller_td_unit_declared
+    title: The driller's total depth declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A TDD that holds a number declares a unit after the period of its line.
+      A depth without a unit is read in no unit at all, and a unit written
+      inside the value (136 m) is not one LAS reads. A value equal to the
+      declared NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.2 (UNITS directly after
+      the dot); CWLS LAS 3.0 File Structure Specifications (June 2000),
+      Parameter Data Lines (UNIT) and Appendix I (TDD .M, Total Depth
+      Driller); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write TDD's unit after the period (TDD .M 1726.0) and only the number as its value.
+    when: matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check: {kind: assert, that: not empty($unit.TDD)}
+
+  - id: las.extended.interval_unit_declared
+    title: The start and stop of the log declare the unit of its index
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Where the index curve declares a unit, STRT and STOP, the first and the
+      last index values, each declare a unit after the period of their line
+      when they are written as a number, since LAS 2.0 has the units of
+      STRT, STOP, STEP and the index channel match: an interval without a
+      unit could be metres, feet or seconds. An index curve that declares no
+      unit (a count of samples, or a unit left out) is
+      las.curve.index_unit's to report, and an interval written as a date
+      and time (01-JAN-2020 00:00:00), or the declared NULL, is not judged
+      here.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("Units must match on
+      the lines relating to STRT, STOP, STEP and the index (first)
+      channel"); CWLS LAS 3.0 ~Well section and Appendix VI; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of the index after the period of STRT and STOP (STRT .M 1500.0).
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        empty(unitOf(`$first`))
+        or ((not matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            or not empty($unit.well.STRT))
+          and (not matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            or not empty($unit.well.STOP)))
+
+  - id: las.extended.core_depth_units_declared
+    title: Every core's top and base depths declare a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each C_TP, C_TOP and C_BS of every ~Core_Parameter section that holds a
+      number declares its unit, and a unit QC knows is a length. A depth
+      without a unit cannot be set beside the well's other depths. A value
+      equal to the declared NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP .Unit and C_BS .Unit; Appendix II spells
+      the top C_TOP); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the unit of each core depth after its mnemonic, as C_TP.M.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic in ["C_TP", "C_TOP", "C_BS"]
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "length")
+
+  - id: las.extended.core_depth_units_metres_or_feet
+    title: Every core's top and base depths are in metres or feet
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      Each C_TP, C_TOP and C_BS of every ~Core_Parameter section that declares
+      a unit of length declares metres or feet (M, F, FT, US survey feet),
+      however it is spelled. A depth that declares no unit is
+      core_depth_units_declared's to report; a value that is not a number is
+      not judged. Kept in development: LAS 3.0 does not restrict the unit of
+      a core depth, so a core depth in another unit of length is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_TP .Unit and C_BS .Unit); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write each core depth in metres or feet.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic in ["C_TP", "C_TOP", "C_BS"]
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+        and unitDimension(unit) = "length"
+      that: unitSymbol(unit) in ["m", "ft", "ftUS"]
+
+  - id: las.extended.core_recovery_unit
+    title: Every core's recovered length declares a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each C_RC of every ~Core_Parameter section that holds a number declares
+      its unit, and a unit QC knows is a length: LAS 3.0 gives the recovered
+      amount as a length. A value equal to the declared NULL, or a word, is
+      not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_RC .Unit, Recovered Amount (Length));
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the recovered length with its unit, as C_RC.M.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic = "C_RC"
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "length")
+
+  - id: las.extended.core_diameter_unit
+    title: Every core's diameter declares a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each C_DI of every ~Core_Parameter section that holds a number declares
+      its unit, and a unit QC knows is a length. A value equal to the
+      declared NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Parameter C_DI .Unit, Core Diameter); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the core's diameter with its unit, as C_DI.MM.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "core" or startsWith(table_name, "core["))
+        and mnemonic = "C_DI"
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "length")
+
+  - id: las.extended.core_sample_depth_units_declared
+    title: The core samples' top and base depths declare a unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The sample depth columns of the ~Core_Definition section (CORT and
+      CORB, or CORET and COREB as the CWLS 2010 example file writes them)
+      each declare a unit, so the samples, their descriptions and their
+      analyses can be placed in the well.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition CORT .Unit and CORB .Unit); CWLS LAS 3.0
+      example file (revised 2010), CORET.M and COREB.M; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of each sample depth column, as CORT.M.
+    check:
+      kind: column_unit_declared
+      columns: ['$match:^CORE?[TB]$']
+      part: {section: core}
+
+  - id: las.extended.core_permeability_unit
+    title: The core permeability declares a unit of permeability
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The permeability column of the ~Core_Definition section (PERM) declares
+      its unit, and a unit QC knows is a permeability (mD, darcy). A core
+      section without a PERM column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Core Data
+      Sections (~Core_Definition PERM .Unit, Core permeability; Appendix I
+      writes PERM .md); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the permeability's unit, as PERM.MD.
+    check:
+      kind: assert
+      part: {section: core}
+      that: >-
+        not empty(unitOf(PERM))
+        and (not isUnit(unitOf(PERM)) or unitDimension(unitOf(PERM)) = "permeability")
+
+  - id: las.extended.survey_datum_elevation_unit
+    title: The survey's depth datum elevation declares a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each I_RF of every ~Inclinometry_Parameter section that holds a number
+      declares its unit, and a unit QC knows is a length: LAS 3.0 defines
+      I_RF as the depth datum's elevation above mean sea level. A value
+      equal to the declared NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_RF .Unit, Depth Datum
+      Elevation (from MSL)); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the datum elevation with its unit, as I_RF.M.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "inclinometry" or startsWith(table_name, "inclinometry["))
+        and mnemonic = "I_RF"
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "length")
+
+  - id: las.extended.survey_declination_unit
+    title: The survey's magnetic declination declares a unit of angle
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each I_DC of every ~Inclinometry_Parameter section that holds a number
+      declares its unit, and a unit QC knows is an angle. A value equal to
+      the declared NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_DC .Unit, Magnetic
+      Declination); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the declination with its unit, as I_DC.DEG.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "inclinometry" or startsWith(table_name, "inclinometry["))
+        and mnemonic = "I_DC"
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "angle")
+
+  - id: las.extended.tie_point_length_units
+    title: The tie point's depths and offsets declare a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each tie point depth and drift of every ~Inclinometry_Parameter section
+      that holds a number (TIEMD, TIETVD, TIENSDR, TIEEWDR) declares its
+      unit, and a unit QC knows is a length. A value equal to the declared
+      NULL, or a word, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIEMD .M, TIETVD .M, TIENSDR .M,
+      TIEEWDR .M); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write each tie point depth and drift with its unit of length.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "inclinometry" or startsWith(table_name, "inclinometry["))
+        and mnemonic in ["TIEMD", "TIETVD", "TIENSDR", "TIEEWDR"]
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "length")
+
+  - id: las.extended.tie_point_angle_units
+    title: The tie point's inclination and azimuth declare a unit of angle
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The tie point's inclination and azimuth of every
+      ~Inclinometry_Parameter section that hold a number (TIEDEV or TIEDEVI,
+      TIEAZM) declare their unit, and a unit QC knows is an angle: an angle
+      written in metres was copied from the depth above it, as the LAS 3.0
+      Appendix I example itself does. A value equal to the declared NULL, or
+      a word (a bearing written as N45E), is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Inclinometry_Parameter (TIEDEV, Tie Point Deviation; TIEAZM,
+      Tie Point Azimuth) and Appendix II (TIEDEVI); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the tie point's inclination and azimuth in degrees, as TIEAZM.DEG.
+    check:
+      kind: row_assert
+      part: {header_lines: 'true'}
+      empty_values: judge
+      where: >-
+        (table_name = "inclinometry" or startsWith(table_name, "inclinometry["))
+        and mnemonic in ["TIEDEV", "TIEDEVI", "TIEAZM"]
+        and not empty(nullif(value, $header.well.NULL))
+        and matches(trim(value), '^[-+]?[.]?[0-9]')
+      that: not empty(unit) and (not isUnit(unit) or unitDimension(unit) = "angle")
+
+  - id: las.extended.tvd_in_feet_or_metres
+    title: The true vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      A TVD curve in a unit of length declares the metre or the foot (the
+      international or the US survey foot), however it is spelled (M, F,
+      FT). A unit that is not a length is tvd_unit_is_length's to report.
+      Kept in development: LAS restricts only the unit of a depth index, so a
+      TVD curve in another unit of length is sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (MNEM.UNIT); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the TVD curve in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "not (unitDimension(unitOf(TVD)) = 'length') or unitSymbol(unitOf(TVD)) in ['m', 'ft', 'ftUS']"
+
+  - id: las.extended.tvdss_in_feet_or_metres
+    title: The subsea vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      A TVDSS (or SSTVD) curve in a unit of length declares the metre or the
+      foot, however it is spelled. Kept in development: LAS restricts only
+      the unit of a depth index, so a subsea depth curve in another unit of
+      length is sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (MNEM.UNIT); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the subsea depth curve in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "not (unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length') or unitSymbol(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        in ['m', 'ft', 'ftUS']"
+
+  - id: las.extended.survey_tvd_in_feet_or_metres
+    title: The true vertical depth of the survey is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      A TVD column of the ~Inclinometry section in a unit of length declares
+      the metre or the foot, however it is spelled. Kept in development: LAS
+      3.0 does not restrict the unit of a survey's TVD, so one in another
+      unit of length is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (TVD .unit); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the survey's TVD in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "not (unitDimension(unitOf(TVD)) = 'length') or unitSymbol(unitOf(TVD)) in ['m', 'ft', 'ftUS']"
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_tvdss_in_feet_or_metres
+    title: The subsea vertical depth of the survey is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      A TVDSS (or SSTVD) column of the ~Inclinometry section in a unit of
+      length declares the metre or the foot, however it is spelled. Kept in
+      development: LAS 3.0 does not restrict the unit of a survey column, so
+      one in another unit of length is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (MNEM.UNIT); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the survey's subsea depth in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "not (unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length') or unitSymbol(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        in ['m', 'ft', 'ftUS']"
+      part: {section: inclinometry}
+
+  - id: las.extended.log_interval_units_declared
+    title: The top and bottom of the logged interval declare their unit
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      TLI and BLI in the parameter section, read as the top and bottom of the
+      logged interval, each declare the unit they are written in. A value
+      that is blank, the declared NULL or not a number is not judged. Kept
+      in development: no LAS version defines TLI or BLI, and no sample file
+      or published document available here affirms their meaning.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write TLI and BLI with the unit of the depth index (M or FT).
+    when: >-
+      matches(trim(nullif($header.TLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(nullif($header.BLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.TLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        or not empty($unit.TLI))
+        and (not matches(trim(nullif($header.BLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        or not empty($unit.BLI))
+
+  - id: las.extended.logger_td_unit_metres_or_feet
+    title: The logger's total depth is in metres or feet
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      TDL, when it declares a unit of length, declares metres or feet (the
+      international or the US survey foot), however the unit is spelled. A
+      TDL in a unit QC does not know, blank, or the declared NULL, is not
+      judged. Kept in development: LAS restricts only the unit of a depth
+      index, so a TDL in another unit of length is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (TDL .M, Total Depth Logger); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write TDL in metres or feet.
+    when: >-
+      not empty(nullif($header.TDL, $header.well.NULL)) and unitDimension($unit.TDL) = 'length'
+    check:
+      kind: assert
+      that: unitSymbol($unit.TDL) in ['m', 'ft', 'ftUS']
+
+  - id: las.extended.perforation_depth_units_declared
+    title: The perforation depths declare their unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The top (PERFT) and base (PERFB) columns of the ~Perforations section
+      each declare the unit their depths are written in.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT.M, PERFB.M); CWLS LAS 3.0
+      example file (revised 2010), ~Perforations_Definition; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write PERFT and PERFB in the ~Perforations_Definition section with their unit (M or
+      FT).
+    check:
+      kind: column_unit_declared
+      columns: [PERFT, PERFB]
+      part: {section: perforations}
+
+  - id: las.extended.perforation_shot_density_unit_declared
+    title: The perforation shot density declares the length it is counted per
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The shot density column (PERFD) of the ~Perforations section declares
+      its unit, which says the length the shots are counted per: shots per
+      metre and shots per foot differ by a factor of about three.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFD.SHOTS/M); CWLS LAS 3.0 example
+      file (revised 2010); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write PERFD in the ~Perforations_Definition section with its unit (SHOTS/M or
+      SHOTS/FT).
+    check:
+      kind: column_unit_declared
+      columns: [PERFD]
+      part: {section: perforations}
+
+  - id: las.extended.logger_td_unit_declared
+    title: The logger's total depth declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A TDL that holds a number, the deepest point the logging tool reached,
+      declares the unit it is written in after the period of its line, so it
+      can be compared with the log's depths and the driller's. A unit
+      written inside the value (TDL. 135.2 m) is not one LAS reads. A TDL
+      that is blank, the declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.2 (UNITS directly after
+      the dot); CWLS LAS 3.0 File Structure Specifications (June 2000),
+      Appendix I (TDL .M, Total Depth Logger); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write TDL with the unit it is measured in (M or FT).
+    when: matches(trim(nullif($header.TDL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check: {kind: assert, that: not empty($unit.TDL)}
+
+  - id: las.extended.temperature_units_declared
+    title: Every recorded bottom hole and maximum temperature declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      BHT, MRT and TMAX that hold a number each declare the unit they are
+      written in: a temperature of 80 is warm in degrees Celsius and cold in
+      degrees Fahrenheit. A field that is blank, the declared NULL or a word
+      is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (BHT .DEGC; MRT .DEGC in Example 4); CWLS LAS 3.0
+      Appendix I (TMAX .DEGC, Max. Recorded Temp.); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write each temperature with its unit (DEGC or DEGF).
+    when: >-
+      matches(trim(nullif($header.BHT, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.MRT, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.TMAX, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.BHT, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.BHT))
+        and (not matches(trim(nullif($header.MRT, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.MRT))
+        and (not matches(trim(nullif($header.TMAX, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.TMAX))
+
+  - id: las.extended.mud_density_unit_declared
+    title: The mud's density declares a unit of density
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      MUDD (LAS 3.0), or DFD and FD as the LAS 1.2 and 2.0 examples write the
+      drilling fluid's density, declares the unit the density is written
+      in when it holds a number, and a unit QC knows is a density: kilograms
+      per cubic metre, grams per cubic centimetre and pounds per gallon give
+      numbers a thousand times apart. A density that is blank, the declared
+      NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (MUDD .KG/M3, Mud Density); CWLS LAS 1.2 and LAS 2.0 (update February
+      2017) section 5.6 examples (DFD .K/M3, FD .K/M3); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the mud's density with its unit (KG/M3, G/C3 or LB/G).
+    when: >-
+      matches(trim(nullif($header.MUDD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.DFD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.FD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.MUDD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or (not empty($unit.MUDD) and (not isUnit($unit.MUDD) or unitDimension($unit.MUDD) = 'density')))
+        and (not matches(trim(nullif($header.DFD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or (not empty($unit.DFD) and (not isUnit($unit.DFD) or unitDimension($unit.DFD) = 'density')))
+        and (not matches(trim(nullif($header.FD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or (not empty($unit.FD) and (not isUnit($unit.FD) or unitDimension($unit.FD) = 'density')))
+
+  - id: las.extended.mud_viscosity_unit_declared
+    title: The mud's viscosity declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      MUDV (LAS 3.0), or DFV as the LAS 1.2 and 2.0 examples write it,
+      declares the unit the viscosity is written in when it holds a number: a
+      funnel viscosity in seconds and a viscosity in centipoise are different
+      measurements. A viscosity that is blank, the declared NULL or a word is
+      not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (MUDV .S, Mud Viscosity (Funnel)); CWLS LAS 1.2 and LAS 2.0 (update
+      February 2017) section 5.6 examples (DFV .S, Mud Viscosity); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the mud's viscosity with its unit (S for a funnel viscosity, CP).
+    when: >-
+      matches(trim(nullif($header.MUDV, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.DFV, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.MUDV, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.MUDV))
+        and (not matches(trim(nullif($header.DFV, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.DFV))
+
+  - id: las.extended.fluid_loss_unit_declared
+    title: The mud's fluid loss declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      FL (LAS 3.0), or DFL as the LAS 1.2 and 2.0 examples write it, the
+      volume of filtrate the mud loses in a filter press test, declares the
+      unit it is written in. Only a plain number is judged: many files write
+      FL for something else in words. A value that is blank or the declared
+      NULL is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (FL
+      .CC, Fluid Loss); CWLS LAS 1.2 and LAS 2.0 (update February 2017)
+      section 5.6 examples (DFL .C3, Mud Fluid Loss); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the fluid loss with its unit (CC, ML).
+    when: >-
+      matches(trim(nullif($header.FL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(nullif($header.DFL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.FL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        or not empty($unit.FL))
+        and (not matches(trim(nullif($header.DFL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        or not empty($unit.DFL))
+
+  - id: las.extended.mud_resistivity_units_declared
+    title: Every resistivity of the mud, its filtrate and its cake declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      RM, RMF and RMC, the resistivities of the mud, its filtrate and its
+      cake, and RMFS as the LAS 1.2 and 2.0 examples write the filtrate's,
+      each declare the unit they are written in when they hold a number. A
+      resistivity that is blank, the declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (RM
+      .OHMM, RMF .OHMM, RMC .OHMM); CWLS LAS 1.2 and LAS 2.0 (update February
+      2017) section 5.6 examples (RMF .OHMM, RMFS .OHMM); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write each mud resistivity with its unit (OHMM).
+    when: >-
+      matches(trim(nullif($header.RM, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.RMF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.RMFS, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.RMC, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.RM, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RM))
+        and (not matches(trim(nullif($header.RMF, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMF))
+        and (not matches(trim(nullif($header.RMFS, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMFS))
+        and (not matches(trim(nullif($header.RMC, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMC))
+
+  - id: las.extended.mud_resistivity_temperature_units_declared
+    title: Every temperature a mud resistivity was measured at declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A resistivity changes with temperature, so the temperatures the mud,
+      filtrate and cake resistivities were measured at (RMT, RMFT and RMCT)
+      each declare the unit they are written in when they hold a number. A
+      temperature that is blank, the declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (RMT
+      .DEGC, RMFT .DEGC, RMCT .DEGC); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each measurement temperature with its unit (DEGC or DEGF).
+    when: >-
+      matches(trim(nullif($header.RMT, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.RMFT, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.RMCT, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.RMT, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMT))
+        and (not matches(trim(nullif($header.RMFT, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMFT))
+        and (not matches(trim(nullif($header.RMCT, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.RMCT))
+
+  - id: las.extended.grid_position_unit_declared
+    title: The well's grid position declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      X and Y, the well's position on a projected grid, written in the ~Well
+      or the parameter section, each declare the unit they are written in: a
+      grid coordinate in feet and one in metres are a third of the distance
+      apart. A coordinate that is blank, the declared NULL or not a number
+      is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (X, Y and HZCS) and Parameter Data Lines (UNIT);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write X and Y with the unit of the grid (M, FT or FTUS).
+    when: >-
+      matches(trim(coalesce(nullif($header.well.X, $header.well.NULL), nullif($header.parameter.X, $header.well.NULL))),
+      '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(coalesce(nullif($header.well.Y, $header.well.NULL), nullif($header.parameter.Y,
+      $header.well.NULL))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(coalesce(nullif($header.well.X, $header.well.NULL), nullif($header.parameter.X,
+        $header.well.NULL))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or not empty(coalesce($unit.well.X, $unit.parameter.X)))
+        and (not matches(trim(coalesce(nullif($header.well.Y, $header.well.NULL), nullif($header.parameter.Y,
+        $header.well.NULL))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+             or not empty(coalesce($unit.well.Y, $unit.parameter.Y)))
+
+  - id: las.extended.reported_tvd_unit_declared
+    title: A true vertical depth the header reports declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A TVD written in the ~Well or the parameter section, as some files
+      report the run's true vertical depth, declares the unit it is written
+      in. A TVD that is blank, the declared NULL or not a number is not
+      judged; a TVD curve of the log is not a header field and is not judged
+      here.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS) and 5.6
+      (parameter mnemonics are not restricted); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the reported TVD with the unit it is measured in (M or FT).
+    when: >-
+      matches(trim(nullif($header.well.TVD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(nullif($header.parameter.TVD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.well.TVD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or not empty($unit.well.TVD))
+        and (not matches(trim(nullif($header.parameter.TVD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+             or not empty($unit.parameter.TVD))
+
+  - id: las.extended.bit_size_unit_declared
+    title: The bit size declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      BS in the parameter section, the size of the bit that drilled the
+      logged hole, carries its unit (MM, IN) after the period of its line
+      when it holds a number. A size of 8.5 is a hole in inches and 216 one
+      in millimetres, so a size without a unit cannot be read, and a unit
+      written into the value (216 mm) is not a LAS unit. A BS that is blank,
+      the declared NULL or a word is not judged; a curve named BS is
+      another field and is not read here.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (BS .MM, Bit Size) and section 5.2 (UNITS);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the bit size's unit after the period of the BS line, and the size alone as
+      its value.
+    when: matches(trim(nullif($header.parameter.BS, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: not empty($unit.parameter.BS)
+
+  - id: las.extended.casing_size_unit_declared
+    title: The casing size declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      CSGS, the outside diameter of the casing in the hole when the log was
+      run, carries its unit (MM, IN) after the period of its line when it
+      holds a number. A casing of 9.625 is one in inches and of 244.5 one in
+      millimetres, so a size without a unit cannot be read. A CSGS that is
+      blank, the declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGS .MM, Casing Size); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the casing size's unit after the period of the CSGS line, and the size alone
+      as its value.
+    when: matches(trim(nullif($header.CSGS, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: not empty($unit.CSGS)
+
+  - id: las.extended.casing_bottom_units_declared
+    title: The casing bottom depths declare a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      CSGD and CSGL, the depth of the casing shoe as the driller and as the
+      logger measured it, each carry their unit (M, FT) after the period of
+      their line when they hold a number, and a unit QC knows is a length. A
+      depth without a unit cannot be read, and a unit or a range written
+      into the value (0 m - 135 m) is not a LAS depth. A field that is
+      blank, the declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGD .M, Casing Bottom Driller; CSGL .M, Casing Bottom Logger); CWLS
+      LAS 2.0 (update February 2017) section 5.6 example (CSGL .M); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write each casing depth's unit after the period of its line, and the depth alone as
+      its value.
+    when: >-
+      matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or (not empty($unit.CSGD) and (not isUnit($unit.CSGD) or unitDimension($unit.CSGD) = 'length')))
+        and (not matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or (not empty($unit.CSGL) and (not isUnit($unit.CSGL) or unitDimension($unit.CSGL) = 'length')))
+
+  - id: las.extended.casing_weight_unit_declared
+    title: The casing weight declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      CSGW, the weight of the casing for a length of it, carries its unit
+      (KG/M, LB/FT) after the period of its line when it holds a number. The
+      same casing weighs 47 in pounds a foot and 69.9 in kilograms a metre,
+      so a weight without a unit cannot be read. A CSGW that is blank, the
+      declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGW .KG/M, Casing Weight); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the casing weight's unit after the period of the CSGW line, and the weight
+      alone as its value.
+    when: matches(trim(nullif($header.CSGW, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: not empty($unit.CSGW)
+
+  - id: las.extended.test_pressure_units_declared
+    title: The shut-in pressures of the ~Test section declare their unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The pressures a test records at the end of its shut-in periods,
+      written in the ~Test section as ISIP and FSIP (initial and final
+      shut-in), declare their unit (KPAA, PSI, BAR) on their
+      ~Test_Definition line. A pressure without a unit cannot be read. A
+      file without a ~Test section, or whose tests write neither pressure,
+      is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (~Test_Definition ISIP .unit and FSIP .unit) and Appendix I
+      (ISIP .KPAA, FSIP .KPAA); CWLS LAS 3.0 example file (revised 2010),
+      FSIP.KPAA; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the pressure unit after the period of each pressure's definition line.
+    check:
+      kind: column_unit_declared
+      columns: ['$match:^(ISIP|FSIP)$']
+      part: {section: test}
+
+  - id: las.extended.elevation_units_declared
+    title: Every elevation in the header declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The kelly bushing (EKB), drill floor (EDF), ground level (EGL) and
+      casing flange (ECF) elevations, the depth reference's elevation (EREF),
+      the permanent datum's elevation (EPD) and the reference's height above
+      it (APD) each write their unit in the unit slot of their line when they
+      hold a number, so a reader does not have to guess whether 25 is feet
+      or metres. A value with its unit written beside it in the value slot
+      (25 M) has no unit where LAS puts it. A value that is blank, the
+      declared NULL or a word is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB .M, EGL .M) and section 5.2 (UNITS); CWLS
+      LAS 3.0 ~Parameter (APD .Unit, EREF .Unit); EDF, ECF and EPD as files
+      commonly write them; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write each elevation's unit after the dot of its mnemonic, as EKB.M or EKB.FT.
+    when: >-
+      matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.EKB))
+        and (not matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.EDF))
+        and (not matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.EGL))
+        and (not matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.ECF))
+        and (not matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.EREF))
+        and (not matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.EPD))
+        and (not matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?[.]?[0-9]') or not empty($unit.APD))
+
+  - id: las.extended.elevation_units_feet_or_metres
+    title: Every elevation in the header is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      EKB, EDF, EGL, ECF, EREF, EPD and APD, when they hold a number in a unit
+      of length, are in metres or in feet (the international or the US
+      survey foot), however the unit is spelled (M, F, FT). A unit that is
+      not a length is depth_units_are_lengths' to report, and a missing unit
+      elevation_units_declared's. Kept in development: LAS does not restrict
+      the unit of an elevation, so one in another unit of length is sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 examples (EKB .M, EGL
+      .M); CWLS LAS 3.0 ~Parameter (APD, EREF); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write each elevation in metres or feet, the unit the well's surveys are in.
+    when: >-
+      matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      or matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.EKB) = 'length') or unitSymbol($unit.EKB) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.EDF) = 'length') or unitSymbol($unit.EDF) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.EGL) = 'length') or unitSymbol($unit.EGL) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.ECF) = 'length') or unitSymbol($unit.ECF) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.EREF) = 'length') or unitSymbol($unit.EREF) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.EPD) = 'length') or unitSymbol($unit.EPD) in ['m', 'ft', 'ftUS'])
+        and (not matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+         or not (unitDimension($unit.APD) = 'length') or unitSymbol($unit.APD) in ['m', 'ft', 'ftUS'])

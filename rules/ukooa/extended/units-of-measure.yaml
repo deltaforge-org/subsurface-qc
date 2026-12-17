@@ -1,0 +1,80 @@
+# Pack ukooa, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records a UKOOA P1/90 or IOGP P1/11 file carries. They inform rather than
+# judge: each fails as a warning, which marks a file "with warnings" and does
+# not fail a run. A business that wants one to count raises it in its own
+# pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ukooa.extended.grid_unit_declared, severity: error }
+#     - { rule: ukooa.extended.grid_unit_declared, enabled: false }
+pack: ukooa
+formats: [ukooa]
+group: Extended
+subgroup: 'Units of measure'
+status: active
+rules:
+  - id: ukooa.extended.grid_unit_declared
+    title: A P1/90 header declares the unit of its grid coordinates
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      The eastings and northings of every P1/90 position, and the offsets of
+      a type 2 record, are written in the unit the H2000 record declares: its
+      code (1 for metres, 2 for any other unit), its name, and its conversion
+      factor to international metres, a number at the end of the record. A
+      grid coordinate without its unit cannot be read, and every P1/90
+      position has one, so an H2000 record without them, or one that says
+      N/A, declares none.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 1200 to 2000
+      are mandatory for all surveys; definition of units) and header record
+      H2000 (description of grid units, code, unit of measurement and
+      conversion factor to international metres, formats I1, A24, F15.12);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write an H2000 record with the grid unit's code, its name and its length in international metres.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where: >-
+        record = "H2000"
+        and matches(value, '^ *[12] *[^ 0-9].*[0-9]+([.][0-9]*)? *$')
+
+  - id: ukooa.extended.p190_height_unit_named
+    title: A P1/90 header declares the unit of its water depths and heights
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      The water depths and elevations of a P1/90 file are written in the unit
+      the H2001 record declares: its code (1 for metres, 2 for any other
+      unit), its name, and its conversion factor to international metres, a
+      number at the end of the record. Metres and feet differ more than
+      threefold, so a height without its unit cannot be read. N/A, which
+      P1/90 allows in a mandatory record that does not apply, as for a
+      survey that recorded no heights, passes; a blank record, or one
+      without the code, name and factor, declares none.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 1200 to 2000
+      are mandatory for all surveys even if a N/A entry is required;
+      vertical datum, whose units H2001 specifies) and header record H2001
+      (description of height units, code, unit of measurement and conversion
+      factor to international metres); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write an H2001 record with the height unit's code, its name and its length in international metres.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where: >-
+        record = "H2001"
+        and (matches(value, '^ *[12] *[^ 0-9].*[0-9]+([.][0-9]*)? *$')
+        or upper(trim(value)) in ["N/A", "NA", "NOT APPLICABLE"])

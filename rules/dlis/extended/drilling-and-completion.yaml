@@ -1,0 +1,235 @@
+# Pack dlis, group Extended, subgroup Drilling and completion. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.casing_size_in_range, severity: error }
+#     - { rule: dlis.extended.casing_size_in_range, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Drilling and completion'
+status: active
+parameters:
+  min_casing_od_mm:
+    default: 55
+    description: >
+      The smallest outside diameter, in millimetres, a casing size may have
+      before these rules count it. 55 mm is less than half the 114.3 mm
+      (4 1/2 in) of the smallest casing of API Specification 5CT, so a
+      smaller size is most often a size in inches written with a unit of
+      millimetres. A business that logs through tubing narrower than 55 mm
+      and writes its size as the casing size sets it lower.
+  max_casing_od_mm:
+    default: 762
+    description: >
+      The largest outside diameter, in millimetres, a casing size may have
+      before these rules count it. 762 mm is 30 in, the size of the conductor
+      pipe commonly set at the top of a well and half again the 508 mm
+      (20 in) of the largest casing of API Specification 5CT, so a larger
+      size is most often a size in millimetres written with a unit of
+      inches. A business that logs inside 36 in conductors sets it higher.
+  max_bit_size_in:
+    default: 42
+    description: >
+      The largest bit size, in inches, the rules take for a real hole. A
+      42 in hole is drilled for the 36 in conductor at the top of many
+      offshore wells; a larger bit size is most often a size in millimetres
+      written with a unit of inches. A business that drills larger top holes
+      raises it.
+rules:
+  - id: dlis.extended.casing_size_in_range
+    title: The casing size is the outside diameter of a casing string
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The CSIZ parameter, the size of the casing the log was run in or below,
+      taken to millimetres from the unit of length it declares, is from
+      min_casing_od_mm to max_casing_od_mm (55 to 762 mm, about 2 1/8 to 30
+      in, unless a run sets them). A size outside that is most often inches
+      written as millimetres or the other way round. A CSIZ of 0, which says
+      there is no casing, one that is not a number, one of -999.25 (a null
+      value in common use), and one in a unit that is not a length QC knows
+      are not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES and Appendix B, B.27 UNITS
+      (CSIZ, Current Casing Size, as the logging industry writes it and the
+      files' LONG-NAME says); casing sizes of API Specification 5CT; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Check the casing size and its unit.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.CSIZ.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.PARAMETER.CSIZ.VALUES) != 0
+      and unitDimension($unit.PARAMETER.CSIZ.VALUES) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.PARAMETER.CSIZ.VALUES), $unit.PARAMETER.CSIZ.VALUES, 'mm') >= $param.min_casing_od_mm
+        and convert(number($header.PARAMETER.CSIZ.VALUES), $unit.PARAMETER.CSIZ.VALUES, 'mm') <= $param.max_casing_od_mm
+
+  - id: dlis.extended.drilling_channels_declare_units
+    title: Every drilling channel of the frame declares its units
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The drilling channels a frame carries, rate of penetration (ROP, ROP5,
+      ROPA), weight on bit (WOB, WOBA, WOBX), rotary speed (RPM), bit size
+      (BS, BIT, BDIA), torque (TQ, TQA, TQX, TORQ, TORQUE), hook load (HKLD,
+      HKLA, HKLX), standpipe pressure (SPPA), mud flow in and out (MFIA,
+      MFOA), mud density in and out (MDIA, MDOA) and the bit's drilled time
+      and distance (BDTI, BDDI), each declare their UNITS. A rate of
+      penetration of 30 is metres or feet an hour only once the units say;
+      RP66 reads a channel whose UNITS are null as unitless and one without
+      them as of no known unit.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and Appendix B, B.27 UNITS;
+      the channel names are drilling mnemonics as drilling and logging
+      companies write them, which RP66 leaves to the producer's dictionary;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give each drilling channel its UNITS.
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$mnemonic:ROP'
+        - '$mnemonic:WOB'
+        - '$mnemonic:RPM'
+        - '$mnemonic:BS'
+        - '$match:^(ROPA|WOBA|WOBX|BDIA|TQ|TQA|TQX|TORQ|TORQUE|HKLD|HKLA|HKLX|SPPA|MFIA|MFOA|MDIA|MDOA|BDTI|BDDI)$'
+
+  - id: dlis.extended.mud_density_declared
+    title: A run that describes its mud gives the mud's density
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A file whose PARAMETER set gives a property of the mud sample (DFV, its
+      viscosity; DFPH, its pH; DFL, its fluid loss; MSS, its source; RMS,
+      RMFS or RMCS, the resistivity of the mud, its filtrate or its cake)
+      gives DFD, the mud's density, as well: the density is what the
+      borehole corrections of a log are made for. A value of -999.25 (a null
+      value in common use) is none.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (DFD Drilling Fluid
+      Density, DFV, DFPH, DFL, MSS, RMS, RMFS and RMCS, as the logging
+      industry writes them and the files' LONG-NAME says; LAS 2.0 §5 writes
+      DFD, DFV, DFL and DFPH the same way); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give the density of the mud sample as the DFD parameter.
+    when: >-
+      not empty(nullif($header.PARAMETER.DFV.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.DFPH.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.DFL.VALUES, -999.25))
+      or not empty($header.PARAMETER.MSS.VALUES)
+      or not empty(nullif($header.PARAMETER.RMS.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.RMFS.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.RMCS.VALUES, -999.25))
+    check:
+      kind: assert
+      that: not empty(nullif($header.PARAMETER.DFD.VALUES, -999.25))
+
+  - id: dlis.extended.mud_viscosity_declared
+    title: A run that describes its mud gives the mud's viscosity
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A file whose PARAMETER set gives a property of the mud sample (DFD, its
+      density; DFPH, its pH; DFL, its fluid loss; MSS, its source; RMS, RMFS
+      or RMCS, the resistivity of the mud, its filtrate or its cake) gives
+      DFV, the mud's viscosity, as well. A value of -999.25 (a null value in
+      common use) is none.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (DFV Drilling Fluid
+      Viscosity and the mud sample's other parameters, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the viscosity of the mud sample as the DFV parameter.
+    when: >-
+      not empty(nullif($header.PARAMETER.DFD.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.DFPH.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.DFL.VALUES, -999.25))
+      or not empty($header.PARAMETER.MSS.VALUES)
+      or not empty(nullif($header.PARAMETER.RMS.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.RMFS.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.RMCS.VALUES, -999.25))
+    check:
+      kind: assert
+      that: not empty(nullif($header.PARAMETER.DFV.VALUES, -999.25))
+
+  - id: dlis.extended.mud_ph_in_range
+    title: The mud's pH is from 0 to 14
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The DFPH parameter is the pH of the drilling fluid, which for a water
+      solution lies from 0 to 14. A value outside is another property written
+      where the pH belongs. A DFPH that is not a number, or of -999.25 (a null
+      value in common use), is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (DFPH Drilling Fluid PH, as
+      the logging industry writes it and the files' LONG-NAME says; LAS 2.0
+      §5 writes it as Mud pH); the pH scale; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the DFPH parameter.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.DFPH.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        number($header.PARAMETER.DFPH.VALUES) >= 0
+        and number($header.PARAMETER.DFPH.VALUES) <= 14
+
+  - id: dlis.extended.bit_size_positive
+    title: The bit size is greater than zero
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The BS parameter, the diameter of the bit that drilled the logged hole,
+      is more than zero: a hole has a diameter, and a size of zero is a
+      placeholder for one not known. A BS that is not a number, or of
+      -999.25 (a null value in common use), is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (BS, Bit Size, as the
+      logging industry writes it and the files' LONG-NAME says; LAS 2.0 §5
+      writes it the same way); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the bit size of the logged hole, or leave the parameter without a value when it is not known.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.BS.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.PARAMETER.BS.VALUES) > 0
+
+  - id: dlis.extended.bit_size_believable
+    title: The bit size is no larger than the largest hole drilled
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The BS parameter, taken to inches from the unit of length it declares,
+      is at most max_bit_size_in (42 in unless a run sets it). A larger size
+      is most often one in millimetres written with a unit of inches. A BS
+      that is not a number, of -999.25 (a null value in common use), or in a
+      unit that is not a length QC knows, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES and Appendix B, B.27 UNITS
+      (BS, Bit Size, as the logging industry writes it and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the bit size and its unit.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.BS.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.BS.VALUES) = 'length'
+    check:
+      kind: assert
+      that: convert(number($header.PARAMETER.BS.VALUES), $unit.PARAMETER.BS.VALUES, 'in') <= $param.max_bit_size_in

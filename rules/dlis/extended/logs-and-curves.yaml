@@ -1,0 +1,525 @@
+# Pack dlis, group Extended, subgroup Logs and curves. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.frame_spacing_declares_unit, severity: error }
+#     - { rule: dlis.extended.frame_spacing_declares_unit, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Logs and curves'
+status: active
+parameters:
+  max_md:
+    default: 15240
+    description: >
+      The deepest measured depth, along the hole, a depth of the file may
+      have, in metres whatever unit the file writes it in. 15,240 m (50,000
+      ft) is at the limit of the longest extended-reach wells; a deeper value
+      is most often a depth in feet written as metres, or a typing slip. A
+      business whose wells are shorter sets less.
+rules:
+  - id: dlis.extended.frame_spacing_declares_unit
+    title: Every indexed frame's spacing declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The SPACING attribute of a FRAME object that has an index (an
+      INDEX-TYPE), the signed step of the index from one frame to the next,
+      is written with its units when it has a value. A spacing without units
+      cannot be read: 100 is a tenth of a metre in millimetres and fifty
+      seconds in 0.5 ms ticks. RP66 reads an attribute whose units are null
+      as unitless and one without them as of no known unit, and neither is a
+      depth or a time. A frame without an INDEX-TYPE, whose SPACING RP66
+      ignores, is not judged; the index type is read from the INDEX-TYPE
+      written before the SPACING, as RP66 orders a frame's attributes.
+    reference: >
+      API RP66 V1 §5.7.1, FRAME object, INDEX-TYPE and SPACING attributes
+      (Figure 5-8, comments 2 and 4), and Appendix B, B.27 UNITS; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write each frame's SPACING with the units of its index.
+    when: 'not empty($header.FRAME.SPACING)'
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or empty(value) or not empty(unit)
+        or not (previous(attribute) = "INDEX-TYPE" and not empty(previous(`text`))
+                and previous(object_name) = object_name and previous(object_origin) = object_origin
+                and previous(object_copy) = object_copy and previous(logical_file) = logical_file)
+      empty_values: judge
+      where: 'attribute in ["INDEX-TYPE", "SPACING"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_index_range_declares_unit
+    title: Every indexed frame's index range declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The INDEX-MIN and INDEX-MAX attributes of a FRAME object that has an
+      index (an INDEX-TYPE), the least and the greatest index of its frames,
+      are written with their units when they have a value. The index of a
+      log is a depth or a time, and is not readable without its unit. A frame
+      without an INDEX-TYPE is not judged: RP66 makes its INDEX-MIN and
+      INDEX-MAX frame numbers, which have no unit. The index type is read
+      from the INDEX-TYPE written before them, as RP66 orders a frame's
+      attributes; an INDEX-MAX that follows an INDEX-MIN without units is
+      not judged again.
+    reference: >
+      API RP66 V1 §5.7.1, FRAME object, INDEX-TYPE, INDEX-MIN and INDEX-MAX
+      attributes (Figure 5-8, comments 2, 6 and 7), and Appendix B, B.27
+      UNITS; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write each frame's INDEX-MIN and INDEX-MAX with the units of its index.
+    when: 'not empty($header.FRAME.`INDEX-MIN`) or not empty($header.FRAME.`INDEX-MAX`)'
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or empty(value) or not empty(unit)
+        or not (previous(object_name) = object_name and previous(object_origin) = object_origin
+                and previous(object_copy) = object_copy and previous(logical_file) = logical_file
+                and ((previous(attribute) = "INDEX-TYPE" and not empty(previous(`text`)))
+                     or (previous(attribute) = "INDEX-MIN" and not empty(previous(unit)))))
+      empty_values: judge
+      where: 'attribute in ["INDEX-TYPE", "INDEX-MIN", "INDEX-MAX"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_index_within_driller_td
+    title: No depth of the log is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest depth of the frame the file reads by default (its TDEP,
+      DEPT or DEPTH channel), taken to metres from the units the channel
+      declares, is at most the TDD parameter, within td_tolerance. A log runs
+      inside the hole; a reading below its bottom is of another run or
+      another well, or its depths are in another unit. A frame without such a
+      depth channel, a depth in a unit QC does not know as a length, and a TDD
+      that is not a number or is -999.25 (a null value in common use) are not
+      judged.
+      A TDD of no more than min_total_depth (1 m unless a run sets it) is a
+      placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS), §5.6 (frame data) and
+      §5.8.2 (PARAMETER object VALUES; TDD, Total Depth - Driller, as the
+      logging industry writes it and the files' LONG-NAME says); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the depth channel and its units, and TDD.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: assert
+      that: >-
+        $stat.`$match:^(tdep|dept|depth)$`.count = 0
+        or unitDimension(unitOf(`$match:^(tdep|dept|depth)$`)) != 'length'
+        or convert($stat.`$match:^(tdep|dept|depth)$`.max, unitOf(`$match:^(tdep|dept|depth)$`), 'm')
+          <= convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') + $param.td_tolerance
+
+  - id: dlis.extended.frame_base_below_datum
+    title: The deepest index of every depth frame is below the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The INDEX-MAX of a FRAME object indexed by depth (INDEX-TYPE
+      BOREHOLE-DEPTH or VERTICAL-DEPTH) is the base of the log the frame
+      holds. RP66 counts depth from the well reference point, zero there and
+      positive below it, so a log of the borehole has an INDEX-MAX of more
+      than 0. A frame indexed by time or by another quantity, or whose
+      INDEX-MAX declares no unit QC knows as a length, is not judged. The
+      index type is read from the frame's INDEX-TYPE, written before its
+      INDEX-MAX as RP66 orders a frame's attributes.
+    reference: >
+      API RP66 V1 §4.1.8 (borehole and vertical depth from the well reference
+      point) and §5.7.1, FRAME object, INDEX-TYPE and INDEX-MAX (Figure 5-8);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the frame's INDEX-MAX and its unit.
+    when: 'not empty($header.FRAME.`INDEX-MAX`)'
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or not (previous(attribute) = "INDEX-TYPE" and previous(object_name) = object_name
+                and previous(object_origin) = object_origin and previous(object_copy) = object_copy
+                and previous(logical_file) = logical_file
+                and upper(trim(previous(`text`))) in ["BOREHOLE-DEPTH", "VERTICAL-DEPTH"])
+        or empty(value) or unitDimension(unit) != "length"
+        or value > 0
+      empty_values: judge
+      where: 'attribute in ["INDEX-TYPE", "INDEX-MAX"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_top_not_negative
+    title: The shallowest index of every depth frame is not above the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The INDEX-MIN of a FRAME object indexed by depth (INDEX-TYPE
+      BOREHOLE-DEPTH or VERTICAL-DEPTH) is the top of the log the frame
+      holds. RP66 counts depth from the well reference point, zero there and
+      positive below it, so a log of the borehole has an INDEX-MIN of 0 or
+      more; a log may start at the reference itself. A frame indexed by time
+      or by another quantity, or whose INDEX-MIN declares no unit QC knows as
+      a length, is not judged. The index type is read from the frame's
+      INDEX-TYPE, written before its INDEX-MIN as RP66 orders a frame's
+      attributes.
+    reference: >
+      API RP66 V1 §4.1.8 (borehole and vertical depth from the well reference
+      point) and §5.7.1, FRAME object, INDEX-TYPE and INDEX-MIN (Figure 5-8);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the frame's INDEX-MIN and its unit; a negative depth is a sign turned.
+    when: 'not empty($header.FRAME.`INDEX-MIN`)'
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or not (previous(attribute) = "INDEX-TYPE" and previous(object_name) = object_name
+                and previous(object_origin) = object_origin and previous(object_copy) = object_copy
+                and previous(logical_file) = logical_file
+                and upper(trim(previous(`text`))) in ["BOREHOLE-DEPTH", "VERTICAL-DEPTH"])
+        or empty(value) or unitDimension(unit) != "length"
+        or value >= 0
+      empty_values: judge
+      where: 'attribute in ["INDEX-TYPE", "INDEX-MIN"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_index_range_in_order
+    title: No frame's least index is above its greatest
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      A FRAME object that states both INDEX-MIN and INDEX-MAX states the
+      least and the greatest index of all its frames, whichever way the log
+      was recorded, so the least is not above the greatest; they are equal
+      for a frame type of one frame. A range whose least is above its
+      greatest is swapped. The two are compared where INDEX-MAX follows
+      INDEX-MIN of the same frame, as RP66 orders a frame's attributes.
+    reference: >
+      API RP66 V1 §5.7.1, FRAME object, INDEX-MIN and INDEX-MAX attributes
+      (Figure 5-8, comments 6 and 7); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the frame's least index as INDEX-MIN and its greatest as INDEX-MAX.
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-MIN"
+        or previous(attribute) != "INDEX-MIN"
+        or previous(object_name) != object_name
+        or previous(object_origin) != object_origin
+        or previous(object_copy) != object_copy
+        or previous(logical_file) != logical_file
+        or previous(value) <= value
+      where: 'attribute in ["INDEX-MIN", "INDEX-MAX"] and not empty(value)'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_depth_believable
+    title: The deepest index of every frame is within what a well reaches
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      A FRAME object's INDEX-MAX in a unit of length, taken to metres, is at
+      most max_md (15,240 m unless a run sets it). A deeper one is most often
+      a depth in another unit than the one declared. A frame whose INDEX-MAX
+      is in a unit QC does not know as a length is not judged.
+    reference: >
+      API RP66 V1 §5.7.1, FRAME object, INDEX-MAX attribute (Figure 5-8,
+      comment 7), and Appendix B, B.27 UNITS; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check that the frame's INDEX-MAX is in the unit it declares.
+    check:
+      kind: row_assert
+      that: convert(value, unit, 'm') <= $param.max_md
+      where: 'attribute = "INDEX-MAX" and unitDimension(unit) = "length"'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.channel_units_declared
+    title: Every channel of a measured quantity declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A channel whose name QC's mnemonic vocabulary knows as a measured
+      quantity of the formation or the borehole (a depth, a resistivity, a
+      density, a slowness, a gamma ray, a caliper, an inclination or azimuth,
+      a potential, a temperature, a tension, a permeability or a cement bond
+      amplitude) declares its UNITS. RP66 reads a channel whose UNITS are
+      null as unitless and one without them as of no known unit, and none of
+      these is either. A channel QC does not know by its name, a fraction such
+      as a porosity or a saturation, and the photoelectric factor are not
+      judged; the drilling channels, the bit size among them, are
+      drilling_channels_declare_units' to judge.
+    reference: >
+      API RP66 V1 §5.5.1, CHANNEL object, UNITS attribute (Figure 5-7,
+      comment 3), and Appendix B, B.27 UNITS; the channel names are the
+      logging industry's mnemonics, which RP66 leaves to the producer's
+      dictionary; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of each such channel as its UNITS.
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$quantity:depth'
+        - '$quantity:resistivity'
+        - '$quantity:density'
+        - '$quantity:acoustic'
+        - '$mnemonic:CALI'
+        - '$mnemonic:INCL'
+        - '$mnemonic:AZIM'
+        - '$quantity:potential'
+        - '$quantity:temperature'
+        - '$quantity:force'
+        - '$quantity:permeability'
+        - '$quantity:casing_integrity'
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+
+  - id: dlis.extended.axis_coordinates_unit_declared
+    title: The coordinates of every axis of an array channel declare their unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      An array channel, an image or a waveform, is laid out along its AXIS
+      objects, and each AXIS states its COORDINATES: the azimuth, offset or
+      time of each element. Coordinates that hold numbers declare the unit
+      they are in, or the array cannot be placed; coordinates written as
+      words (Near, Far) are not judged. A file with no AXIS set is not judged.
+    reference: >
+      API RP66 V1 §5.3.1, AXIS object, COORDINATES attribute (Figure 5-5,
+      comment 2), and Appendix B, B.27 UNITS; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the unit of each axis's COORDINATES.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: 'attribute = "COORDINATES" and not empty(value)'
+      part: {sets: 'AXIS'}
+
+  - id: dlis.extended.axis_spacing_unit_declared
+    title: The spacing of every axis of an array channel declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      An AXIS object whose elements are evenly spaced states that SPACING,
+      and a spacing that holds a number declares the unit it is in. A file
+      with no AXIS set, or an axis that states no spacing, is not judged.
+    reference: >
+      API RP66 V1 §5.3.1, AXIS object, SPACING attribute (Figure 5-5,
+      comment 3), and Appendix B, B.27 UNITS; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the unit of each axis's SPACING.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: 'attribute = "SPACING" and not empty(value)'
+      part: {sets: 'AXIS'}
+
+  - id: dlis.extended.log_interval_both_ends
+    title: The top and the bottom of the logged interval are given together
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A file whose PARAMETER set gives TLI, the top of the interval logged, a
+      value gives BLI, its bottom, as well, and the other way round. One end
+      alone says where a log starts or stops but not what it covers. A value
+      of -999.25 (a null value in common use) is none.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (TLI Top Log Interval and
+      BLI Bottom Log Interval, as the logging industry writes them and the
+      files' LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give both TLI and BLI, or neither.
+    when: >-
+      not empty(nullif($header.PARAMETER.TLI.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.BLI.VALUES, -999.25))
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.PARAMETER.TLI.VALUES, -999.25))
+        and not empty(nullif($header.PARAMETER.BLI.VALUES, -999.25))
+
+  - id: dlis.extended.log_interval_top_above_base
+    title: The top of the logged interval is not below its bottom
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      TLI is at most BLI, both taken to metres from the units of length they
+      declare, or compared as written when neither declares a unit. A run
+      logged at one depth has its top at its bottom. A parameter that is not
+      a number, of -999.25 (a null value in common use), or in a unit QC does
+      not know as a length, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TLI Top Log Interval and BLI Bottom Log Interval, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TLI and BLI; the two are easily swapped.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and ((unitDimension($unit.PARAMETER.TLI.VALUES) = 'length' and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length')
+           or (empty($unit.PARAMETER.TLI.VALUES) and empty($unit.PARAMETER.BLI.VALUES)))
+    check:
+      kind: assert
+      that: >-
+        (unitDimension($unit.PARAMETER.TLI.VALUES) = 'length' and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length'
+         and convert(number($header.PARAMETER.TLI.VALUES), $unit.PARAMETER.TLI.VALUES, 'm')
+             <= convert(number($header.PARAMETER.BLI.VALUES), $unit.PARAMETER.BLI.VALUES, 'm'))
+        or (empty($unit.PARAMETER.TLI.VALUES) and empty($unit.PARAMETER.BLI.VALUES)
+            and number($header.PARAMETER.TLI.VALUES) <= number($header.PARAMETER.BLI.VALUES))
+
+  - id: dlis.extended.log_interval_below_reference
+    title: The logged interval is below the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      TLI and BLI are measured depths, counted down the hole from the depth
+      reference, zero there and positive below it: the top is 0 or more (a
+      run logged from the reference itself starts at 0) and the bottom more
+      than 0. A parameter that is not a number, or of -999.25 (a null value
+      in common use), is not judged.
+    reference: >
+      API RP66 V1 §4.1.8 (borehole depth from the well reference point) and
+      §5.8.2, PARAMETER object VALUES (TLI Top Log Interval and BLI Bottom
+      Log Interval, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check TLI and BLI and their sign.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(text(nullif($header.PARAMETER.TLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or number($header.PARAMETER.TLI.VALUES) >= 0)
+        and (not matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+             or number($header.PARAMETER.BLI.VALUES) > 0)
+
+  - id: dlis.extended.log_interval_within_reach
+    title: The logged interval is at depths a well can reach
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      TLI and BLI, each taken to metres from the unit of length it declares,
+      are at most max_md (15,240 m unless a run sets it). A deeper value is
+      most often a depth in feet declared as metres, or a value of another
+      parameter. A parameter that is not a number, of -999.25 (a null value
+      in common use), or in a unit QC does not know as a length, is not
+      judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TLI Top Log Interval and BLI Bottom Log Interval, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TLI and BLI and the unit they are declared in.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.TLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.TLI.VALUES) = 'length')
+      or (matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.TLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.TLI.VALUES) = 'length')
+         or convert(number($header.PARAMETER.TLI.VALUES), $unit.PARAMETER.TLI.VALUES, 'm') <= $param.max_md)
+        and (not (matches(trim(text(nullif($header.PARAMETER.BLI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length')
+             or convert(number($header.PARAMETER.BLI.VALUES), $unit.PARAMETER.BLI.VALUES, 'm') <= $param.max_md)
+
+  - id: dlis.extended.resistivity_log_gives_mud_resistivity
+    title: A file with a resistivity channel gives the resistivity of the mud
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A resistivity channel logged in a water-based mud is read against that
+      mud, so a file whose DFT parameter names a water-based mud (water,
+      brine, KCl, gel, polymer and no oil, synthetic or emulsion) and whose
+      CHANNEL set declares a channel in a unit of resistivity (ohm.m) gives
+      the resistivity of the mud sample as the RMS parameter, or a channel of
+      the mud's own resistivity (MRES, RMUD, BHRM). A file in an oil-based or
+      synthetic mud, whose resistivity cannot be measured, or that names no
+      mud, is not judged; nor is a channel of the mud's or the filtrate's own
+      resistivity (RM, RMS, RMF, RMFS, MRES, RMUD, BHRM), which is not a log
+      of the rock. A channel in a unit QC does not know is not judged, and a
+      value of -999.25 (a null value in common use) is none. Each resistivity
+      channel without it is listed.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.8.2 (PARAMETER object
+      VALUES; DFT Drilling Fluid Type and RMS Resistivity of Mud Sample, as
+      the logging industry writes them and the files' LONG-NAME says);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give the resistivity of the mud sample, and the temperature it was measured at, as the RMS and MST parameters.
+    when: >-
+      matches($header.PARAMETER.DFT.VALUES, '(?i)(WATER|WBM|GEL|KCL|BRINE|FRESH|SALT|BENTONITE|LIGNO|POLYMER|SPUD)')
+      and not matches($header.PARAMETER.DFT.VALUES, '(?i)(OIL|OBM|SYNTH|SBM|INVERT|EMULSION|DIESEL|ESTER|OLEFIN|PARAFFIN|AIR|FOAM|MIST|NON.?AQUEOUS|NAF)')
+    check:
+      kind: row_assert
+      that: >-
+        not empty(nullif($header.PARAMETER.RMS.VALUES, -999.25))
+        or not empty($header.CHANNEL.MRES.UNITS) or not empty($header.CHANNEL.RMUD.UNITS)
+        or not empty($header.CHANNEL.BHRM.UNITS)
+        or upper(trim(object_name)) in ['RM', 'RMS', 'RMF', 'RMFS', 'MRES', 'RMUD', 'BHRM']
+      where: upper(attribute) = 'UNITS' and unitDimension(`text`) = 'resistivity'
+      part: {sets: CHANNEL}
+
+  - id: dlis.extended.resistivity_log_gives_mud_filtrate_resistivity
+    title: A file with a resistivity channel gives the resistivity of the mud filtrate
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The invaded zone a shallow resistivity channel reads is filled with mud
+      filtrate, so a file whose DFT parameter names a water-based mud (water,
+      brine, KCl, gel, polymer and no oil, synthetic or emulsion) and whose
+      CHANNEL set declares a channel in a unit of resistivity (ohm.m) gives
+      the resistivity of the mud filtrate as the RMFS parameter. A file in an
+      oil-based or synthetic mud, or that names no mud, is not judged; nor is
+      a channel of the mud's or the filtrate's own resistivity (RM, RMS, RMF,
+      RMFS, MRES, RMUD, BHRM), which is not a log of the rock. A channel in a
+      unit QC does not know is not judged, and a value of -999.25 (a null
+      value in common use) is none. Each resistivity channel without it is
+      listed.
+    reference: >
+      API RP66 V1 §5.5.1 (CHANNEL object, UNITS) and §5.8.2 (PARAMETER object
+      VALUES; DFT Drilling Fluid Type and RMFS Resistivity of Mud Filtrate
+      Sample, as the logging industry writes them and the files' LONG-NAME
+      says); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Give the resistivity of the mud filtrate, and the temperature it was measured at, as the RMFS and MFST parameters.
+    when: >-
+      matches($header.PARAMETER.DFT.VALUES, '(?i)(WATER|WBM|GEL|KCL|BRINE|FRESH|SALT|BENTONITE|LIGNO|POLYMER|SPUD)')
+      and not matches($header.PARAMETER.DFT.VALUES, '(?i)(OIL|OBM|SYNTH|SBM|INVERT|EMULSION|DIESEL|ESTER|OLEFIN|PARAFFIN|AIR|FOAM|MIST|NON.?AQUEOUS|NAF)')
+    check:
+      kind: row_assert
+      that: >-
+        not empty(nullif($header.PARAMETER.RMFS.VALUES, -999.25))
+        or upper(trim(object_name)) in ['RM', 'RMS', 'RMF', 'RMFS', 'MRES', 'RMUD', 'BHRM']
+      where: upper(attribute) = 'UNITS' and unitDimension(`text`) = 'resistivity'
+      part: {sets: CHANNEL}

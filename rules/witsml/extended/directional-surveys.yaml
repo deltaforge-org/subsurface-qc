@@ -1,0 +1,75 @@
+# Pack witsml, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.inclination_in_range, severity: error }
+#     - { rule: witsml.extended.inclination_in_range, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Directional surveys'
+status: active
+rules:
+  - id: witsml.extended.inclination_in_range
+    title: Every inclination of the log is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An inclination curve of a log (INCL, DEVI, INC or HDEV) whose unit is
+      degrees, however it is spelled (dega, deg, degree), reads from 0 for a
+      vertical hole to 90 for a horizontal one, and never outside 0 to 180:
+      an inclination is the angle between the borehole and the vertical. A
+      curve in another unit is not judged; a value equal to the log's or the
+      curve's null value, or -999.25 (a null value in common use), is no
+      value.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit, cs_logData.xsd data, grp_log.xsd nullValue (1.4.1.1
+      schema; its unit dictionary writes the degree of angle dega); the curve mnemonics are the logging
+      industry's; borehole geometry; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the inclination curve and its unit.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:INCL` != -999.25"
+      part: {log_data: 'true'}
+
+  - id: witsml.extended.azimuth_in_range
+    title: Every azimuth of the log is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An azimuth curve of a log (AZIM, AZI, HAZI or DAZI) whose unit is
+      degrees, however it is spelled (dega, deg, degree), reads from 0 to
+      360: an azimuth is the direction of the borehole measured clockwise
+      from north. A curve in another unit is not judged; a value equal to the
+      log's or the curve's null value, or -999.25 (a null value in common
+      use), is no value.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit, cs_logData.xsd data, grp_log.xsd nullValue (1.4.1.1
+      schema; its unit dictionary writes the degree of angle dega); the curve mnemonics are the logging
+      industry's; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the azimuth curve and its unit; a negative azimuth is written plus 360.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:AZIM']
+      min: 0
+      max: 360
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:AZIM` != -999.25"
+      part: {log_data: 'true'}

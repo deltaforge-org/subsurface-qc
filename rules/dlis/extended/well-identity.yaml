@@ -1,0 +1,101 @@
+# Pack dlis, group Extended, subgroup Well identity. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.uwi_survey_digit, severity: error }
+#     - { rule: dlis.extended.uwi_survey_digit, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Well identity'
+status: active
+parameters:
+  well_name_pattern:
+    default: '^[^\x00-\x1F\x7F\x{FFFD}]+$'
+    description: >
+      The regular expression a well name (WELL-NAME) must match as a whole.
+      The default refuses only control characters and the Unicode
+      replacement character, which no well name holds and which come from a
+      name written in one encoding and read in another. A business with a
+      naming convention writes its own pattern here.
+rules:
+  - id: dlis.extended.uwi_survey_digit
+    title: A Canadian UWI begins with the digit of its land survey system
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      A Canadian unique well identifier in the ORIGIN object's WELL-ID opens
+      with the digit of the survey system its location is written in: 1 for
+      the Dominion Land Survey (100/06-12-045-25W4/00) and 2 for the National
+      Topographic System (200/A-001-B/094-A-16/00). A WELL-ID laid out as
+      neither is not judged.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, WELL-ID attribute (Figure 5-3,
+      comment 13: a codified identifier of the well); the Canadian unique
+      well identifier, whose first character is the survey system code (1
+      Dominion Land Survey, 2 National Topographic System), as the Alberta
+      Energy Regulator's UWI description and the BC Energy Regulator's UWI
+      format give it; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the WELL-ID's first digit against the survey its location is written in.
+    when: >-
+      matches($header.ORIGIN.`WELL-ID`, '(?i)^\\s*\\d[0-9A-Z]{2}/?\\d{2}-?\\d{2}-?\\d{3}-?\\d{2}\\s*W\\s*\\d/?[0-9A-Z]{1,2}\\s*$')
+      or matches($header.ORIGIN.`WELL-ID`, '(?i)^\\s*\\d[0-9A-Z]{2}/?[A-D]-?\\d{3}-?[A-L]/?\\d{3}-?[A-P]-?\\d{2}/?[0-9A-Z]{1,2}\\s*$')
+    check:
+      kind: assert
+      that: >-
+        matches($header.ORIGIN.`WELL-ID`, '(?i)^\\s*1[0-9A-Z]{2}/?\\d{2}-?\\d{2}-?\\d{3}-?\\d{2}\\s*W\\s*\\d/?[0-9A-Z]{1,2}\\s*$')
+        or matches($header.ORIGIN.`WELL-ID`, '(?i)^\\s*2[0-9A-Z]{2}/?[A-D]-?\\d{3}-?[A-L]/?\\d{3}-?[A-P]-?\\d{2}/?[0-9A-Z]{1,2}\\s*$')
+
+  - id: dlis.extended.well_name_characters
+    title: The well name holds no control or unreadable character
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Every WELL-NAME the file gives, in its ORIGIN objects or its V2
+      DLIS-CONTEXT object, matches well_name_pattern. By default that refuses
+      a control character and the replacement character a reader puts where
+      bytes were not text, so a name that will not match the same well in
+      another file is found.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, WELL-NAME attribute (Figure 5-3,
+      comment 14, representation code ASCII); RP66 V2 Part 8 §9.4,
+      DLIS-CONTEXT, WELL-NAME (Table 4), the context the ORIGIN refers to;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the well name in plain characters.
+    check:
+      kind: header_field_matches
+      field: {name: WELL-NAME}
+      pattern: '${well_name_pattern}'
+
+  - id: dlis.extended.well_name_not_placeholder
+    title: The well name is a name, not a word for unknown
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The WELL-NAME of the ORIGIN (or of the V2 DLIS-CONTEXT object) is not
+      UNKNOWN, UNKN, UNK, N/A, NONE, TBD, TBA, NULL, a dash or a question
+      mark. Those are written where the name was not known, and a file under
+      one of them cannot be matched to its well.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, WELL-NAME attribute (Figure 5-3,
+      comment 14: the name of the well); RP66 V2 Part 8 §9.4, DLIS-CONTEXT,
+      WELL-NAME (Table 4); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the well's name as the operator or the regulator gives it.
+    when: not empty(coalesce($header.ORIGIN.`WELL-NAME`, $header.`DLIS-CONTEXT`.`WELL-NAME`))
+    check:
+      kind: assert
+      that: >-
+        upper(trim(coalesce($header.ORIGIN.`WELL-NAME`, $header.`DLIS-CONTEXT`.`WELL-NAME`)))
+        not in ['UNKNOWN', 'UNKN', 'UNK', 'N/A', 'NONE', 'TBD', 'TBA', 'NULL', '-', '?']

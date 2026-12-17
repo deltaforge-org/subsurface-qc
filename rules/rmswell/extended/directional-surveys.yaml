@@ -1,0 +1,221 @@
+# Pack rmswell, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a RMS well file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: rmswell.extended.inclination_in_range, severity: error }
+#     - { rule: rmswell.extended.inclination_in_range, enabled: false }
+pack: rmswell
+formats: [rmswell]
+group: Extended
+subgroup: 'Directional surveys'
+status: active
+parameters:
+  max_dogleg_severity:
+    default: 12
+    description: >
+      The sharpest bend the well path is held to, in degrees per 100 ft
+      (30.48 units of measured depth): 12 is the practical limit of
+      conventional drilling and casing. A business that drills medium or
+      short radius wells sets it higher.
+  inclination_tolerance:
+    default: 0.5
+    description: >
+      How far, in degrees, two inclination readings may differ beyond what
+      the dogleg limit allows: an inclination is read to a few tenths of a
+      degree, so two readings of a straight hole close together may differ by
+      that much.
+  max_md:
+    default: 15240
+    description: >
+      The deepest measured depth, along the hole, a depth of the file may
+      have, in metres whatever unit the file writes it in. 15,240 m (50,000
+      ft) is at the limit of the longest extended-reach wells; a deeper value
+      is most often a depth in feet written as metres, or a typing slip. A
+      business whose wells are shorter sets less. The RMS well format records
+      no unit, so the bound is applied in its looser reading, as feet
+      (max_md / 0.3048).
+  max_horizontal_offset:
+    default: 15240
+    description: >
+      The farthest a station or a reading may lie from the well's origin
+      sideways (east, west, north, south or along the vertical section
+      plane), in metres.
+rules:
+  - id: rmswell.extended.inclination_in_range
+    title: Every inclination of the well path is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An inclination log (Incl, INCL, DEVI, INC or HDEV) reads from 0 for a
+      vertical hole to 90 for a horizontal one, and never outside 0 to 180:
+      an inclination is the angle between the borehole and the vertical. The
+      format records no unit; a log in radians also stays within the range,
+      so no correct log is failed. A sample of -999, the format's undefined
+      value, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as its reference reader and writer,
+      xtgeo, reads it (io/_welldata/_fformats/_rms_ascii.py: log lines, and
+      RMS_ASCII_UNDEF = -999.0, the undefined value);
+      borehole geometry; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the inclination log; an undefined sample is written as -999.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      where: "`$mnemonic:INCL` != -999"
+
+  - id: rmswell.extended.azimuth_in_range
+    title: Every azimuth of the well path is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An azimuth log (Az, AZIM, AZI, HAZI or DAZI) reads from 0 to 360: an
+      azimuth is the direction of the borehole measured clockwise from north.
+      A sample of -999, the format's undefined value, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py: log lines, and RMS_ASCII_UNDEF =
+      -999.0, the undefined value); borehole geometry; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the azimuth log; a negative azimuth is written plus 360.
+    check:
+      kind: value_range
+      columns: ['$match:^(AZ|AZIM|AZI|HAZI|DAZI)$']
+      min: 0
+      max: 360
+      where: "`$match:^(AZ|AZIM|AZI|HAZI|DAZI)$` != -999"
+
+  - id: rmswell.extended.inclination_steps_within_dogleg_limit
+    title: The inclination changes between samples no faster than the dogleg limit allows
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      From one sample of the well path to the next, the inclination log
+      changes by at most max_dogleg_severity degrees per 30.48 units of
+      measured depth (100 ft when the depths are in metres), give or take
+      inclination_tolerance for the accuracy of a reading. The change of
+      inclination alone is never more than the whole bend, so a path that
+      keeps to the dogleg limit keeps to this; a jump is two paths merged.
+      Depths in feet are held more loosely, never more tightly. A file of
+      several wells starts each well afresh, and a sample whose inclination
+      or MD is -999, the format's undefined value, is passed over.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), log
+      lines (MD and an inclination log); the dogleg of a well path; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Check where the inclination jumps; the path may join two wellbores.
+    check:
+      kind: row_assert
+      that: >-
+        well_name != previous(well_name)
+        or abs(`$mnemonic:INCL` - previous(`$mnemonic:INCL`))
+           <= $param.max_dogleg_severity * abs(MD - previous(MD)) / 30.48 + $param.inclination_tolerance
+      where: "`$mnemonic:INCL` != -999 and MD != -999"
+
+  - id: rmswell.extended.measured_depth_increases
+    title: The measured depth grows from each sample of a well to the next
+    severity: warning
+    category: data
+    dimension: uniqueness
+    description: >
+      Along each well of the file, the MD log is greater on every sample than
+      on the one before, so no two samples of a well share a measured depth:
+      the samples of a well are written in order along it. A file of several
+      wells starts each well afresh, and a sample whose MD is -999, the
+      format's undefined value, is passed over.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py),
+      sample lines in order along the well; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Remove repeated samples, and write the samples of each well in order of measured depth.
+    check:
+      kind: row_assert
+      that: MD > previous(MD) or well_name != previous(well_name)
+      where: MD != -999
+
+  - id: rmswell.extended.measured_depths_within_reach
+    title: Every measured depth is between 0 and the deepest a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The MD log reads from 0 to max_md (15,240 m unless a run sets it) on
+      every sample. The format records no unit, so the bound is applied as
+      its value in feet (max_md / 0.3048, 50,000), the looser reading: a
+      measured depth above the kelly bushing, or deeper than any well in
+      feet or in metres, is a value of another log. A sample of -999, the
+      format's undefined value, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py: log lines, and RMS_ASCII_UNDEF =
+      -999.0, the undefined value); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check the MD log.
+    check:
+      kind: row_assert
+      that: MD >= 0 and MD <= $param.max_md / 0.3048
+      where: MD != -999
+
+  - id: rmswell.extended.east_offset_within_reach
+    title: No sample lies farther east or west of the well head than the reach allowed
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The easting of every sample (x_utme) is within max_horizontal_offset
+      (15,240 m unless a run sets it) of the easting of its well head
+      (well_x). The format records no unit, so the bound is applied as its
+      value in feet (max_horizontal_offset / 0.3048, 50,000), the looser
+      reading. A sample far from its well head is a sample of another well,
+      or of another coordinate system. A coordinate of -999, the format's
+      undefined value, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py: the well head line, name, X, Y
+      and an optional RKB, read from the right, and the sample coordinates
+      X_UTME, Y_UTMN; RMS_ASCII_UNDEF = -999.0 is undefined); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the coordinates of the samples against the well head.
+    check:
+      kind: row_assert
+      that: abs(x_utme - well_x) <= $param.max_horizontal_offset / 0.3048
+      where: x_utme != -999
+
+  - id: rmswell.extended.north_offset_within_reach
+    title: No sample lies farther north or south of the well head than the reach allowed
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The northing of every sample (y_utmn) is within max_horizontal_offset
+      (15,240 m unless a run sets it) of the northing of its well head
+      (well_y). The format records no unit, so the bound is applied as its
+      value in feet (max_horizontal_offset / 0.3048, 50,000), the looser
+      reading. A sample far from its well head is a sample of another well,
+      or of another coordinate system. A coordinate of -999, the format's
+      undefined value, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py: the well head line, name, X, Y
+      and an optional RKB, read from the right, and the sample coordinates
+      X_UTME, Y_UTMN; RMS_ASCII_UNDEF = -999.0 is undefined); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the coordinates of the samples against the well head.
+    check:
+      kind: row_assert
+      that: abs(y_utmn - well_y) <= $param.max_horizontal_offset / 0.3048
+      where: y_utmn != -999

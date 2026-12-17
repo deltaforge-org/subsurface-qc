@@ -1,30 +1,21 @@
-# Pack bingrid, group Extended. The pack's title and description are in 1-format.yaml.
+# Pack bingrid, group Extended, subgroup Bin grids. The pack's title and
+# description are in its first file.
 #
-# Extended rules on a seismic bin grid: that its positions are where its own
-# definition puts them, that the definition is whole and sound, and that its
-# latitudes and longitudes are on the earth. The definition is the coordinate
-# transformation of EPSG method 9666 or 1049 the header gives in its HC,1,8
-# records; where it puts a bin is computed by the formulas of EPSG Guidance
-# Note 7-2, from each parameter read in the unit the header defines for it.
-# The positions are the B6 nodes, the M6 perimeter points and the HC,1,9,0
-# example point conversions, which P6/11 has for exactly this check. They are
-# inspired by the data-quality rules of industry standards such as PPDM,
-# which are written for a database of seismic records; here they are written
-# anew, in our own words, over the records a P6/11 file carries.
-#
-# They inform rather than judge: each fails as a warning, which marks a file
-# "with warnings" and does not fail a run (the command line fails one at
-# error and above unless --fail-on says otherwise). A business that wants one
-# of them to count raises it in its own pack, or turns it off:
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and survey
+# records; here they are written anew, in our own words, over the records an
+# IOGP P6/11 bin grid file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
 #
 #   overrides:
 #     - { rule: bingrid.extended.positions_where_defined, severity: error }
-#     - { rule: bingrid.extended.scale_factor_near_one, enabled: false }
-#     - { parameter: position_tolerance, value: 0.05 }
+#     - { rule: bingrid.extended.positions_where_defined, enabled: false }
 pack: bingrid
 formats: [bingrid]
-group: 'Extended'
-subgroup: 'P6/11 bin grid'
+group: Extended
+subgroup: 'Bin grids'
+status: active
 parameters:
   position_tolerance:
     default: 0.1
@@ -37,9 +28,13 @@ parameters:
     default: 0.01
     description: >
       How far the scale factor of a bin grid may be from 1 before the extended
-      rules count it: a map projection's point scale factor is within a few
-      parts in ten thousand of 1 where surveys are shot on it.
-status: active
+      rules count it. The scale factor is the map projection's point scale
+      factor at the bin grid origin, or 1 where the survey was acquired on
+      the map grid; on the transverse Mercator and conformal conic grids
+      surveys are shot on it is within a few parts in a thousand of 1 across
+      their zones. A survey on a grid whose scale factor at the origin lies
+      further from 1, such as a Mercator grid far from its standard parallel,
+      sets a wider tolerance.
 rules:
   - id: bingrid.extended.positions_where_defined
     title: Every position is where the bin grid definition puts it
@@ -69,7 +64,7 @@ rules:
       that: >
         abs(easting - defined_easting) <= $param.position_tolerance and
         abs(northing - defined_northing) <= $param.position_tolerance
-      part: { defined_positions: 'true' }
+      part: {defined_positions: 'true'}
 
   - id: bingrid.extended.definition_places_the_positions
     title: The header defines how the file's positions sit on the map
@@ -94,7 +89,7 @@ rules:
       that: >
         $stat.bin_i.count = 0 or $stat.easting.count = 0 or
         $stat.defined_easting.count > 0
-      part: { defined_positions: 'true' }
+      part: {defined_positions: 'true'}
 
   - id: bingrid.extended.definition_complete
     title: The bin grid definition gives each of its parameters once
@@ -125,7 +120,7 @@ rules:
         - increment_i
         - increment_j
       max: 0
-      part: { bin_grid: 'true' }
+      part: {bin_grid: 'true'}
 
   - id: bingrid.extended.bin_widths_positive
     title: The bin grid's bins have a width on both axes
@@ -140,7 +135,7 @@ rules:
     check:
       kind: row_assert
       that: bin_width_i > 0 and bin_width_j > 0
-      part: { bin_grid: 'true' }
+      part: {bin_grid: 'true'}
 
   - id: bingrid.extended.increments_not_zero
     title: The bin grid's node numbers change from one node to the next
@@ -158,7 +153,7 @@ rules:
     check:
       kind: row_assert
       that: increment_i != 0 and increment_j != 0
-      part: { bin_grid: 'true' }
+      part: {bin_grid: 'true'}
 
   - id: bingrid.extended.bearing_within_a_turn
     title: The bearing of the bin grid's J-axis is less than a full turn
@@ -177,7 +172,7 @@ rules:
       kind: row_assert
       that: abs(convert(j_axis_bearing, j_axis_bearing_unit, 'deg')) < 360
       where: unitDimension(j_axis_bearing_unit) = 'angle'
-      part: { bin_grid: 'true' }
+      part: {bin_grid: 'true'}
 
   - id: bingrid.extended.scale_factor_near_one
     title: The bin grid's scale factor is close to 1
@@ -186,60 +181,74 @@ rules:
     dimension: validity
     description: >
       The scale factor of the bin grid, the map projection's point scale
-      factor at the grid's origin, is within scale_factor_tolerance of 1. A
-      scale factor far from it is most often written in another unit, such as
-      parts per million under unity, or is the scale difference instead.
+      factor at the grid's origin (or 1 where the survey was acquired on the
+      map grid), is within scale_factor_tolerance of 1 (0.01 unless a run
+      sets it). A scale factor far from it is most often written in another
+      unit, such as parts per million under unity, or is the scale difference
+      instead. A scale factor in a unit that is not a ratio QC knows is not
+      judged.
     reference: >
-      IOGP P6/11, record HC,1,8,4, EPSG parameter 8737; inspired by the
-      data-quality rules of industry standards such as PPDM
+      IOGP P6/11 (report 483-6, November 2012), record HC,1,8,4, EPSG
+      parameter 8737; EPSG Guidance Note 7-2, section 4.8 (scale factor of
+      bin grid, the point scale factor k); inspired by the data-quality rules
+      of industry standards such as PPDM
     remediation: Write the point scale factor as a ratio, in unity.
     check:
       kind: row_assert
       that: abs(convert(scale_factor, scale_factor_unit, 'unity') - 1) <= $param.scale_factor_tolerance
       where: unitDimension(scale_factor_unit) = 'ratio'
-      part: { bin_grid: 'true' }
+      part: {bin_grid: 'true'}
 
-  - id: bingrid.extended.latitude_in_range
-    title: Every latitude is from -90 to 90 degrees
+  - id: bingrid.extended.operation_parameters_declare_units
+    title: Every map projection and transformation parameter names its unit
     severity: warning
-    category: data
-    dimension: validity
-    description: A position given in a geographic system has a latitude from -90 to 90 degrees.
-    reference: >
-      IOGP P6/11, B6 and M6 records, the geographic position slot; inspired
-      by the data-quality rules of industry standards such as PPDM
-    remediation: Check the latitude, and that it is not the longitude.
-    check:
-      kind: row_assert
-      that: latitude >= -90 and latitude <= 90
-
-  - id: bingrid.extended.longitude_in_range
-    title: Every longitude is from -180 to 180 degrees
-    severity: warning
-    category: data
-    dimension: validity
-    description: A position given in a geographic system has a longitude from -180 to 180 degrees.
-    reference: >
-      IOGP P6/11, B6 and M6 records, the geographic position slot; inspired
-      by the data-quality rules of industry standards such as PPDM
-    remediation: Check the longitude, and that it is not the latitude.
-    check:
-      kind: row_assert
-      that: longitude >= -180 and longitude <= 180
-
-  - id: bingrid.extended.latitude_with_longitude
-    title: Every latitude has its longitude and every longitude its latitude
-    severity: warning
-    category: data
+    category: header
     dimension: completeness
     description: >
-      A position given in a geographic system has both its latitude and its
-      longitude, or neither.
+      Each parameter of a map projection (HC,1,5,2) and of a coordinate
+      transformation (HC,1,8,4), the bin grid's own definition among them,
+      gives after its value (field 8) the code of the unit of measure the
+      value is in (field 9), a unit the HC,1,1,0 records define. A false
+      easting, an origin or a bearing without its unit cannot be applied. A
+      parameter whose value is not written as a number is not judged.
     reference: >
-      IOGP P6/11, B6 and M6 records, the geographic position slot; inspired
-      by the data-quality rules of industry standards such as PPDM
-    remediation: Give the missing coordinate of the position.
+      IOGP P6/11 (report 483-6, November 2012), records HC,1,5,2 (projection
+      parameter details) and HC,1,8,4 (transformation parameter details),
+      fields 8 parameter value and 9 unit code; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each parameter record the code and name of its value's unit of measure.
     check:
       kind: row_assert
-      that: (empty(latitude) and empty(longitude)) or (not empty(latitude) and not empty(longitude))
+      part: {records: 'true'}
+      that: "matches(value, '^[^,]*,[^,]*,[^,]*, *[0-9]+ *(,|$)')"
+      where: >-
+        record in ["HC,1,5,2", "HC,1,8,4"]
+        and matches(value, '^[^,]*,[^,]*, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *(,|$)')
+
+  - id: bingrid.extended.bin_widths_have_units
+    title: The bin widths on both axes are given with a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A bin grid definition that gives the bin width on the I-axis or on the
+      J-axis (EPSG parameters 8738 and 8739) gives it with a unit, and a unit
+      QC knows is a unit of length. A width without its unit, or in a unit
+      that is not a length, makes every bin's size on the ground unknown. A
+      unit the header defines that QC does not know is not judged for what it
+      measures.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,1,8,4, fields 8 and
+      9 of the bin width parameters (EPSG parameters 8738 and 8739), with the
+      units of the HC,1,1,0 records; EPSG Guidance Note 7-2, section 4.8;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give each bin width with the code of a unit of length the HC,1,1,0 records define.
+    check:
+      kind: row_assert
+      part: {bin_grid: 'true'}
       empty_values: judge
+      that: >-
+        (empty(bin_width_i) or (not empty(bin_width_i_unit)
+        and (not isUnit(bin_width_i_unit) or unitDimension(bin_width_i_unit) = 'length')))
+        and (empty(bin_width_j) or (not empty(bin_width_j_unit)
+        and (not isUnit(bin_width_j_unit) or unitDimension(bin_width_j_unit) = 'length')))

@@ -1,0 +1,57 @@
+# Pack witsml, group Extended, subgroup Logs and curves. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.curve_units_declared, severity: error }
+#     - { rule: witsml.extended.curve_units_declared, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Logs and curves'
+status: active
+rules:
+  - id: witsml.extended.curve_units_declared
+    title: Every curve of a measured quantity declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A curve of a log whose mnemonic is one QC's mnemonic vocabulary knows as
+      a measured quantity of the formation or the borehole (a depth, a
+      resistivity, a density, a slowness, a gamma ray, a caliper, an
+      inclination or azimuth, a potential, a temperature, a tension, a
+      permeability or a cement bond amplitude) declares its unit of measure
+      in its curve definition. Each log of a document is held to its own
+      curve definitions, so two logs that write one mnemonic in two units are
+      each judged by their own. A curve QC does not know by its mnemonic, a
+      fraction such as a porosity or a saturation, and the photoelectric
+      factor are not judged; the drilling curves, the bit size among them,
+      are drilling_curves_declare_units' to judge. Every value of a curve
+      without a unit is counted. A document whose logs the log values part
+      does not hold is not judged.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit ("unit of measurement of the data values"), 1.4.1.1
+      schema; the curve mnemonics are the logging industry's;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write each such curve's unit of measure in its curve definition.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        (not empty(value) or not empty(text_value))
+        and upper(trim(mnemonic)) in ["DEPT", "DEPTH", "MD", "DMEA", "TVD", "TVDSS", "TVDBGL",
+        "GR", "GRD", "SGR", "CGR", "SP", "CALI", "CAL", "CALS",
+        "INCL", "DEVI", "INC", "HDEV", "AZIM", "AZI", "HAZI", "DAZI",
+        "RHOB", "DEN", "RHOZ", "DRHO", "HDRA", "DT", "DTC", "AC", "DT4P", "DTS", "DT4S",
+        "RT", "RESD", "RD", "RDEP", "RMED", "RSHA", "ILD", "ILM", "LLD", "LLS", "MSFL", "RXO", "RXOZ",
+        "PERM", "KINT", "TENS", "TEN", "TEMP", "TEMPC", "BHT", "CBL"]
+      part: {log_data: 'true', long_form: 'true'}

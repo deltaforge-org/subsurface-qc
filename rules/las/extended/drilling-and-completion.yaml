@@ -1,0 +1,568 @@
+# Pack las, group Extended, subgroup Drilling and completion. The pack's title
+# and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.bit_size_positive, severity: error }
+#     - { rule: las.extended.bit_size_positive, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Drilling and completion'
+status: active
+parameters:
+  min_casing_od_mm:
+    default: 55
+    description: >
+      The smallest outside diameter, in millimetres, casing_size_in_range
+      accepts for a casing size. A business that runs logs through smaller
+      tubing sets it lower.
+  max_casing_od_mm:
+    default: 762
+    description: >
+      The largest outside diameter, in millimetres, casing_size_in_range
+      accepts for a casing size: 762 mm is 30 in. A business that logs
+      inside larger conductors sets it higher.
+  max_shot_density_spf:
+    default: 30
+    description: >
+      The most shots per foot perforation_shot_density_believable accepts
+      for a perforated interval, whatever length the density is written per.
+      A business sets the densest its guns shoot.
+  max_bit_size_in:
+    default: 42
+    description: >
+      The largest bit size, in inches, bit_size_believable accepts. A
+      business that drills larger top holes sets it higher.
+rules:
+  - id: las.extended.casing_size_in_range
+    title: The casing size is the outside diameter of a casing string
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      CSGS, the size of the casing the log was run in or below, taken to
+      millimetres from the unit it declares, is from min_casing_od_mm to
+      max_casing_od_mm (55 to 762 mm, about 2 1/8 to 30 in). A CSGS of 0,
+      which says there is no casing, a value that is not a plain number, one
+      equal to the declared NULL, or one in a unit that is not a length QC
+      knows, is not judged. Kept in development: the bounds are a choice,
+      not sizes no casing or tubing can have.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGS, Casing Size, among the run parameters it lists for the Alberta
+      regulator); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the casing size and its unit.
+    when: >-
+      matches(trim(nullif($header.CSGS, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      and number($header.CSGS) != 0
+      and unitDimension($unit.CSGS) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.CSGS), $unit.CSGS, 'mm') >= $param.min_casing_od_mm
+        and convert(number($header.CSGS), $unit.CSGS, 'mm') <= $param.max_casing_od_mm
+
+  - id: las.extended.casing_shoe_depth_given
+    title: A log that sizes a casing gives the depth of its shoe
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      Where the header gives the size of a casing (CSGS other than 0), it
+      also says how deep its shoe is: the casing bottom as the driller
+      (CSGD) or the logger (CSGL) measured it. A value equal to the declared
+      NULL is none. Kept in development: LAS does not require a casing depth,
+      and LAS 3.0 lists CSGS, CSGD and CSGL among parameters the Alberta
+      regulator asks for, not for LAS compliance, so a file without one is
+      sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGS, CSGD and CSGL: "Required parameters for AEUB compliance (but not
+      LAS compliance)"); CWLS LAS 2.0 (update February 2017) section 5.6
+      example (CSGL); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the depth of the casing shoe as CSGD or CSGL, in a unit of length.
+    when: >-
+      not empty(nullif($header.CSGS, $header.well.NULL))
+      and not matches(trim($header.CSGS), '^[-+]?0*([.]0*)?$')
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.CSGD, $header.well.NULL))
+        or not empty(nullif($header.CSGL, $header.well.NULL))
+
+  - id: las.extended.casing_weight_stated
+    title: A log that describes the casing gives its weight
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A LAS 3.0 log that gives the casing's size (CSGS) or depth (CSGD,
+      CSGL) also gives its weight (CSGW). A blank value, or one equal to the
+      declared NULL, is none. Kept in development: LAS 3.0 lists the four
+      among parameters the Alberta regulator asks for, not for LAS
+      compliance, so a file without CSGW is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGS, CSGD, CSGL and CSGW: "Required parameters for AEUB compliance
+      (but not LAS compliance)"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the casing weight as CSGW.
+    versions: ['3.0']
+    when: >-
+      not empty(nullif($header.CSGS, $header.well.NULL)) or not empty(nullif($header.CSGD, $header.well.NULL))
+      or not empty(nullif($header.CSGL, $header.well.NULL))
+    check:
+      kind: assert
+      that: not empty(nullif($header.CSGW, $header.well.NULL))
+
+  - id: las.extended.casing_bottom_within_driller_td
+    title: The casing goes no deeper than the hole
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The casing bottom the header gives, as the logger (CSGL) and as the
+      driller (CSGD) measured it, is at most TDD, the depth the hole was
+      drilled to, within td_tolerance, each taken to metres from the unit it
+      declares. Casing is run into a hole already drilled. A field written
+      as text (an interval, a word), a value equal to the declared NULL, or
+      a unit that is not a length, is not judged; nor is a file whose
+      parameter section declares more than one run (RUNS above 1, or a
+      RUN[2]), which gives these for each run.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (TDD, Total Depth Driller; CSGL, Casing Bottom Logger; CSGD, Casing
+      Bottom Driller; RUNS); CWLS LAS 2.0 (update February 2017) section 5.6
+      example (CSGL, Casing Depth); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check CSGL, CSGD and TDD, and the units they are written in.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+      and ((matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          and unitDimension($unit.CSGL) = 'length')
+        or (matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          and unitDimension($unit.CSGD) = 'length'))
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            and unitDimension($unit.CSGL) = 'length')
+          or convert(number($header.CSGL), $unit.CSGL, 'm') <= convert(number($header.TDD), $unit.TDD,
+        'm') + $param.td_tolerance)
+        and (not (matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            and unitDimension($unit.CSGD) = 'length')
+          or convert(number($header.CSGD), $unit.CSGD, 'm') <= convert(number($header.TDD), $unit.TDD,
+        'm') + $param.td_tolerance)
+
+  - id: las.extended.casing_bottom_below_datum
+    title: A casing the header sizes has its bottom below the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Where CSGS gives the size of a casing (a number other than 0), the
+      casing is in the hole, so its bottom, CSGD as the driller measured it
+      and CSGL as the logger did, is measured down from the depth reference
+      and is more than 0. A casing depth of zero beside a casing size is a
+      placeholder for a depth not known, which LAS writes as the declared
+      NULL. A header without a casing size, or whose casing depths are not
+      numbers or hold the declared NULL, is not judged; nor is a file whose
+      parameter section declares more than one run (RUNS above 1, or a
+      RUN[2]), whose casings QC cannot pair by run.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (CSGS, Casing Size; CSGD, Casing Bottom Driller; CSGL, Casing Bottom
+      Logger; RUNS); CWLS LAS 2.0 (update February 2017) section 5.4 (NULL)
+      and 5.6 example (CSGL); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the depth of the casing shoe, or the declared NULL where it is not known.
+    when: >-
+      not (matches(trim($header.RUNS), '^[0-9]+$') and number($header.RUNS) > 1)
+      and empty($header.`RUN[2]`)
+      and matches(trim(nullif($header.CSGS, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.CSGS) > 0
+      and (matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        or matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$'))
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.CSGD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          or number($header.CSGD) > 0)
+        and (not matches(trim(nullif($header.CSGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+          or number($header.CSGL) > 0)
+
+  - id: las.extended.perforations_within_driller_td
+    title: No perforated interval reaches below the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the ~Perforations section, the top (PERFT) and the
+      base (PERFB) are at most TDD, within td_tolerance, each taken to metres
+      from the units they declare. A well is perforated where it was
+      drilled; an interval below the bottom of the hole is of another well
+      or written in another unit. A row whose columns' units are not lengths
+      QC knows is not judged; nor is a file whose parameter section declares
+      more than one run (RUNS above 1, or a RUN[2]), which gives a TDD for
+      each.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT, Perforation Top Depth; PERFB,
+      Perforation Bottom Depth) and TDD; CWLS LAS 3.0 example file (revised
+      2010), ~Perforations_Definition; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the perforation depths, their unit, and TDD.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: row_assert
+      part: {section: perforations}
+      that: >-
+        convert(PERFT, unitOf(PERFT), 'm') <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+        and convert(PERFB, unitOf(PERFB), 'm') <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+      where: >-
+        not empty(PERFT) and not empty(PERFB)
+        and unitDimension(unitOf(PERFT)) = 'length' and unitDimension(unitOf(PERFB)) = 'length'
+
+  - id: las.extended.perforation_top_above_base
+    title: Every perforated interval's top is above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the ~Perforations section, PERFT, the top of the
+      perforated interval, is at most PERFB, its base, both taken to metres
+      from the units their definitions declare. A row whose top or base has
+      no value, or whose units are not lengths QC knows, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT and PERFB); CWLS LAS 3.0 example
+      file (revised 2010), ~Perforations_Definition; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the perforation depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      that: convert(PERFT, unitOf(PERFT), 'm') <= convert(PERFB, unitOf(PERFB), 'm')
+      where: >-
+        not empty(PERFT) and not empty(PERFB)
+        and unitDimension(unitOf(PERFT)) = 'length' and unitDimension(unitOf(PERFB)) = 'length'
+      part: {section: perforations}
+
+  - id: las.extended.drilling_values_declare_units
+    title: Every measurement of the drilling section declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The depth (the first column) and the drilling measurements the LAS 3.0
+      ~Drilling section defines (DIST drilled, HRS of drilling, ROP, WOB,
+      RPM, TQ torque, PUMP pressure, TSPM strokes, GPM flow and ECD) each
+      declare a unit on their definition line, whichever of them the
+      section carries. A drilling value without a unit cannot be read: a rate
+      of penetration of 30 is metres or feet an hour. TBR, the barrels
+      returned, is not judged, since the standard's own example defines it
+      with no unit.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Drilling Data
+      Sections (~Drilling_Definition, each channel with its .unit) and
+      Appendix I; CWLS LAS 3.0 example file (revised 2010); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit right after the period of each drilling channel's definition line
+      (ROP.M/H, WOB.KLB).
+    check:
+      kind: column_unit_declared
+      columns: ['$first', DIST, HRS, ROP, WOB, RPM, TQ, PUMP, TSPM, GPM, ECD]
+      part: {section: drilling}
+
+  - id: las.extended.mud_density_declared
+    title: A run that describes its mud gives the mud's density
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A file that gives a property of the mud of its run (its viscosity, pH,
+      fluid loss, sample source, or the resistivity of the mud, its filtrate
+      or its cake) gives the mud's density: MUDD, or DFD as the LAS 1.2 and
+      2.0 examples write it. Kept in development: LAS does not require a mud
+      density, and LAS 3.0 lists MUDD among parameters the Alberta regulator
+      asks for, not for LAS compliance, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (MUDD, MUDV, PH, FL, MUDS, RM, RMF and RMC: "Required parameters for
+      AEUB compliance (but not LAS compliance)"); CWLS LAS 1.2 and LAS 2.0
+      (update February 2017) section 5.6 examples (DFD, DFV, DFPH, DFL,
+      RMF, RMFS); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the density of the mud as MUDD.
+    when: >-
+      not empty(nullif($header.MUDV, $header.well.NULL)) or not empty(nullif($header.DFV, $header.well.NULL))
+      or matches(trim(nullif($header.PH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      or not empty(nullif($header.DFPH, $header.well.NULL))
+      or matches(trim(nullif($header.FL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      or not empty(nullif($header.DFL, $header.well.NULL))
+      or not empty(nullif($header.MUDS, $header.well.NULL))
+      or not empty(nullif($header.RM, $header.well.NULL))
+      or not empty(nullif($header.RMF, $header.well.NULL)) or not empty(nullif($header.RMFS, $header.well.NULL))
+      or not empty(nullif($header.RMC, $header.well.NULL))
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.MUDD, $header.well.NULL)) or not empty(nullif($header.DFD, $header.well.NULL))
+
+  - id: las.extended.mud_viscosity_declared
+    title: A run that describes its mud gives the mud's viscosity
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A file that gives a property of the mud of its run (its density, pH,
+      fluid loss, sample source, or the resistivity of the mud, its filtrate
+      or its cake) gives the mud's viscosity: MUDV, or DFV as the LAS 1.2 and
+      2.0 examples write it. Kept in development: LAS does not require a mud
+      viscosity, and LAS 3.0 lists MUDV among parameters the Alberta
+      regulator asks for, not for LAS compliance, so a file without it is
+      sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (MUDV, Mud Viscosity (Funnel): "Required parameters for AEUB compliance
+      (but not LAS compliance)"); CWLS LAS 1.2 and LAS 2.0 (update February
+      2017) section 5.6 examples (DFV, Mud Viscosity); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the viscosity of the mud as MUDV.
+    when: >-
+      not empty(nullif($header.MUDD, $header.well.NULL)) or not empty(nullif($header.DFD, $header.well.NULL))
+      or matches(trim(nullif($header.PH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      or not empty(nullif($header.DFPH, $header.well.NULL))
+      or matches(trim(nullif($header.FL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      or not empty(nullif($header.DFL, $header.well.NULL))
+      or not empty(nullif($header.MUDS, $header.well.NULL))
+      or not empty(nullif($header.RM, $header.well.NULL))
+      or not empty(nullif($header.RMF, $header.well.NULL)) or not empty(nullif($header.RMFS, $header.well.NULL))
+      or not empty(nullif($header.RMC, $header.well.NULL))
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.MUDV, $header.well.NULL)) or not empty(nullif($header.DFV, $header.well.NULL))
+
+  - id: las.extended.mud_ph_in_range
+    title: The mud's pH is from 0 to 14
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      PH (LAS 3.0), or DFPH as the LAS 1.2 and 2.0 examples write it, is the
+      mud's pH, which lies on the pH scale from 0 to 14. A value outside is
+      another property written where the pH belongs. A pH that is blank, the
+      declared NULL or not a number is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      (PH); CWLS LAS 1.2 and LAS 2.0 (update February 2017) section 5.6
+      examples (DFPH, Mud pH); the pH scale; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the mud's pH.
+    when: >-
+      matches(trim(nullif($header.PH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+      or matches(trim(nullif($header.DFPH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.PH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or (number(nullif($header.PH, $header.well.NULL)) >= 0 and number(nullif($header.PH, $header.well.NULL))
+        <= 14))
+        and (not matches(trim(nullif($header.DFPH, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or (number(nullif($header.DFPH, $header.well.NULL)) >= 0 and number(nullif($header.DFPH, $header.well.NULL))
+        <= 14))
+
+  - id: las.extended.perforation_depths_present
+    title: Every perforated interval has a top and a base depth
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Each row of the ~Perforations section gives the top (PERFT) and the
+      base (PERFB) of the interval perforated: the two depths are what the
+      row describes, and a row without either is an interval that cannot be
+      placed in the well. A value equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT and PERFB); CWLS LAS 3.0 example
+      file (revised 2010), ~Perforations_Definition; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the top and base depth of every perforated interval.
+    check:
+      kind: null_fraction
+      columns: [PERFT, PERFB]
+      max: 0
+      part: {section: perforations}
+
+  - id: las.extended.perforation_depths_positive
+    title: Every perforated interval is below the depth reference
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The top (PERFT) and base (PERFB) of every perforated interval are
+      depths measured down the hole from the depth reference, where a gun is
+      fired in the casing, so each is more than zero. A value that is
+      absent, or equal to the declared NULL, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT and PERFB); CWLS LAS 3.0 example
+      file (revised 2010), ~Perforations_Definition; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the perforation depths and their sign.
+    check:
+      kind: row_assert
+      that: (empty(PERFT) or PERFT > 0) and (empty(PERFB) or PERFB > 0)
+      empty_values: judge
+      part: {section: perforations}
+
+  - id: las.extended.perforation_shot_density_present
+    title: Every perforated interval gives its shot density
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Each row of the ~Perforations section gives the density of the shots
+      fired over the interval (PERFD). Kept in development: LAS 3.0 lets a
+      data item be absent and read as the NULL, and a density not recorded
+      is not a fault of the file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFD, Shot density) and Column Data
+      Lines (absent items are NULL); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the shot density of every perforated interval.
+    check:
+      kind: null_fraction
+      columns: [PERFD]
+      max: 0
+      part: {section: perforations}
+
+  - id: las.extended.perforation_shot_density_believable
+    title: No perforated interval is shot more densely than max_shot_density_spf
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      The shot density (PERFD), taken to shots per foot from the length it
+      is written per (shots per metre or per foot, as SHOTS/M, 1/m, /ft or
+      SPF), is less than max_shot_density_spf (30 unless a run sets it). A
+      density per another length, or with no unit, is not judged. Kept in
+      development: the bound is a choice, not a density no gun can shoot.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFD .SHOTS/M); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the shot density against the length it is written per.
+    check:
+      kind: row_assert
+      that: >-
+        (matches(lower(trim(unitOf(PERFD))), '^((shots?|holes?|1)[ ]*)?(/|per[ ]+)(m|meter|metre)$')
+         and PERFD * 0.3048 < $param.max_shot_density_spf)
+        or (matches(lower(trim(unitOf(PERFD))), '^(((shots?|holes?|1)[ ]*)?(/|per[ ]+)(f|ft|foot|feet)|spf)$')
+         and PERFD < $param.max_shot_density_spf)
+      where: >-
+        not empty(PERFD)
+        and (matches(lower(trim(unitOf(PERFD))), '^((shots?|holes?|1)[ ]*)?(/|per[ ]+)(m|meter|metre)$')
+         or matches(lower(trim(unitOf(PERFD))), '^(((shots?|holes?|1)[ ]*)?(/|per[ ]+)(f|ft|foot|feet)|spf)$'))
+      part: {section: perforations}
+
+  - id: las.extended.perforations_within_reach
+    title: No perforation is deeper than the longest well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The top (PERFT) and the base (PERFB) of every perforated interval,
+      each taken to metres from the unit its definition declares, are at
+      most max_md (15,240 m unless a run sets it). A deeper value is most
+      often a depth in feet or in tenths of an inch written under a unit of
+      metres. A value that is absent, equal to the declared NULL, or in a
+      unit QC does not know as a length, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I
+      example ~Perforation_Definition (PERFT and PERFB); CWLS LAS 3.0 example
+      file (revised 2010), ~Perforations_Definition; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check that the perforation depths are written in the unit their definitions declare.
+    check:
+      kind: row_assert
+      that: >-
+        (empty(PERFT) or not (unitDimension(unitOf(PERFT)) = 'length')
+         or convert(PERFT, unitOf(PERFT), 'm') <= $param.max_md)
+        and (empty(PERFB) or not (unitDimension(unitOf(PERFB)) = 'length')
+         or convert(PERFB, unitOf(PERFB), 'm') <= $param.max_md)
+      empty_values: judge
+      where: not empty(PERFT) or not empty(PERFB)
+      part: {section: perforations}
+
+  - id: las.extended.bit_size_positive
+    title: The bit size is greater than zero
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      BS in the ~Parameter section is the diameter of the bit that drilled
+      the logged hole, and a hole has a diameter, so the size is more than
+      zero. A size of zero is a placeholder for a size not known, which LAS
+      writes as the declared NULL. A BS that is not a number, holds the
+      declared NULL or nothing, is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (BS, Bit Size); CWLS LAS 3.0 Appendix I (BS);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the bit size of the logged hole, or the declared NULL where it is not known.
+    when: >-
+      matches(trim(nullif($header.parameter.BS, $header.well.NULL)),
+      '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.parameter.BS) > 0
+
+  - id: las.extended.bit_size_believable
+    title: The bit size is no larger than max_bit_size_in
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      BS, taken to inches from the unit of length it declares, is at most
+      max_bit_size_in (42 in unless a run sets it). A BS that is not a
+      number, holds the declared NULL, or declares no unit of length QC
+      knows, is not judged. Kept in development: the bound is a choice, not
+      a size no hole can have.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (BS, Bit Size); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check the bit size and its unit; a size in millimetres is written with the unit MM.
+    when: >-
+      matches(trim(nullif($header.parameter.BS, $header.well.NULL)),
+      '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.parameter.BS) = 'length'
+    check:
+      kind: assert
+      that: convert(number($header.parameter.BS), $unit.parameter.BS, 'in') <= $param.max_bit_size_in

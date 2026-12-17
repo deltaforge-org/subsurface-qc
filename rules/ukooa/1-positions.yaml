@@ -17,8 +17,26 @@ rules:
     severity: error
     category: data
     dimension: completeness
-    reference: UKOOA P1/90 position record, line name
-    check: { kind: null_fraction, columns: [line_name], max: 0 }
+    status: active
+    description: >
+      Every position record names the seismic line it is on, which with the
+      point is how navigation is joined to the traces of the line. Each
+      format gives every position record a line name field and does not mark
+      it optional. A P1/90 receiver group record (R) has no line name of its
+      own and is read with that of the shot record it follows. A P1/11 survey
+      perimeter point (M1) is not on a line: its record gives a perimeter
+      number in that place, so it is not judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 2 (line name,
+      columns 2 to 13) and type 2 item 2; UKOOA P1/84 point records item 2
+      (columns 2 to 17); SEG P1 (1983) line name, columns 2 to 17; IOGP P1/11
+      (report 483-1, version 1.1) P1, S1 and R1 records field 3 (acquisition
+      line name), N1,0 field 5, and M1 field 3 (perimeter number)
+    check:
+      kind: null_fraction
+      columns: [line_name]
+      max: 0
+      where: {column: record_type, not_in: [M1]}
 
   - id: ukooa.positions.point_numbered
     title: Every position has its point number

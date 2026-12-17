@@ -3,11 +3,10 @@
 # UKOOA P1/90 makes header record types 0100 to 0800 and 1200 to 2000
 # mandatory for every survey, "even if a N/A entry is required" (P1/90, 28 June
 # 1990, header records). The client (H0300) and the geophysical contractor
-# (H0400) are two of them, and the PPDM Rules Library asks the same of a
-# seismic survey (its rules 27 and 28, which OSDU data-definitions publishes
-# under the Apache License 2.0). The header is read through the reader's
-# records view, a row for each record that is not a position, its record type
-# in `record` and the details (columns 33 to 80) in `value`.
+# (H0400) are two of them; these rules are also inspired by the data-quality
+# rules of industry standards such as PPDM. The header is read through the
+# reader's records view, a row for each record that is not a position, its
+# record type in `record` and the details (columns 33 to 80) in `value`.
 pack: ukooa
 formats: [ukooa]
 group: 'P1 navigation'
@@ -39,9 +38,7 @@ rules:
       An H0300 record whose details name the client: not blank, and not N/A.
     reference: >
       UKOOA P1/90 (1990), header record H0300, Details of client, mandatory
-      for all surveys; PPDM Rules Library rule 28 (the seismic survey client
-      company is not null), as OSDU data-definitions publishes it
-      (DataQualityRule PPDM.SeismicAcquisitionClientCompanyDefined)
+      for all surveys; inspired by the data-quality rules of industry standards such as PPDM
     remediation: Name the client in an H0300 record.
     check:
       kind: row_count
@@ -63,10 +60,7 @@ rules:
       acquired the survey: not blank, and not N/A.
     reference: >
       UKOOA P1/90 (1990), header record H0400, Details of geophysical
-      contractor, mandatory for all surveys; PPDM Rules Library rule 27 (the
-      company that conducted a seismic survey is not null), as OSDU
-      data-definitions publishes it (DataQualityRule
-      PPDM.SeismicAcquisitionSurveyingCompanyDefined)
+      contractor, mandatory for all surveys; inspired by the data-quality rules of industry standards such as PPDM
     remediation: Name the geophysical contractor in an H0400 record.
     check:
       kind: row_count

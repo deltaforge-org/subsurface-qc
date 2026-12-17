@@ -1,0 +1,74 @@
+# Pack ukooa, group Extended, subgroup Dates and times. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records a UKOOA P1/90 or IOGP P1/11 file carries. They inform rather than
+# judge: each fails as a warning, which marks a file "with warnings" and does
+# not fail a run. A business that wants one to count raises it in its own
+# pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ukooa.extended.project_starts_before_it_ends, severity: error }
+#     - { rule: ukooa.extended.project_starts_before_it_ends, enabled: false }
+pack: ukooa
+formats: [ukooa]
+group: Extended
+subgroup: 'Dates and times'
+status: active
+rules:
+  - id: ukooa.extended.time_reference_declared
+    title: A P1/11 file says which clock its times are in
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p111]
+    description: >
+      Every position of a P1/11 file is timed (field 8 of its record), in a
+      time reference system its common header defines in an HC,1,2,0 record:
+      UTC, GPS, Glonass or Galileo time, with its offset from UTC. A time of
+      day is one moment only with its clock. P1/11 makes the time reference
+      system records mandatory in every file; the record is there and says
+      something: not blank, and not N/A, NONE or UNKNOWN. A P1/90 file, which
+      states its clock in H1000, is not judged.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,1,2,0 (time reference
+      system) and the minimum file content requirements by records group
+      (time reference systems, HC,1,2,x, mandatory); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Define the time reference system of the times in an HC,1,2,0 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: ['HC,1,2,0']}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN']}
+
+  - id: ukooa.extended.project_starts_before_it_ends
+    title: The project does not end before it starts
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The project record of the P1/11 common header (HC,0,1,0) gives the
+      project's start date (field 8) and end date (field 9), each written
+      YYYY:MM:DD. The end is on or after the start; a project of one day
+      starts and ends on the same date. A record without both dates written
+      as days of the calendar in that form is not judged here.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,1,0 (project name),
+      fields 8 and 9; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Swap the two dates, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        date(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')), '%Y:%m:%d')
+        <= date(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')), '%Y:%m:%d')
+      where: >-
+        record = "HC,0,1,0"
+        and matches(value, '^[^,]*,[^,]*, *[0-9]{4}:((0[13578]|1[02]):(0[1-9]|[12][0-9]|3[01])|(0[469]|11):(0[1-9]|[12][0-9]|30)|02:(0[1-9]|[12][0-9])) *, *[0-9]{4}:((0[13578]|1[02]):(0[1-9]|[12][0-9]|3[01])|(0[469]|11):(0[1-9]|[12][0-9]|30)|02:(0[1-9]|[12][0-9])) *(,.*)?$')

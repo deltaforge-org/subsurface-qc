@@ -1,0 +1,73 @@
+# Pack lis, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: lis.extended.inclination_in_range, severity: error }
+#     - { rule: lis.extended.inclination_in_range, enabled: false }
+pack: lis
+formats: [lis]
+group: Extended
+subgroup: 'Directional surveys'
+status: active
+rules:
+  - id: lis.extended.inclination_in_range
+    title: Every inclination of the frames is between 0 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An inclination curve (INCL, DEVI, INC or HDEV) whose units are degrees,
+      however they are spelled (DEG, DEGA, DEGREE), reads from 0 for a
+      vertical hole to 90 for a horizontal one, and never outside 0 to 180:
+      an inclination is the angle between the borehole and the vertical. A
+      curve in another unit is not judged, and neither is a reading equal to
+      the absent value the Data Format Specification declares, or -999.25,
+      its default.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the Absent Value entry block (type 12,
+      default -999.25); the curve mnemonics are the logging industry's;
+      borehole geometry; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the inclination curve and its units.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:INCL']
+      min: 0
+      max: 180
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:INCL` != -999.25"
+
+  - id: lis.extended.azimuth_in_range
+    title: Every azimuth of the frames is between 0 and 360 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      An azimuth curve (AZIM, AZI, HAZI or DAZI) whose units are degrees,
+      however they are spelled (DEG, DEGA, DEGREE), reads from 0 to 360: an
+      azimuth is the direction of the borehole measured clockwise from north.
+      A curve in another unit is not judged, and neither is a reading equal
+      to the absent value the Data Format Specification declares, or
+      -999.25, its default.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the Absent Value entry block (type 12,
+      default -999.25); the curve mnemonics are the logging industry's;
+      borehole geometry; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the azimuth curve and its units; a negative azimuth is written plus 360.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:AZIM']
+      min: 0
+      max: 360
+      units: [deg, dega, degree, degrees, '°', 'º']
+      where: "`$mnemonic:AZIM` != -999.25"

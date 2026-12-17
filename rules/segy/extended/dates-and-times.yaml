@@ -1,0 +1,52 @@
+# Pack segy, group Extended, subgroup Dates and times. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# headers a SEG-Y file carries. They inform rather than judge: each fails as
+# a warning, which marks a file "with warnings" and does not fail a run. They
+# read the trace headers, so every trace of a volume, which a run otherwise
+# does not: like the other SEG-Y rules that read the traces they are in
+# development, and a run asks for them by id (--test segy.extended.trace_times_have_basis) or with
+# --status all, or a business's own pack copies them with status: active. A
+# business that wants one to count raises it, or turns it off:
+#
+#   overrides:
+#     - { rule: segy.extended.trace_times_have_basis, severity: error }
+#     - { rule: segy.extended.trace_times_have_basis, enabled: false }
+pack: segy
+formats: [segy]
+group: Extended
+subgroup: 'Dates and times'
+status: development
+rules:
+  - id: segy.extended.trace_times_have_basis
+    title: A trace that gives the time it was recorded says which clock that time is in
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A trace header that gives the time of its recording, a year (bytes
+      157-158) with an hour, minute or second (bytes 161-166), gives the time
+      basis code (bytes 167-168): local, GMT, other, UTC, or from rev 2 GPS.
+      A time of day is one moment only with its clock, and without it shot
+      times cannot be matched with navigation or with other surveys. In a rev
+      2 file a trace's code of 0 leaves the clock to the binary header's time
+      basis code (bytes 3511-3512), which then answers for it. SEG-Y does not
+      make the code mandatory, so a trace without it is not a breach of the
+      format, only a time of day that cannot be placed. Traces that give no
+      year, or a date with no time of day, are not judged.
+    reference: >
+      SEG-Y rev 0 (1975), rev 1 (2002) and rev 2.0 (2017), trace header bytes
+      157-168 (year to second, and time basis code); SEG-Y rev 2.0 binary file
+      header bytes 3511-3512; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the time basis code on every trace that is timed, or in a rev 2 file in the binary header.
+    check:
+      kind: row_assert
+      that: >-
+        time_basis != 0
+        or (coalesce(number($header.`binary header`.revision_major), 0) >= 2
+        and coalesce(number($header.`binary header`.time_basis), 0) != 0)
+      where: year > 0 and (hour > 0 or minute > 0 or second > 0)

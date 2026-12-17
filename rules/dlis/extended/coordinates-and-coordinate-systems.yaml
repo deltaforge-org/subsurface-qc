@@ -1,0 +1,144 @@
+# Pack dlis, group Extended, subgroup Coordinates and coordinate systems. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.latitude_in_range, severity: error }
+#     - { rule: dlis.extended.latitude_not_zero, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: dlis.extended.latitude_in_range
+    title: The well's latitude is from -90 to 90 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The LATI parameter is a latitude, which lies from 90 degrees south to 90
+      degrees north. Written as a decimal number it is held to -90 to 90,
+      taken to degrees from the angle unit it declares, or read as degrees
+      when it declares none. Written as degrees, minutes and seconds (058 26'
+      29.960" N, 60 51' 40.530'' N) its minutes and seconds are each under
+      60, the three together come to at most 90 degrees, and a hemisphere
+      written after them is north or south, never east or west. A value
+      larger than a latitude is most often the longitude or a grid
+      coordinate in its place. A LATI in another form, in a unit that is not
+      an angle, or of -999.25 (a null value in common use) is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (PARAMETER names are
+      dictionary-controlled; LATI, Latitude, is the logging industry's
+      mnemonic, as the LONG-NAME of the files' LATI parameter says);
+      Appendix B, B.27 UNITS; the range of a latitude; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the LATI parameter, and that it is not the longitude or a grid coordinate.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.LATI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and (empty($unit.PARAMETER.LATI.VALUES) or unitDimension($unit.PARAMETER.LATI.VALUES) = 'angle'))
+      or matches(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(text(nullif($header.PARAMETER.LATI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or abs(iif(empty($unit.PARAMETER.LATI.VALUES), number($header.PARAMETER.LATI.VALUES),
+                    convert(number($header.PARAMETER.LATI.VALUES), $unit.PARAMETER.LATI.VALUES, 'deg'))) <= 90)
+        and (not matches(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+         or (number(capture(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) < 60
+             and number(capture(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) < 60
+             and number(capture(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+               + number(capture(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) / 60
+               + number(capture(trim(text($header.PARAMETER.LATI.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) / 3600 <= 90
+             and not matches(trim(text($header.PARAMETER.LATI.VALUES)), '(?i)(^|[^A-Z])(E|W|EAST|WEST)[^A-Z0-9]*(DMS)?[^A-Z0-9]*$')))
+
+  - id: dlis.extended.longitude_in_range
+    title: The well's longitude is from -180 to 180 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The LONG parameter is a longitude, which lies from 180 degrees west to
+      180 degrees east. Written as a decimal number it is held to -180 to
+      180, taken to degrees from the angle unit it declares, or read as
+      degrees when it declares none. Written as degrees, minutes and seconds
+      (001 53' 14.870" E) its minutes and seconds are each under 60, the
+      three together come to at most 180 degrees, and a hemisphere written
+      after them is east or west, never north or south. A larger value is
+      most often a grid coordinate in its place, or a longitude counted from
+      0 to 360. A LONG in another form, in a unit that is not an angle, or of
+      -999.25 (a null value in common use) is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (PARAMETER names are
+      dictionary-controlled; LONG, Longitude, is the logging industry's
+      mnemonic, as the LONG-NAME of the files' LONG parameter says);
+      Appendix B, B.27 UNITS; the range of a longitude; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the LONG parameter, its sign, and that it is not the latitude or a grid coordinate.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.LONG.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and (empty($unit.PARAMETER.LONG.VALUES) or unitDimension($unit.PARAMETER.LONG.VALUES) = 'angle'))
+      or matches(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(text(nullif($header.PARAMETER.LONG.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or abs(iif(empty($unit.PARAMETER.LONG.VALUES), number($header.PARAMETER.LONG.VALUES),
+                    convert(number($header.PARAMETER.LONG.VALUES), $unit.PARAMETER.LONG.VALUES, 'deg'))) <= 180)
+        and (not matches(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+         or (number(capture(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) < 60
+             and number(capture(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) < 60
+             and number(capture(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+               + number(capture(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) / 60
+               + number(capture(trim(text($header.PARAMETER.LONG.VALUES)), '^[-+]?(?P<d>[0-9]{1,3})[^0-9.]+(?P<m>[0-9]{1,2})[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) / 3600 <= 180
+             and not matches(trim(text($header.PARAMETER.LONG.VALUES)), '(?i)(^|[^A-Z])(N|S|NORTH|SOUTH)[^A-Z0-9]*(DMS)?[^A-Z0-9]*$')))
+
+  - id: dlis.extended.latitude_not_zero
+    title: The well's latitude is not zero
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      The LATI parameter, where it is a decimal number, is not 0. A latitude
+      of exactly 0 puts the well on the equator, and 0 is also the value a
+      parameter holds when it was never filled in, so the rule asks for it to
+      be checked. A business with wells on the equator turns it off. A value
+      of -999.25 (a null value in common use) is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (LATI, Latitude, as the
+      logging industry writes it); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the well's latitude, or leave the parameter without a value when it is not known.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.LATI.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.PARAMETER.LATI.VALUES) != 0
+
+  - id: dlis.extended.longitude_not_zero
+    title: The well's longitude is not zero
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      The LONG parameter, where it is a decimal number, is not 0. A longitude
+      of exactly 0 puts the well on the prime meridian, and 0 is also the
+      value a parameter holds when it was never filled in, so the rule asks
+      for it to be checked. A business with wells on the prime meridian turns
+      it off. A value of -999.25 (a null value in common use) is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (LONG, Longitude, as the
+      logging industry writes it); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the well's longitude, or leave the parameter without a value when it is not known.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.LONG.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.PARAMETER.LONG.VALUES) != 0

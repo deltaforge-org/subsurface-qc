@@ -1,0 +1,72 @@
+# Pack rmswell, group Extended, subgroup Well identity. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a RMS well file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: rmswell.extended.well_name_characters, severity: error }
+#     - { rule: rmswell.extended.well_name_characters, enabled: false }
+pack: rmswell
+formats: [rmswell]
+group: Extended
+subgroup: 'Well identity'
+status: active
+parameters:
+  well_name_pattern:
+    default: '^[^\x00-\x1F\x7F\x{FFFD}]+$'
+    description: >
+      The regular expression a well name must match as a whole. The default
+      refuses only control characters and the Unicode replacement character,
+      which no well name holds and which come from a name written in one
+      encoding and read in another. A business with a naming convention
+      writes its own pattern here.
+rules:
+  - id: rmswell.extended.well_name_characters
+    title: The well name holds no control or unreadable character
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The well name of the well head line matches well_name_pattern. By
+      default that refuses a control character and the replacement character
+      a reader puts where bytes were not text, so a name that will not match
+      the same well in another file is found.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), line 3: the well name, read as
+      what is left once X, Y and an optional RKB are taken from the right;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the well name in plain characters.
+    check:
+      kind: header_field_matches
+      field: {section: well, name: well_name}
+      pattern: '${well_name_pattern}'
+
+
+  - id: rmswell.extended.well_name_not_placeholder
+    title: The well name is a name, not a word for unknown
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The well name of the well head line is not UNKNOWN, UNKN, UNK, N/A,
+      NONE, TBD, TBA, NULL, a dash or a question mark. Those are written
+      where the name was not known, and a file under one of them cannot be
+      matched to its well.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), line 3: the well name, read as
+      what is left once X, Y and an optional RKB are taken from the right;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the well's name as the operator or the regulator gives it.
+    when: not empty($header.well.well_name)
+    check:
+      kind: assert
+      that: >-
+        upper(trim($header.well.well_name)) not in ['UNKNOWN', 'UNKN', 'UNK', 'N/A', 'NONE', 'TBD', 'TBA',
+        'NULL', '-', '?']

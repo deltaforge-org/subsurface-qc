@@ -1,0 +1,403 @@
+# Pack dlis, group Extended, subgroup Log runs and passes. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.frame_within_logger_td, severity: error }
+#     - { rule: dlis.extended.frame_within_logger_td, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Log runs and passes'
+status: active
+parameters:
+  td_tolerance:
+    default: 0.5
+    description: >
+      How far, in metres, a depth or a length may pass another it should not
+      pass (a total depth, a measured depth, a core's interval) before the
+      extended rules count it: depths are shifted, rounded and tied in by a
+      few decimetres between one service and the next.
+  min_total_depth:
+    default: 1
+    description: >
+      The least, in metres, a driller's or a logger's total depth may be. A
+      hole that has been logged is deeper than this; a total depth of 0 or of
+      a few centimetres is a parameter that was not filled in.
+  earliest_date:
+    default: '1900-01-01'
+    description: >
+      The first day a date of the file may be, written YYYY-MM-DD. An earlier
+      date is most often a date format misread or a typing slip; a business
+      that keeps older records sets an earlier day.
+  min_temperature_c:
+    default: 0
+    description: >
+      The temperature, in degrees Celsius, a recorded bottom hole or maximum
+      temperature must be above. A borehole warms with depth, so a recorded
+      bottom hole temperature at or below the freezing point of water is
+      most often a value in the wrong unit. A business that logs shallow
+      holes inside permafrost lowers it.
+  max_temperature_c:
+    default: 220
+    description: >
+      The temperature, in degrees Celsius, a recorded bottom hole or maximum
+      temperature must be below. Few oil and gas wells are hotter than
+      220 degrees Celsius at the bottom, and a hotter reading is most often a
+      temperature in degrees Fahrenheit declared as Celsius. A business that
+      logs geothermal or high-pressure high-temperature wells raises it.
+  run_date_slack_days:
+    default: 1
+    description: >
+      How many days the date of a run may fall after the day its tool
+      reached bottom. A run's date is a calendar day, and a run that passes
+      midnight is dated either side of it; 1 day allows for that and no more.
+rules:
+  - id: dlis.extended.frame_within_logger_td
+    title: No depth frame's deepest index is deeper than the logger's total depth
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The INDEX-MAX of every FRAME object indexed by depth (INDEX-TYPE
+      BOREHOLE-DEPTH or VERTICAL-DEPTH), taken to metres from its unit of
+      length, is at most the TDL parameter, the deepest the logging tool
+      reached, within td_tolerance: no sensor reads below the bottom of the
+      tool. A frame that passes TDL was recorded on another run, or the
+      parameter is another run's. The frames of the first logical file are
+      held to the first TDL the file gives; a later logical file may be
+      another run with a TDL of its own, which a rule on the whole file
+      cannot pair with its frames. A frame indexed by time or by another
+      quantity, a TDL that is not a number or is -999.25 (a null value in
+      common use), and lengths in a unit QC does not know are not judged.
+      The index type is read from the frame's INDEX-TYPE, written before its
+      INDEX-MAX as RP66 orders a frame's attributes.
+      A TDL of no more than min_total_depth (1 m unless a run sets it) is a
+      placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.7.1 (FRAME object INDEX-TYPE and INDEX-MAX, Figure 5-8)
+      and §5.8.2 (PARAMETER object VALUES; TDL, Total Depth - Logger, as the
+      logging industry writes it and the files' LONG-NAME says); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the frame's INDEX-MAX and the TDL parameter.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDL.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDL.VALUES) = 'length'
+      and not empty($header.FRAME.`INDEX-MAX`)
+      and convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or not (previous(attribute) = "INDEX-TYPE" and previous(object_name) = object_name
+                and previous(object_origin) = object_origin and previous(object_copy) = object_copy
+                and upper(trim(previous(`text`))) in ["BOREHOLE-DEPTH", "VERTICAL-DEPTH"])
+        or empty(value) or unitDimension(unit) != "length"
+        or convert(value, unit, 'm')
+           <= convert(number($header.PARAMETER.TDL.VALUES), $unit.PARAMETER.TDL.VALUES, 'm') + $param.td_tolerance
+      empty_values: judge
+      where: 'logical_file = 1 and attribute in ["INDEX-TYPE", "INDEX-MAX"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.frame_within_driller_td
+    title: No depth frame's deepest index is deeper than the driller's total depth
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The INDEX-MAX of every FRAME object indexed by depth (INDEX-TYPE
+      BOREHOLE-DEPTH or VERTICAL-DEPTH), taken to metres from its unit of
+      length, is at most the TDD parameter, the depth the hole was drilled to
+      when it was logged, within td_tolerance: no log reaches below the
+      bottom of the hole. The frames of the first logical file are held to
+      the first TDD the file gives; a later logical file may be another run,
+      drilled deeper, with a TDD of its own. A frame indexed by time or by
+      another quantity, a TDD that is not a number or is -999.25 (a null
+      value in common use), and lengths in a unit QC does not know are not
+      judged. The index type is read from the frame's INDEX-TYPE, written
+      before its INDEX-MAX as RP66 orders a frame's attributes.
+      A TDD of no more than min_total_depth (1 m unless a run sets it) is a
+      placeholder, which driller_td_believable and logger_td_believable
+      report, and is not used as a bound.
+    reference: >
+      API RP66 V1 §5.7.1 (FRAME object INDEX-TYPE and INDEX-MAX, Figure 5-8)
+      and §5.8.2 (PARAMETER object VALUES; TDD, Total Depth - Driller, as the
+      logging industry writes it and the files' LONG-NAME says); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the frame's INDEX-MAX and the TDD parameter.
+    when: >-
+      matches(trim(text(nullif($header.PARAMETER.TDD.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
+      and not empty($header.FRAME.`INDEX-MAX`)
+      and convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') > $param.min_total_depth
+    check:
+      kind: row_assert
+      that: >-
+        attribute = "INDEX-TYPE"
+        or not (previous(attribute) = "INDEX-TYPE" and previous(object_name) = object_name
+                and previous(object_origin) = object_origin and previous(object_copy) = object_copy
+                and upper(trim(previous(`text`))) in ["BOREHOLE-DEPTH", "VERTICAL-DEPTH"])
+        or empty(value) or unitDimension(unit) != "length"
+        or convert(value, unit, 'm')
+           <= convert(number($header.PARAMETER.TDD.VALUES), $unit.PARAMETER.TDD.VALUES, 'm') + $param.td_tolerance
+      empty_values: judge
+      where: 'logical_file = 1 and attribute in ["INDEX-TYPE", "INDEX-MAX"]'
+      part: {sets: 'FRAME'}
+
+  - id: dlis.extended.creation_time_declared
+    title: The ORIGIN states when the logical file was made
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The ORIGIN object's CREATION-TIME says when the logical file was
+      created, which for field data is when it was logged. It ties the file
+      to its run, and tells apart two files of one well and one interval.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, CREATION-TIME attribute (Figure 5-3,
+      comment 9); RP66 V2 Part 6 §9.2, ORIGIN, CREATION-TIME (Table 3);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the time the logical file was created as the ORIGIN's CREATION-TIME.
+    check:
+      kind: header_field_present
+      fields: [{section: ORIGIN, name: CREATION-TIME}]
+
+  - id: dlis.extended.creation_time_after_earliest
+    title: The file's creation time is not before the earliest day allowed
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The ORIGIN's CREATION-TIME is on or after earliest_date (1 January 1900
+      unless a run sets it). An earlier time is a clock that was never set,
+      or a placeholder. A value that is not a date and time as the reader
+      gives a DTIME (2011-08-20T22:48:50.000, with Z when the file marks it
+      as Greenwich time) is not judged here.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, CREATION-TIME attribute (Figure 5-3,
+      comment 9; representation code DTIME, Appendix B); RP66 V2 Part 6 §9.2,
+      ORIGIN, CREATION-TIME (Table 3); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the time the logical file was created as the ORIGIN's CREATION-TIME.
+    check:
+      kind: header_field_date
+      field: {section: ORIGIN, name: CREATION-TIME}
+      formats: ['%Y-%m-%dT%H:%M:%S%.fZ', '%Y-%m-%dT%H:%M:%S%.f', '%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%dT%H:%M:%S']
+      earliest: '${earliest_date}'
+
+  - id: dlis.extended.creation_time_not_in_future
+    title: The file's creation time is not in the future
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The ORIGIN's CREATION-TIME is no later than the day the file is
+      checked, with a day allowed either side for a clock in another time
+      zone. A time in the future is a clock set wrong. A value that is not a
+      date and time as the reader gives a DTIME is not judged here.
+    reference: >
+      API RP66 V1 §5.2.1, ORIGIN object, CREATION-TIME attribute (Figure 5-3,
+      comment 9; representation code DTIME, Appendix B); RP66 V2 Part 6 §9.2,
+      ORIGIN, CREATION-TIME (Table 3); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the time the logical file was created as the ORIGIN's CREATION-TIME.
+    check:
+      kind: header_field_date
+      field: {section: ORIGIN, name: CREATION-TIME}
+      formats: ['%Y-%m-%dT%H:%M:%S%.fZ', '%Y-%m-%dT%H:%M:%S%.f', '%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%dT%H:%M:%S']
+      latest: today
+
+  - id: dlis.extended.temperature_believable
+    title: Every recorded bottom hole and maximum temperature is a temperature a borehole has
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      The BHT and MRT parameters, the bottom hole and the maximum recorded
+      temperatures of the run, are each above min_temperature_c and below
+      max_temperature_c (0 and 220 degrees Celsius unless a run sets them),
+      each taken to degrees Celsius from the unit it declares. A value
+      outside is most often in another unit than the one declared. A
+      parameter that is not a number, of -999.25 (a null value in common
+      use), or in a unit QC does not know as a temperature, is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES and Appendix B, B.27 UNITS
+      (BHT Bottom Hole Temperature and MRT Maximum Recorded Temperature, as
+      the logging industry writes them and the files' LONG-NAME says; LAS 2.0
+      §5 writes BHT and MRT the same way); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check each temperature against the unit it declares.
+    when: >-
+      (matches(trim(text(nullif($header.PARAMETER.BHT.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.BHT.VALUES) = 'temperature')
+      or (matches(trim(text(nullif($header.PARAMETER.MRT.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+       and unitDimension($unit.PARAMETER.MRT.VALUES) = 'temperature')
+    check:
+      kind: assert
+      that: >-
+        (not (matches(trim(text(nullif($header.PARAMETER.BHT.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+              and unitDimension($unit.PARAMETER.BHT.VALUES) = 'temperature')
+         or (convert(number($header.PARAMETER.BHT.VALUES), $unit.PARAMETER.BHT.VALUES, 'degC') > $param.min_temperature_c
+             and convert(number($header.PARAMETER.BHT.VALUES), $unit.PARAMETER.BHT.VALUES, 'degC') < $param.max_temperature_c))
+        and (not (matches(trim(text(nullif($header.PARAMETER.MRT.VALUES, -999.25))), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+                  and unitDimension($unit.PARAMETER.MRT.VALUES) = 'temperature')
+         or (convert(number($header.PARAMETER.MRT.VALUES), $unit.PARAMETER.MRT.VALUES, 'degC') > $param.min_temperature_c
+             and convert(number($header.PARAMETER.MRT.VALUES), $unit.PARAMETER.MRT.VALUES, 'degC') < $param.max_temperature_c))
+
+  - id: dlis.extended.time_on_bottom_with_temperature
+    title: A run that records a bottom hole temperature says when the tool reached bottom
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A temperature read at the bottom of the hole depends on how long the
+      tool had been there, so a file whose PARAMETER set gives BHT or MRT a
+      value also gives TLAB, the time the logger reached bottom. Without it
+      the temperature cannot be corrected to the formation's. A value of
+      -999.25 (a null value in common use) is none.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (BHT, MRT and TLAB Time
+      Logger At Bottom, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give the time the logger reached bottom as the TLAB parameter.
+    when: >-
+      not empty(nullif($header.PARAMETER.BHT.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.MRT.VALUES, -999.25))
+    check:
+      kind: assert
+      that: not empty(nullif($header.PARAMETER.TLAB.VALUES, -999.25))
+
+  - id: dlis.extended.circulation_stop_with_temperature
+    title: A run that records a bottom hole temperature says when circulation stopped
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The mud cools the hole while it circulates, and the hole warms back
+      towards the formation's temperature once it stops, so a file whose
+      PARAMETER set gives BHT or MRT a value also gives TCS, the time
+      circulation stopped. A value of -999.25 (a null value in common use) is
+      none.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (BHT, MRT and TCS Time
+      Circulation Stopped, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give the time circulation stopped as the TCS parameter.
+    when: >-
+      not empty(nullif($header.PARAMETER.BHT.VALUES, -999.25))
+      or not empty(nullif($header.PARAMETER.MRT.VALUES, -999.25))
+    check:
+      kind: assert
+      that: not empty(nullif($header.PARAMETER.TCS.VALUES, -999.25))
+
+  - id: dlis.extended.run_dated_before_tool_on_bottom
+    title: The run is dated no later than the day its tool reached bottom
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      A run begins before its tool reaches bottom, so the DATE parameter,
+      the date of the run, is at most run_date_slack_days after DLAB, the
+      date the logger reached bottom. Dates are read when written with the
+      month as a name or in year, month, day order (21-Aug-2011, 21 Aug 2011,
+      2011-08-21, 2011/08/21, 20110821); a two-digit year is of 1969 to 2068.
+      A date written another way, whose day and month could be read either
+      way round, is not judged, nor is a file of several logical files, whose
+      dates may belong to different runs.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (DATE and DLAB Date Logger
+      At Bottom, as the logging industry writes them and the files' LONG-NAME
+      says); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Check the DATE and DLAB parameters; one of them belongs to another run.
+    when: >-
+      matches(trim(text($header.PARAMETER.DATE.VALUES)), '^([0-9]{1,2}-[A-Za-z]{3}-([0-9]{2}|[0-9]{4})|[0-9]{1,2} [A-Za-z]{3} ([0-9]{2}|[0-9]{4})|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}/[0-9]{2}/[0-9]{2}|[0-9]{8})$')
+      and matches(trim(text($header.PARAMETER.DLAB.VALUES)), '^([0-9]{1,2}-[A-Za-z]{3}-([0-9]{2}|[0-9]{4})|[0-9]{1,2} [A-Za-z]{3} ([0-9]{2}|[0-9]{4})|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}/[0-9]{2}/[0-9]{2}|[0-9]{8})$')
+    check:
+      kind: assert
+      that: >-
+        $stat.rows > 1
+        or daysBetween(date(trim(text($header.PARAMETER.DATE.VALUES)), '%d-%b-%y', '%d-%b-%Y', '%d %b %y', '%d %b %Y', '%Y-%m-%d', '%Y/%m/%d', '%Y%m%d'),
+                       date(trim(text($header.PARAMETER.DLAB.VALUES)), '%d-%b-%y', '%d-%b-%Y', '%d %b %y', '%d %b %Y', '%Y-%m-%d', '%Y/%m/%d', '%Y%m%d'))
+           >= 0 - $param.run_date_slack_days
+      part: {inventory: 'true'}
+
+  - id: dlis.extended.equipment_length_unit
+    title: Every equipment length declares a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The LENGTH attribute of an EQUIPMENT object, where it holds a number,
+      declares its unit, and the unit is a length where QC knows it. A tool
+      string is assembled and its sensors are placed by these lengths, so a
+      length without its unit cannot be used. A file without an EQUIPMENT set
+      is not judged.
+    reference: >
+      API RP66 V1 §5.8.3, EQUIPMENT object, LENGTH attribute (Figure 5-13,
+      comment 7), and Appendix B, B.27 UNITS; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each equipment length its unit of length.
+    when: {part: EQUIPMENT}
+    check:
+      kind: row_assert
+      that: "not empty(unit) and (not isUnit(unit) or unitDimension(unit) = 'length')"
+      empty_values: judge
+      where: 'attribute = "LENGTH" and (not empty(value) or matches(trim(`text`), ''^[-+]?[0-9.]*[0-9]''))'
+      part: {sets: EQUIPMENT}
+
+  - id: dlis.extended.equipment_diameter_unit
+    title: Every equipment diameter declares a unit of length
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The MINIMUM-DIAMETER and MAXIMUM-DIAMETER attributes of an EQUIPMENT
+      object, the narrowest and the widest outside of the piece, where they
+      hold a number, declare their unit, and the unit is a length where QC
+      knows it. A file without an EQUIPMENT set is not judged.
+    reference: >
+      API RP66 V1 §5.8.3, EQUIPMENT object, MINIMUM-DIAMETER and
+      MAXIMUM-DIAMETER attributes (Figure 5-13, comments 8 and 9), and
+      Appendix B, B.27 UNITS; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give each equipment diameter its unit of length.
+    when: {part: EQUIPMENT}
+    check:
+      kind: row_assert
+      that: "not empty(unit) and (not isUnit(unit) or unitDimension(unit) = 'length')"
+      empty_values: judge
+      where: 'attribute in ["MINIMUM-DIAMETER", "MAXIMUM-DIAMETER"] and (not empty(value) or matches(trim(`text`), ''^[-+]?[0-9.]*[0-9]''))'
+      part: {sets: EQUIPMENT}
+
+  - id: dlis.extended.equipment_weight_unit
+    title: Every equipment weight declares a unit of mass or force
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The WEIGHT attribute of an EQUIPMENT object, its weight in air, where it
+      holds a number, declares its unit, and the unit is a mass or a force
+      where QC knows it (a weight is written either way: lbm, kg, lbf, N). A
+      file without an EQUIPMENT set is not judged.
+    reference: >
+      API RP66 V1 §5.8.3, EQUIPMENT object, WEIGHT attribute (Figure 5-13,
+      comment 11), and Appendix B, B.27 UNITS; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each equipment weight its unit.
+    when: {part: EQUIPMENT}
+    check:
+      kind: row_assert
+      that: "not empty(unit) and (not isUnit(unit) or unitDimension(unit) in ['mass', 'force'])"
+      empty_values: judge
+      where: 'attribute = "WEIGHT" and (not empty(value) or matches(trim(`text`), ''^[-+]?[0-9.]*[0-9]''))'
+      part: {sets: EQUIPMENT}

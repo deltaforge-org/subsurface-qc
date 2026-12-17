@@ -1,0 +1,72 @@
+# Pack irap, group Extended, subgroup Coordinates and coordinate systems. The
+# pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# spatial records; here they are written anew, in our own words, over the
+# header an Irap surface carries. The Irap format has no published
+# specification; its layout is the one RMS writes and the open readers and
+# writers of equinor (xtgeo, surfio) read and write: the identifier -996, the
+# rows, the increments, the origin and the far edges, the columns, the
+# rotation and its origin. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: irap.extended.east_edge_east_of_origin, severity: error }
+#     - { rule: irap.extended.east_edge_east_of_origin, enabled: false }
+pack: irap
+formats: [irap]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: irap.extended.east_edge_east_of_origin
+    title: The surface's greatest X is east of its origin
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The header gives the X of the grid's origin and the X of its far edge,
+      both before the grid is turned by its rotation; the far edge is the
+      origin's X plus the X increment times one less than the columns, as RMS
+      and the open Irap writers write it. A grid of more than one column, whose
+      nodes step by a positive X increment, therefore has its far edge's X
+      more than its origin's. A header whose far edge is not is of another
+      grid, or has the two swapped. A grid of one column, or with an X
+      increment that is not positive, is not judged.
+    reference: >
+      Irap surface header (RMS Irap ASCII and binary) as equinor's open
+      implementations define it: surfio irap.h (xmax = xori + (ncol - 1) *
+      xinc) and xtgeo _regsurf_export.py; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the header's origin and far edge X, and write the surface again from its source.
+    when: number($header.grid.columns) > 1 and number($header.grid.x_increment) > 0
+    check:
+      kind: assert
+      that: number($header.grid.x_origin) < number($header.grid.x_max)
+
+  - id: irap.extended.north_edge_north_of_origin
+    title: The surface's greatest Y is north of its origin
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The header gives the Y of the grid's origin and the Y of its far edge,
+      both before the grid is turned by its rotation; the far edge is the
+      origin's Y plus the Y increment times one less than the rows, as RMS and
+      the open Irap writers write it. A grid of more than one row, whose rows
+      step by a positive Y increment, therefore has its far edge's Y more than
+      its origin's. A grid of one row is not judged, nor is one whose Y
+      increment is not positive (a flipped grid, which irap.header.y_increment
+      reports).
+    reference: >
+      Irap surface header (RMS Irap ASCII and binary) as equinor's open
+      implementations define it: surfio irap.h (ymax = yori + (nrow - 1) *
+      yinc) and xtgeo _regsurf_export.py; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the header's origin and far edge Y, and write the surface again from its source.
+    when: number($header.grid.rows) > 1 and number($header.grid.y_increment) > 0
+    check:
+      kind: assert
+      that: number($header.grid.y_origin) < number($header.grid.y_max)

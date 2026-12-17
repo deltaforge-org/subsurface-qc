@@ -1,0 +1,78 @@
+# Pack ags4, group Extended, subgroup Well elevations and datums. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.ground_below_highest, severity: error }
+#     - { rule: ags4.extended.ground_below_highest, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Well elevations and datums'
+status: active
+parameters:
+  max_elevation:
+    default: 9000
+    description: >
+      The highest the ground, a kelly bushing, a drill floor or a depth
+      reference may stand, in metres above sea level whatever unit the file
+      writes it in. No ground on earth stands higher than 8,849 m, the summit
+      of Mount Everest, so a higher value is an elevation in feet written as
+      metres, or a typing slip. A business that knows its wells sets less.
+rules:
+  - id: ags4.extended.ground_below_highest
+    title: No location's ground level is higher than the earth's surface allows
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      In the LOCA group, every ground level (LOCA_GL, the level of the ground
+      relative to the datum of the location), taken to metres from the unit
+      the group's UNIT row declares, is at most max_elevation (9,000 m unless
+      a run sets it). A seabed below the datum is a negative level and
+      passes. A level whose unit is not a length QC knows, such as mOD
+      (metres above Ordnance Datum, which a file defines in its UNIT group),
+      or that is not written as a number, is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_GL (2DP, m in the AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check each ground level against the unit the LOCA group declares.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: convert(number(LOCA_GL), unitOf(LOCA_GL), 'm') <= $param.max_elevation
+      where: >-
+        matches(text(LOCA_GL), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and unitDimension(unitOf(LOCA_GL)) = 'length'
+
+  - id: ags4.extended.ground_level_has_unit
+    title: The ground level of the locations declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      LOCA_GL, the level of the ground at each location, declares a unit in
+      the LOCA group's UNIT row (the AGS4 data dictionary gives m; files also
+      write a level such as mOD, which their UNIT group defines), and a unit
+      QC knows is a length. A ground level without its unit reads as feet to
+      one reader and as metres to another. A unit QC does not know is not
+      judged for what it measures; a LOCA group whose ground levels are all
+      null is not judged.
+    reference: >
+      AGS4 data format, rule 8, group LOCA, heading LOCA_GL (m in the AGS4
+      data dictionary 4.0.3 to 4.2) and the group's UNIT row; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of LOCA_GL in the LOCA group's UNIT row.
+    check:
+      kind: assert
+      part: {group: LOCA}
+      that: >-
+        $stat.LOCA_GL.count = 0 or (not empty(unitOf(LOCA_GL))
+        and (not isUnit(unitOf(LOCA_GL)) or unitDimension(unitOf(LOCA_GL)) = 'length'))

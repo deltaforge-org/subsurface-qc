@@ -14,12 +14,36 @@ rules:
     check: { kind: null_fraction, columns: [bin_i, bin_j], max: 0 }
 
   - id: bingrid.positions.map_coordinates
-    title: Every position has its map easting and northing
+    title: Every position given on the map has its easting and northing
     severity: error
     category: data
     dimension: completeness
-    reference: IOGP P6/11, B6 and M6 records, the projected position slot
-    check: { kind: null_fraction, columns: [easting, northing], max: 0 }
+    status: active
+    description: >
+      A bin node (B6) or survey perimeter point (M6) gives its position in
+      the two coordinate reference systems its record type definition names,
+      as P6/11 expects the bin grid and the map grid, though it does not
+      require it. A position on the map grid gives both its easting and its
+      northing. The tuple of the first system is written for every position,
+      and that of the second for the first position of each record; a later
+      position of a record may leave the second out, and is then not judged.
+      A position given in the bin grid and in latitude and longitude, with no
+      map slot, is not judged either.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), H6,1,0,0 and H6,2,0,0 (the two
+      CRSs of each record type, generally the bin grid and the projected CRS,
+      not an absolute rule), B6 and M6 records (the position tuple in CRS 2
+      is mandatory for the first set of positions in each record, optional
+      in the second and subsequent sets)
+    check:
+      kind: null_fraction
+      columns: [easting, northing]
+      max: 0
+      where: >-
+        not (empty(easting) and empty(northing)
+        and (not empty(bin_i) or not empty(bin_j))
+        and (not empty(latitude) or not empty(longitude)))
+        and not (set_index > 0 and empty(easting) and empty(northing))
 
   - id: bingrid.positions.systems_declared
     title: The header says which position slot is the bin grid and which the map

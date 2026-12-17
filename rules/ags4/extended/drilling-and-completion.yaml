@@ -1,0 +1,166 @@
+# Pack ags4, group Extended, subgroup Drilling and completion. The pack's title
+# and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.hole_section_top_above_base, severity: error }
+#     - { rule: ags4.extended.hole_section_top_above_base, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Drilling and completion'
+status: active
+rules:
+  - id: ags4.extended.hole_section_top_above_base
+    title: Every drilled section's top is above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the HDPH group, the depth to the top of a section of a
+      hole drilled by one method, HDPH_TOP, is at most the depth to its base,
+      HDPH_BASE: taken to metres where both units are lengths QC knows,
+      compared as written where the two declare one unit. A row whose top or
+      base is not written as a number, or whose two units differ and are not
+      both lengths QC knows, is not judged.
+    reference: >
+      AGS4 data format, group HDPH, headings HDPH_TOP and HDPH_BASE (KEY, 2DP,
+      m in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the section's depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      part: {group: HDPH}
+      that: >-
+        iif(unitDimension(unitOf(HDPH_TOP)) = 'length' and unitDimension(unitOf(HDPH_BASE)) = 'length',
+        convert(number(HDPH_TOP), unitOf(HDPH_TOP), 'm') - convert(number(HDPH_BASE), unitOf(HDPH_BASE), 'm'),
+        number(HDPH_TOP) - number(HDPH_BASE)) <= 0
+      where: >-
+        matches(text(HDPH_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and matches(text(HDPH_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and (upper(trim(unitOf(HDPH_TOP))) = upper(trim(unitOf(HDPH_BASE)))
+        or (unitDimension(unitOf(HDPH_TOP)) = 'length' and unitDimension(unitOf(HDPH_BASE)) = 'length'))
+
+  - id: ags4.extended.hole_section_starts_before_it_ends
+    title: The work on every drilled section starts before it ends
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the HDPH group, the start of the section, HDPH_STAR, is
+      not after its end, HDPH_ENDD: by the day, and to the minute where both
+      give a time of day. AGS4 writes them as data type DT in the format the
+      UNIT row gives, yyyy-mm-ddThh:mm in the AGS4 data dictionary. A row
+      without either, or with one that is not a day of the calendar written
+      year first, is not judged.
+    reference: >
+      AGS4 data format, group HDPH, headings HDPH_STAR and HDPH_ENDD (DT,
+      yyyy-mm-ddThh:mm in the AGS4 data dictionary 4.0.3 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the two dates and times; a start and an end are easily swapped.
+    check:
+      kind: row_assert
+      part: {group: HDPH}
+      that: >-
+        date(left(trim(text(HDPH_STAR)), 10)) <= date(left(trim(text(HDPH_ENDD)), 10))
+        and (not matches(trim(text(HDPH_STAR)), '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]([01][0-9]|2[0-3]):[0-5][0-9]')
+        or not matches(trim(text(HDPH_ENDD)), '^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]([01][0-9]|2[0-3]):[0-5][0-9]')
+        or date(replace(left(trim(text(HDPH_STAR)), 16), ' ', 'T') & ':00Z') <= date(replace(left(trim(text(HDPH_ENDD)), 16), ' ', 'T') & ':00Z'))
+      where: >-
+        matches(trim(text(HDPH_STAR)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')
+        and matches(trim(text(HDPH_ENDD)), '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9]))')
+
+  - id: ags4.extended.hole_section_top_has_unit
+    title: The top depth of the drilled sections declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      HDPH_TOP, the depth to the top of each drilled section, declares a unit
+      in the HDPH group's UNIT row, and a unit QC knows is a length (the AGS4
+      data dictionary gives m). A unit QC does not know is not judged for
+      what it measures; an HDPH group whose tops are all null is not judged.
+    reference: >
+      AGS4 data format, rule 8, group HDPH, heading HDPH_TOP (m in the AGS4
+      data dictionary 4.0.3 to 4.2) and the group's UNIT row; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of HDPH_TOP, m, in the HDPH group's UNIT row.
+    check:
+      kind: assert
+      part: {group: HDPH}
+      that: >-
+        $stat.HDPH_TOP.count = 0 or (not empty(unitOf(HDPH_TOP))
+        and (not isUnit(unitOf(HDPH_TOP)) or unitDimension(unitOf(HDPH_TOP)) = 'length'))
+
+  - id: ags4.extended.hole_section_base_has_unit
+    title: The base depth of the drilled sections declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      HDPH_BASE, the depth to the base of each drilled section, declares a
+      unit in the HDPH group's UNIT row, and a unit QC knows is a length (the
+      AGS4 data dictionary gives m). A unit QC does not know is not judged
+      for what it measures; an HDPH group whose bases are all null is not
+      judged.
+    reference: >
+      AGS4 data format, rule 8, group HDPH, heading HDPH_BASE (m in the AGS4
+      data dictionary 4.0.3 to 4.2) and the group's UNIT row; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of HDPH_BASE, m, in the HDPH group's UNIT row.
+    check:
+      kind: assert
+      part: {group: HDPH}
+      that: >-
+        $stat.HDPH_BASE.count = 0 or (not empty(unitOf(HDPH_BASE))
+        and (not isUnit(unitOf(HDPH_BASE)) or unitDimension(unitOf(HDPH_BASE)) = 'length'))
+
+  - id: ags4.extended.hole_diameter_positive
+    title: Every hole section's diameter is more than zero
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      On every row of the HDIA group, HDIA_DIAM, the diameter the hole was
+      drilled or bored at down to the depth HDIA_DPTH, is more than 0: a hole
+      has a width, and a diameter not measured is the null "" (rule 12), not
+      0. A row whose HDIA_DIAM is null or not written as a number is not
+      judged here.
+    reference: >
+      AGS4 data format, rule 12, group HDIA (hole diameter by depth), heading
+      HDIA_DIAM (KEY, 0DP, mm in the AGS4 data dictionary 4.0.3 to 4.2);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the diameter of the hole section, or leave it null where it was not recorded.
+    check:
+      kind: row_assert
+      part: {group: HDIA}
+      that: number(HDIA_DIAM) > 0
+      where: "matches(text(HDIA_DIAM), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')"
+
+  - id: ags4.extended.casing_base_below_surface
+    title: Every casing's base is below the top of the hole
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      On every row of the CDIA group, CDIA_DPTH, the depth of the base of the
+      casing of the diameter CDIA_DIAM gives, is more than 0: a casing the
+      group lists is set in the hole, so its base is below the hole's top. A
+      row whose CDIA_DPTH is null or not written as a number is not judged
+      here.
+    reference: >
+      AGS4 data format, group CDIA (casing diameter by depth), heading
+      CDIA_DPTH (KEY, 2DP, m in the AGS4 data dictionary 4.0.3 to 4.2);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the depth the casing reaches, or leave it null where it was not recorded.
+    check:
+      kind: row_assert
+      part: {group: CDIA}
+      that: number(CDIA_DPTH) > 0
+      where: "matches(text(CDIA_DPTH), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')"

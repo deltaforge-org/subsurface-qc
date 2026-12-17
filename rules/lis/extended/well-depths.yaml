@@ -1,0 +1,71 @@
+# Pack lis, group Extended, subgroup Well depths. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: lis.extended.tvd_within_reach, severity: error }
+#     - { rule: lis.extended.tvd_within_reach, enabled: false }
+pack: lis
+formats: [lis]
+group: Extended
+subgroup: 'Well depths'
+status: active
+parameters:
+  max_tvd:
+    default: 12500
+    description: >
+      The deepest true vertical depth a depth of the file may have, in metres
+      whatever unit the file writes it in. The deepest hole ever drilled, the
+      Kola Superdeep Borehole, reached 12,262 m; a deeper value is a depth in
+      the wrong unit or a typing slip.
+rules:
+  - id: lis.extended.tvd_within_reach
+    title: No true vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVD curve, taken to metres from the unit of length
+      the curve declares (feet, metres or the tenth of an inch), is at most
+      max_tvd (12,500 m unless a run sets it). A curve in a unit QC does not
+      know as a length is not judged, and neither is a reading equal to the
+      absent value the Data Format Specification declares, or -999.25, its
+      default.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the Absent Value entry block (type 12,
+      default -999.25); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TVD curve and its unit.
+    check:
+      kind: row_assert
+      that: convert(TVD, unitOf(TVD), 'm') <= $param.max_tvd
+      where: "not empty(TVD) and TVD != -999.25 and unitDimension(unitOf(TVD)) = 'length'"
+
+  - id: lis.extended.tvdss_within_reach
+    title: No subsea vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVDSS (or SSTVD) curve, taken to metres from the
+      unit of length the curve declares, is at most max_tvd (12,500 m unless
+      a run sets it). A curve in a unit QC does not know as a length is not
+      judged, and neither is a reading equal to the absent value the Data
+      Format Specification declares, or -999.25, its default.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the Absent Value entry block (type 12,
+      default -999.25); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the subsea depth curve and its unit.
+    check:
+      kind: row_assert
+      that: convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= $param.max_tvd
+      where: "not empty(`$match:^(TVDSS|SSTVD)$`) and `$match:^(TVDSS|SSTVD)$` != -999.25 and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'"

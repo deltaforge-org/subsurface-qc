@@ -1,0 +1,389 @@
+# Pack dlis, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.depth_parameters_are_lengths, severity: error }
+#     - { rule: dlis.extended.depth_parameters_are_lengths, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Units of measure'
+status: active
+rules:
+  - id: dlis.extended.depth_parameters_are_lengths
+    title: Every elevation, depth and size parameter is in a unit of length
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The elevations EKB, EDF, EGL, ELZ, EPD and APD, the depths TDD, TDL,
+      TLI, BLI, CBDR, CBLO and WD, and the sizes BS and CSIZ each declare a
+      unit of length when they declare a unit QC knows. A unit QC does not
+      know is not judged here, and a file that declares a known unit for
+      none of them is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27
+      UNITS (the mnemonics as the logging industry writes them and the files'
+      LONG-NAME says: elevations of the kelly bushing, derrick floor, ground,
+      log zero and permanent datum and the height above it; total depths of
+      the driller and the logger; the logged interval; the casing bottom;
+      the water depth; bit and casing size); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write each elevation, depth and size with the unit of length it is measured in.
+    when: >-
+      isUnit($unit.PARAMETER.EKB.VALUES) or isUnit($unit.PARAMETER.EDF.VALUES) or isUnit($unit.PARAMETER.EGL.VALUES)
+      or isUnit($unit.PARAMETER.ELZ.VALUES) or isUnit($unit.PARAMETER.EPD.VALUES) or isUnit($unit.PARAMETER.APD.VALUES)
+      or isUnit($unit.PARAMETER.TDD.VALUES) or isUnit($unit.PARAMETER.TDL.VALUES) or isUnit($unit.PARAMETER.TLI.VALUES)
+      or isUnit($unit.PARAMETER.BLI.VALUES) or isUnit($unit.PARAMETER.CBDR.VALUES) or isUnit($unit.PARAMETER.CBLO.VALUES)
+      or isUnit($unit.PARAMETER.WD.VALUES) or isUnit($unit.PARAMETER.BS.VALUES) or isUnit($unit.PARAMETER.CSIZ.VALUES)
+    check:
+      kind: assert
+      that: >-
+        (not isUnit($unit.PARAMETER.EKB.VALUES) or unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.EDF.VALUES) or unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.EGL.VALUES) or unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.ELZ.VALUES) or unitDimension($unit.PARAMETER.ELZ.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.EPD.VALUES) or unitDimension($unit.PARAMETER.EPD.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.APD.VALUES) or unitDimension($unit.PARAMETER.APD.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.TDD.VALUES) or unitDimension($unit.PARAMETER.TDD.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.TDL.VALUES) or unitDimension($unit.PARAMETER.TDL.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.TLI.VALUES) or unitDimension($unit.PARAMETER.TLI.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.BLI.VALUES) or unitDimension($unit.PARAMETER.BLI.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.CBDR.VALUES) or unitDimension($unit.PARAMETER.CBDR.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.CBLO.VALUES) or unitDimension($unit.PARAMETER.CBLO.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.WD.VALUES) or unitDimension($unit.PARAMETER.WD.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.BS.VALUES) or unitDimension($unit.PARAMETER.BS.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.CSIZ.VALUES) or unitDimension($unit.PARAMETER.CSIZ.VALUES) = 'length')
+
+  - id: dlis.extended.elevation_units_declared
+    title: Every elevation and water depth parameter declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each value of the PARAMETER objects EKB, EDF, EGL and ELZ (the
+      elevations of the kelly bushing, the derrick floor, the ground and the
+      log's zero above the permanent datum), EPD (the elevation of the
+      permanent datum), APD (the height of the depth reference above it) and
+      WD (the water depth) is written with its units, by the object or by the
+      set's template, in every logical file and for every zone. RP66 reads a
+      value whose units are null as unitless and one without them as of no
+      known unit, and neither is an elevation: 25 is feet to one reader and
+      metres to another. A value written as text that is not a plain number
+      (25.0 m), and a value of -999.25 (a null value in common use), are not
+      judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (Figure 5-12), and Appendix
+      B, B.27 UNITS (the mnemonics as the logging industry writes them and
+      the files' LONG-NAME says); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each elevation parameter with the unit of its value.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        attribute = "VALUES"
+        and upper(trim(object_name)) in ["EKB", "EDF", "EGL", "ELZ", "EPD", "APD", "WD"]
+        and ((not empty(value) and value != -999.25)
+             or (matches(trim(`text`), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$') and number(`text`) != -999.25))
+      part: {sets: 'PARAMETER'}
+
+  - id: dlis.extended.depths_declare_units
+    title: Every total depth, logged interval and casing depth parameter declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each value of the PARAMETER objects TDD and TDL (the total depths of
+      the driller and the logger), TLI and BLI (the top and the bottom of the
+      logged interval) and CBDR and CBLO (the casing bottom of the driller
+      and of the logger) is written with its units, by the object or by the
+      set's template, in every logical file and for every zone. RP66 reads a
+      value whose units are null as unitless and one without them as of no
+      known unit, and neither is a depth. A value written as text that is not
+      a plain number, and a value of -999.25 (a null value in common use), are
+      not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (Figure 5-12), and Appendix
+      B, B.27 UNITS (the mnemonics as the logging industry writes them and
+      the files' LONG-NAME says); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each depth parameter with the unit of length it is measured in.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        attribute = "VALUES"
+        and upper(trim(object_name)) in ["TDD", "TDL", "TLI", "BLI", "CBDR", "CBLO"]
+        and ((not empty(value) and value != -999.25)
+             or (matches(trim(`text`), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$') and number(`text`) != -999.25))
+      part: {sets: 'PARAMETER'}
+
+  - id: dlis.extended.bit_size_unit_declared
+    title: The bit size and the casing size declare their units
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each value of the PARAMETER objects BS (the bit size) and CSIZ (the
+      casing size) is written with its units, by the object or by the set's
+      template, in every logical file and for every zone. A size of 8.5 is a
+      hole in inches and 216 one in millimetres, so a size without its unit
+      cannot be read. A value written as text that is not a plain number, and
+      a value of -999.25 (a null value in common use), are not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (Figure 5-12), and Appendix
+      B, B.27 UNITS (BS Bit Size and CSIZ Current Casing Size, as the logging
+      industry writes them and the files' LONG-NAME says); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the BS and CSIZ parameters' values their unit.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        attribute = "VALUES"
+        and upper(trim(object_name)) in ["BS", "CSIZ"]
+        and ((not empty(value) and value != -999.25)
+             or (matches(trim(`text`), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$') and number(`text`) != -999.25))
+      part: {sets: 'PARAMETER'}
+
+  - id: dlis.extended.temperature_units_declared
+    title: Every recorded bottom hole and maximum temperature declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each value of the PARAMETER objects BHT and MRT, the bottom hole and
+      the maximum recorded temperatures of the run, is written with its
+      units, by the object or by the set's template, in every logical file
+      and for every zone: 100 is a hot well in Fahrenheit and a very hot one
+      in Celsius. A value written as text that is not a plain number, and a
+      value of -999.25 (a null value in common use), are not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (Figure 5-12), and Appendix
+      B, B.27 UNITS (BHT Bottom Hole Temperature and MRT Maximum Recorded
+      Temperature, as the logging industry writes them and the files'
+      LONG-NAME says); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give each temperature parameter's value its unit (degC or degF).
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        attribute = "VALUES"
+        and upper(trim(object_name)) in ["BHT", "MRT"]
+        and ((not empty(value) and value != -999.25)
+             or (matches(trim(`text`), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$') and number(`text`) != -999.25))
+      part: {sets: 'PARAMETER'}
+
+  - id: dlis.extended.mud_properties_declare_unit
+    title: Every mud property parameter declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each value of the PARAMETER objects for the resistivities of the mud,
+      its filtrate and its cake (RM, RMF, RMC, and RMS, RMFS, RMCS of the
+      sample), the temperatures the sample resistivities were measured at
+      (MST, MFST, MCST), and the mud's density, viscosity and fluid loss
+      (DFD, DFV, DFL) is written with its units, by the object or by the
+      set's template, in every logical file and for every zone. A density of
+      1.2 read as kilograms per cubic metre is a thousand times off, and a
+      funnel viscosity in seconds is another measurement than one in
+      centipoise. The mud's pH, which has no unit, is not judged, nor is a
+      value written as text that is not a plain number, or of -999.25 (a null
+      value in common use).
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (Figure 5-12), and Appendix
+      B, B.27 UNITS (the mnemonics as the logging industry writes them and
+      the files' LONG-NAME says; LAS 2.0 §5 writes DFD, DFV, DFL and RMFS
+      with their units the same way); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each mud property's values with their units.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: >-
+        attribute = "VALUES"
+        and upper(trim(object_name)) in ["RM", "RMF", "RMC", "RMS", "RMFS", "RMCS", "MST", "MFST", "MCST", "DFD", "DFV", "DFL"]
+        and ((not empty(value) and value != -999.25)
+             or (matches(trim(`text`), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$') and number(`text`) != -999.25))
+      part: {sets: 'PARAMETER'}
+
+  - id: dlis.extended.depth_units_known
+    title: The logged interval and the total depths are in units QC knows
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      The unit the TLI, BLI, TDL and TDD parameters declare is a unit QC
+      knows (see Expressions, Units), however it is spelled. RP66 fixes no
+      list of units: a units expression is a dictionary-controlled letter
+      symbol with an optional scalar, so a sound file can write a length QC
+      does not know. The rule is kept in development for a business that
+      wants its deliveries in the units QC converts.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write each of these units as a standard unit symbol, such as m or ft.
+    when: >-
+      not empty($unit.PARAMETER.TLI.VALUES) or not empty($unit.PARAMETER.BLI.VALUES)
+      or not empty($unit.PARAMETER.TDL.VALUES) or not empty($unit.PARAMETER.TDD.VALUES)
+    check:
+      kind: assert
+      that: >-
+        (empty($unit.PARAMETER.TLI.VALUES) or isUnit($unit.PARAMETER.TLI.VALUES))
+        and (empty($unit.PARAMETER.BLI.VALUES) or isUnit($unit.PARAMETER.BLI.VALUES))
+        and (empty($unit.PARAMETER.TDL.VALUES) or isUnit($unit.PARAMETER.TDL.VALUES))
+        and (empty($unit.PARAMETER.TDD.VALUES) or isUnit($unit.PARAMETER.TDD.VALUES))
+
+  - id: dlis.extended.interval_in_metres_or_feet
+    title: The logged interval is in metres or feet
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      Where TLI and BLI have a value and a unit of length, they are in metres
+      or in feet (the international foot or the US survey foot), however the
+      unit is spelled. Logging companies commonly write well depths in metres
+      or feet, which RP66 does not require: it fixes no list of units. A unit
+      QC does not know, or that is not a length, is not judged here, nor is a
+      value of -999.25 (a null value in common use).
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TLI Top Log Interval and BLI Bottom Log Interval, as the logging
+      industry writes them and the files' LONG-NAME says); a convention of
+      the logging industry, which the standard does not define; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Deliver the interval in metres or feet, or turn this rule off where another unit is agreed.
+    when: >-
+      (not empty(nullif($header.PARAMETER.TLI.VALUES, -999.25)) and unitDimension($unit.PARAMETER.TLI.VALUES) = 'length')
+      or (not empty(nullif($header.PARAMETER.BLI.VALUES, -999.25)) and unitDimension($unit.PARAMETER.BLI.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (empty(nullif($header.PARAMETER.TLI.VALUES, -999.25)) or unitDimension($unit.PARAMETER.TLI.VALUES) != 'length'
+         or unitSymbol($unit.PARAMETER.TLI.VALUES) in ['m', 'ft', 'ftUS'])
+        and (empty(nullif($header.PARAMETER.BLI.VALUES, -999.25)) or unitDimension($unit.PARAMETER.BLI.VALUES) != 'length'
+         or unitSymbol($unit.PARAMETER.BLI.VALUES) in ['m', 'ft', 'ftUS'])
+
+  - id: dlis.extended.tvd_in_feet_or_metres
+    title: The true vertical depth channel is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVD channel that declares UNITS declares the metre or the foot (the
+      international or the US survey foot), however they are spelled, or the
+      tenth of an inch DLIS writers also use for depths (0.1 in, a unit RP66
+      writes as a scalar before the symbol). Logging companies commonly
+      write depths in these units, which RP66 does not require. A unit QC does
+      not know is not judged, since it may be a spelling of one of them.
+    reference: >
+      API RP66 V1 §5.5.1, CHANNEL object, UNITS attribute, and Appendix B,
+      B.27 UNITS (a scalar such as 0.1 may precede the unit symbol); a
+      convention of the logging industry, which the standard does not
+      define; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the TVD channel in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "empty(unitOf(TVD)) or not isUnit(unitOf(TVD)) or unitSymbol(unitOf(TVD)) in ['m', 'ft', 'ftUS', '0.1 in']"
+
+  - id: dlis.extended.tvdss_in_feet_or_metres
+    title: The subsea vertical depth channel is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVDSS (or SSTVD) channel that declares UNITS declares the metre or
+      the foot (the international or the US survey foot), however they are
+      spelled, or the tenth of an inch DLIS writers also use for depths.
+      Logging companies commonly write depths in these units, which RP66
+      does not require. A unit QC does not know is not judged, since it may
+      be a spelling of one of them.
+    reference: >
+      API RP66 V1 §5.5.1, CHANNEL object, UNITS attribute, and Appendix B,
+      B.27 UNITS; a convention of the logging industry, which the standard
+      does not define; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the subsea depth channel in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: >-
+        empty(unitOf(`$match:^(TVDSS|SSTVD)$`)) or not isUnit(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        or unitSymbol(unitOf(`$match:^(TVDSS|SSTVD)$`)) in ['m', 'ft', 'ftUS', '0.1 in']
+
+  - id: dlis.extended.logger_td_unit_metres_or_feet
+    title: The logger's total depth is in metres or feet
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      The TDL parameter, when it has a value and declares a unit of length,
+      declares metres or feet (the international or the US survey foot),
+      however the unit is spelled. Logging companies commonly write total
+      depths in metres or feet, which RP66 does not require. A unit QC does
+      not know is not judged, nor is a value of -999.25 (a null value in
+      common use).
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (TDL Total Depth - Logger, as the logging industry writes it and the
+      files' LONG-NAME says); a convention of the logging industry, which the
+      standard does not define; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Give TDL in metres or feet.
+    when: >-
+      not empty(nullif($header.PARAMETER.TDL.VALUES, -999.25))
+      and unitDimension($unit.PARAMETER.TDL.VALUES) = 'length'
+    check:
+      kind: assert
+      that: unitSymbol($unit.PARAMETER.TDL.VALUES) in ['m', 'ft', 'ftUS']
+
+  - id: dlis.extended.elevation_units_feet_or_metres
+    title: Every elevation parameter is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      The EKB, EDF and EGL parameters, when they have a value and declare a
+      unit of length, are in metres or in feet (the international or the US
+      survey foot), however the unit is spelled. Logging companies commonly
+      write elevations in metres or feet, which RP66 does not require. A
+      unit that is not a length is depth_parameters_are_lengths' to report
+      and a missing unit elevation_units_declared's; a unit QC does not know,
+      and a value of -999.25 (a null value in common use), are not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES, and Appendix B, B.27 UNITS
+      (EKB, EDF and EGL, the elevations of the kelly bushing, the derrick
+      floor and the ground, as the logging industry writes them and the
+      files' LONG-NAME says); a convention of the logging industry, which the
+      standard does not define; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each elevation in metres or feet, the unit the well's surveys are in.
+    when: >-
+      (not empty(nullif($header.PARAMETER.EKB.VALUES, -999.25)) and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+      or (not empty(nullif($header.PARAMETER.EDF.VALUES, -999.25)) and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+      or (not empty(nullif($header.PARAMETER.EGL.VALUES, -999.25)) and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (empty(nullif($header.PARAMETER.EKB.VALUES, -999.25)) or unitDimension($unit.PARAMETER.EKB.VALUES) != 'length'
+         or unitSymbol($unit.PARAMETER.EKB.VALUES) in ['m', 'ft', 'ftUS'])
+        and (empty(nullif($header.PARAMETER.EDF.VALUES, -999.25)) or unitDimension($unit.PARAMETER.EDF.VALUES) != 'length'
+         or unitSymbol($unit.PARAMETER.EDF.VALUES) in ['m', 'ft', 'ftUS'])
+        and (empty(nullif($header.PARAMETER.EGL.VALUES, -999.25)) or unitDimension($unit.PARAMETER.EGL.VALUES) != 'length'
+         or unitSymbol($unit.PARAMETER.EGL.VALUES) in ['m', 'ft', 'ftUS'])

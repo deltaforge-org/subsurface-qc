@@ -1,0 +1,155 @@
+# Pack ags4, group Extended, subgroup Coordinates and coordinate systems. The
+# pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.latitude_in_range, severity: error }
+#     - { rule: ags4.extended.latitude_in_range, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: ags4.extended.latitude_in_range
+    title: Every hole's latitude is from -90 to 90 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      LOCA_LAT, the latitude of a location or of the start of a traverse, is
+      no more than 90 degrees north or south. The AGS4 data dictionary gives
+      the heading the data type DMS, degrees, minutes and seconds
+      (51:28:52.498): a value written so is read as its three parts, with its
+      sign and any hemisphere letter set aside. A value written as decimal
+      degrees, under no unit or a unit of degrees, is read as a number. A
+      larger value is most often the longitude in the latitude's place, or a
+      grid coordinate. A value written any other way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_LAT (data type DMS, AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check LOCA_LAT, and that it is not the longitude or a grid coordinate.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: >-
+        iif(matches(text(LOCA_LAT), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$'),
+        abs(number(LOCA_LAT)),
+        number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+        + number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) / 60
+        + number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) / 3600)
+        <= 90
+      where: >-
+        (matches(text(LOCA_LAT), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$')
+        and (empty(unitOf(LOCA_LAT)) or unitSymbol(unitOf(LOCA_LAT)) = 'deg'))
+        or matches(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+
+  - id: ags4.extended.longitude_in_range
+    title: Every hole's longitude is from -180 to 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      LOCA_LON, the longitude of a location or of the start of a traverse, is
+      no more than 180 degrees east or west. The AGS4 data dictionary gives
+      the heading the data type DMS, degrees, minutes and seconds: a value
+      written so is read as its three parts, with its sign and any
+      hemisphere letter set aside. A value written as decimal degrees, under
+      no unit or a unit of degrees, is read as a number. A larger value is
+      most often a grid coordinate, or a longitude counted from 0 to 360. A
+      value written any other way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_LON (data type DMS, AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check LOCA_LON, and give it from -180 to 180 degrees.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: >-
+        iif(matches(text(LOCA_LON), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$'),
+        abs(number(LOCA_LON)),
+        number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+        + number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm')) / 60
+        + number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')) / 3600)
+        <= 180
+      where: >-
+        (matches(text(LOCA_LON), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$')
+        and (empty(unitOf(LOCA_LON)) or unitSymbol(unitOf(LOCA_LON)) = 'deg'))
+        or matches(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+
+  - id: ags4.extended.latitude_not_zero
+    title: No hole's latitude is zero
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      LOCA_LAT is not 0, written as decimal degrees or as degrees, minutes
+      and seconds that are all 0. A latitude of 0 is often a field never
+      filled in, which AGS4 writes as the null "" (rule 12) and not as 0; but
+      a hole may stand on the equator, and the AGS4 rules do not forbid it,
+      so the rule is in development: a run asks for it (--status all), or a
+      business whose sites are far from the equator copies it with status:
+      active. A value written another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_LAT (data type DMS), and
+      rule 12 (null data); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the hole's latitude, or leave it null ("") when it is not known.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: >-
+        iif(matches(text(LOCA_LAT), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$'),
+        number(LOCA_LAT),
+        number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+        + number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm'))
+        + number(capture(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')))
+        != 0
+      where: >-
+        (matches(text(LOCA_LAT), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$')
+        and (empty(unitOf(LOCA_LAT)) or unitSymbol(unitOf(LOCA_LAT)) = 'deg'))
+        or matches(text(LOCA_LAT), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')
+
+  - id: ags4.extended.longitude_not_zero
+    title: No hole's longitude is zero
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      LOCA_LON is not 0, written as decimal degrees or as degrees, minutes
+      and seconds that are all 0. A longitude of 0 is often a field never
+      filled in, which AGS4 writes as the null "" (rule 12) and not as 0; but
+      the prime meridian crosses England and the southern North Sea, where
+      many AGS4 files are made, and the AGS4 rules do not forbid it, so the
+      rule is in development: a run asks for it (--status all), or a business
+      whose sites are far from the meridian copies it with status: active. A
+      value written another way is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_LON (data type DMS), and
+      rule 12 (null data); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the hole's longitude, or leave it null ("") when it is not known.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: >-
+        iif(matches(text(LOCA_LON), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$'),
+        number(LOCA_LON),
+        number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'd'))
+        + number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 'm'))
+        + number(capture(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$', 's')))
+        != 0
+      where: >-
+        (matches(text(LOCA_LON), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *$')
+        and (empty(unitOf(LOCA_LON)) or unitSymbol(unitOf(LOCA_LON)) = 'deg'))
+        or matches(text(LOCA_LON), '^ *[-+]?(?P<d>[0-9]{1,3})[^0-9]+(?P<m>[0-9]{1,2})[^0-9]+(?P<s>[0-9]{1,2}([.][0-9]*)?)[^0-9]*$')

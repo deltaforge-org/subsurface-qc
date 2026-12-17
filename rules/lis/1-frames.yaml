@@ -1,5 +1,6 @@
 # What LIS-79 asks of the frames of a well log: frames that read to their
-# end, a depth that runs one way, and curves that say their units.
+# end, a depth that runs one way, and curves of a measured quantity that say
+# their units.
 #
 # A record type, a representation code or a data format specification the
 # standard does not define is refused by the reader itself, and so fails
@@ -35,9 +36,45 @@ rules:
     check: { kind: monotonic, column: dept, direction: either, strict: true }
 
   - id: lis.frames.units_declared
-    title: Every curve declares its unit
-    severity: info
+    title: Every curve of a measured quantity declares its unit
+    severity: warning
     category: data
     dimension: completeness
-    reference: LIS-79 data format specification record, datum specification block units
-    check: { kind: column_unit_declared, columns: ['$numeric_except_first'] }
+    status: active
+    description: >
+      A curve whose mnemonic QC's mnemonic vocabulary knows as a physical
+      quantity (a depth, a resistivity, a density, a slowness, a gamma ray, a
+      caliper, an inclination or azimuth, a potential, a temperature, a
+      tension, a permeability, a cement bond amplitude) or as a drilling
+      measurement (rate of penetration, weight on bit, rotary speed, bit
+      size, torque, hook load, standpipe pressure, mud flow, density, the
+      bit's drilled time and distance) writes its unit in the units field of
+      its Datum Specification Block. A blank field leaves a quantity of
+      physical dimension unreadable: a depth of 3000 is metres or feet. A
+      curve QC does not know by its mnemonic, and a curve that may have no
+      unit (a fraction such as a porosity or a saturation, a ratio, a flag, a
+      count, a code), are not judged, since LIS-79 does not say a blank units
+      field is wrong for them.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block, Units (4 characters, comment 3(d): the units of measurement for
+      the datum); the curve mnemonics are the logging industry's
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$quantity:depth'
+        - '$quantity:resistivity'
+        - '$quantity:density'
+        - '$quantity:acoustic'
+        - '$quantity:geometry'
+        - '$quantity:potential'
+        - '$quantity:temperature'
+        - '$quantity:force'
+        - '$quantity:permeability'
+        - '$quantity:casing_integrity'
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:ROP'
+        - '$mnemonic:WOB'
+        - '$mnemonic:RPM'
+        - '$match:^(ROPA|WOBA|WOBX|BDIA|TQ|TQA|TQX|TORQ|TORQUE|HKLD|HKLA|HKLX|SPPA|MFIA|MFOA|MDIA|MDOA|BDTI|BDDI)$'

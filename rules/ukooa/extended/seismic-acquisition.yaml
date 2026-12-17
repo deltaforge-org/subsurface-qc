@@ -1,0 +1,192 @@
+# Pack ukooa, group Extended, subgroup Seismic acquisition. The pack's title
+# and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records a UKOOA P1/90 or IOGP P1/11 file carries. They inform rather than
+# judge: each fails as a warning, which marks a file "with warnings" and does
+# not fail a run. A business that wants one to count raises it in its own
+# pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ukooa.extended.positioning_system_named, severity: error }
+#     - { rule: ukooa.extended.positioning_system_named, enabled: false }
+pack: ukooa
+formats: [ukooa]
+group: Extended
+subgroup: 'Seismic acquisition'
+status: active
+parameters:
+  line_name_pattern:
+    default: '^[^#?/]*$'
+    description: >
+      The regular expression every line name matches. The default forbids
+      the number sign, the question mark and the slash, which break file
+      names, paths and queries a line name is carried into; a business with
+      a naming rule of its own writes it here.
+rules:
+  - id: ukooa.extended.positioning_system_named
+    title: A P1/90 header describes the positioning system the positions were captured with
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      A P1/90 file describes in H0700 the positioning and onboard computer
+      systems its positions were captured with (the satellite or radio
+      system and the integrated navigation system): not blank, and not N/A,
+      NONE or UNKNOWN. How a position was captured says how far it can be
+      trusted. P1/90 makes H0700 one of the records every survey carries;
+      it allows an N/A entry in a mandatory record that does not apply, and
+      every post-plot position was captured by some system.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 0100 to 0800
+      are mandatory for all surveys) and header record H0700 (descriptions of
+      positioning and onboard computer systems); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Describe the positioning system in an H0700 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: [H0700]}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN']}
+
+  - id: ukooa.extended.client_named
+    title: A P1/11 file names the client of the survey
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p111]
+    description: >
+      The common header of a P1/11 file has an HC,0,4,0 record whose client
+      company name (field 6) names the client the survey was acquired for:
+      not blank, and not N/A, NONE or UNKNOWN. P1/11 has every file begin
+      with its file identification record and then records HC,0,1,0 to
+      HC,0,7,0. (A P1/90 file names its client in H0300, which the rule
+      ukooa.header.client checks.)
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), section 2.5 (each file shall
+      begin with the OGP file identification record and then records
+      HC,0,1,0 to HC,0,7,0) and record HC,0,4,0 (client); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Name the client in an HC,0,4,0 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: ['HC,0,4,0']}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN']}
+
+  - id: ukooa.extended.source_described
+    title: A P1/90 file describes its seismic source
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      A P1/90 file has an H0103 record, the source details: the name of each
+      source the survey was shot with and its identifiers, or N/A, which
+      P1/90 allows in a mandatory record that does not apply. A blank record,
+      or one that says the source is UNKNOWN, describes none. The kind of
+      source decides how the data is processed, and the positions are of it.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 0100 to 0800
+      are mandatory for all surveys even if a N/A entry is required;
+      configuration details) and header record H0103 (source details, name
+      and identifiers); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Describe each source in an H0103 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: [H0103]}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['UNKNOWN', 'UNK']}
+
+  - id: ukooa.extended.heights_given
+    title: Every P1/90 or P1/84 position gives its water depth or elevation
+    severity: warning
+    category: data
+    dimension: completeness
+    versions: [p190, p184]
+    description: >
+      Every position of a P1/90 or P1/84 file writes the water depth at the
+      point, or on land its elevation, measured from the vertical datum the
+      header names (P1/90 H1700, P1/84 H17): a P1/90 type 1 data record in
+      columns 65 to 70 (item 12), a P1/90 type 2 record in columns 37 to 42
+      (item 8), a P1/84 point record in columns 65 to 70 (item 8). The
+      formats give every such record the field and mark no field but the
+      spare ones as optional. A point without it cannot be placed in height.
+      The receiver groups of a streamer's receiver records (R), which have
+      no such field, are not judged, nor are SEG-P1 and P1/11 files.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 1 data records, item 12 (water depth
+      or elevation, columns 65 to 70), type 2 data records, item 8 (elevation
+      or water depth, columns 37 to 42), and header record H1700; UKOOA P1/84
+      (IOGP extract), section B.4 point records, item 8 (water depth, columns
+      65 to 70), and header record H17; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the water depth or elevation on every position record.
+    check:
+      kind: row_assert
+      that: not empty(water_depth)
+      empty_values: judge
+      where: 'record_type != "R"'
+
+  - id: ukooa.extended.line_names_well_formed
+    title: No line name holds a character the naming rule forbids
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      Every line name matches line_name_pattern, by default a name without a
+      number sign, a question mark or a slash. P1/90 and P1/11 let a line
+      name hold any character, so this is a business's naming rule and not
+      the format's; it is in development: a run asks for it (--status all),
+      or a business that keeps such a rule copies it with status: active and
+      its own pattern. The name a P1/11 survey perimeter (M1) is given is not
+      a line name and is not judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 1 data records, item 2 (line name,
+      columns 2 to 13); IOGP P1/11 (report 483-1, version 1.1), position
+      records, field 3; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Rename the line without the forbidden characters, in the navigation and in the seismic alike.
+    check:
+      kind: value_matches
+      columns: [line_name]
+      pattern: '${line_name_pattern}'
+      where: {column: record_type, not_in: [M1]}
+
+  - id: ukooa.extended.perimeter_on_the_map
+    title: Every survey perimeter point gives its position in its first reference system
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Each M1 survey perimeter point of a P1/11 file gives its first two
+      coordinates in CRS A, the reference system its H1,5,0,0 perimeter
+      definition names first (fields 7 and 8 of the record), which the reader
+      gives as easting and northing; the format does not mark them blank if
+      not applicable. A perimeter point without them cannot be drawn. A file
+      without M1 records is not judged.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record H1,5,0,0 (survey
+      perimeter definition, field 8 CRS A number) and M1 survey perimeter
+      position records, fields 7 and 8; inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Give each perimeter point in the CRS A its perimeter definition names.
+    check:
+      kind: null_fraction
+      columns: [easting, northing]
+      max: 0
+      where: {column: record_type, in: [M1]}

@@ -1,0 +1,81 @@
+# Pack segy, group Extended, subgroup Seismic acquisition. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# headers a SEG-Y file carries. They inform rather than judge: each fails as
+# a warning, which marks a file "with warnings" and does not fail a run. They
+# read the trace headers, so every trace of a volume, which a run otherwise
+# does not: like the other SEG-Y rules that read the traces they are in
+# development, and a run asks for them by id (--test segy.extended.source_measurement_has_unit) or with
+# --status all, or a business's own pack copies them with status: active. A
+# business that wants one to count raises it, or turns it off:
+#
+#   overrides:
+#     - { rule: segy.extended.source_measurement_has_unit, severity: error }
+#     - { rule: segy.extended.source_measurement_has_unit, enabled: false }
+pack: segy
+formats: [segy]
+group: Extended
+subgroup: 'Seismic acquisition'
+status: development
+parameters:
+  max_source_depth_ft:
+    default: 75000
+    description: >
+      The deepest, in feet, a source may be below the surface before the
+      extended rules count it. 75,000 feet (about 22.9 km) is deeper than any
+      hole has been drilled (the Kola Superdeep Borehole reached 12,262 m),
+      so no shot hole, towed source or downhole source is deeper; a depth
+      beyond it is a value in the wrong unit, scaled wrongly, or not a depth
+      at all.
+rules:
+  - id: segy.extended.source_measurement_has_unit
+    title: A trace that records the source's effort gives its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A trace header whose source measurement (bytes 225-230: the charge,
+      the peak pressure of an airgun, or better a measure of energy) is not
+      0 gives its unit (bytes 231-232: joule, kilowatt, pascal, bar, bar
+      metre, newton, kilogram, or other) as a code that is not 0, which the
+      standard keeps for a unit unknown. A number without its unit says
+      nothing about the source; the standard lets a file say the unit is
+      unknown, so a 0 is a gap in what the file tells, not a breach of the
+      format. The fields are rev 1's, so a rev 0 file is not judged.
+    reference: >
+      SEG-Y rev 1 (2002) and rev 2.0 (2017), trace header bytes 225-232
+      (source measurement and source measurement unit); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the source measurement unit on every trace that gives a source measurement.
+    when: number($header.`binary header`.revision_major) >= 1
+    check:
+      kind: row_assert
+      that: source_measurement_unit != 0
+      where: source_measurement != 0
+
+  - id: segy.extended.source_depth_plausible
+    title: No source is deeper below the surface than a shot can be
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The source depth below the surface of each trace header (bytes 49-52,
+      after the elevation scalar of bytes 69-70), in the unit the binary
+      header's measurement system names (bytes 3255-3256: 1 metres, 2 feet),
+      is no deeper than max_source_depth_ft (75,000 ft unless a run sets it).
+      A file whose binary header names no measurement system is not judged
+      here, since its depths have no unit to compare in.
+    reference: >
+      SEG-Y rev 0 (1975), rev 1 (2002) and rev 2.0 (2017), trace header
+      bytes 49-52 and 69-70 and binary file header bytes 3255-3256; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Check the source depth, its elevation scalar and the measurement system of the binary header.
+    when: number($header.`binary header`.measurement_system) in [1, 2]
+    check:
+      kind: row_assert
+      that: >-
+        convert(source_depth, iif(number($header.`binary header`.measurement_system) = 2, 'ft', 'm'), 'ft')
+        <= $param.max_source_depth_ft

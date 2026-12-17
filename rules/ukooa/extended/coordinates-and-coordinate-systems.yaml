@@ -1,0 +1,441 @@
+# Pack ukooa, group Extended, subgroup Coordinates and coordinate systems. The
+# pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records a UKOOA P1/90 or IOGP P1/11 file carries. They inform rather than
+# judge: each fails as a warning, which marks a file "with warnings" and does
+# not fail a run. A business that wants one to count raises it in its own
+# pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ukooa.extended.geodetic_datum_named, severity: error }
+#     - { rule: ukooa.extended.geodetic_datum_named, enabled: false }
+#
+# The header rules read the reader's records view: a row for each record that
+# is not a position, its identifier in `record` (H1500 of a P1/90 file,
+# HC,0,3,0 of a P1/11 file) and what it says in `value` (P1/90 columns 33 to
+# 80; P1/11 fields 6 onward, with their commas).
+pack: ukooa
+formats: [ukooa]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: ukooa.extended.geodetic_datum_named
+    title: A P1/90 file names the geodetic datum its positions are given on
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      Every P1/90 position record gives a latitude and a longitude, on the
+      geodetic datum the H1500 record names for the post-plot positions,
+      with its spheroid. A latitude and longitude on one datum are tens or
+      hundreds of metres from the same numbers on another, so the file has an
+      H1500 record whose details name the datum: not blank, and not N/A,
+      NONE or UNKNOWN. P1/90 makes the record one of those every survey
+      carries; it allows an N/A entry in a mandatory record that does not
+      apply, and the datum of the positions always applies.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 0100 to 0800
+      and 1200 to 2000 are mandatory for all surveys) and header record
+      H1500 (geodetic datum description as used for post plot); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Name the datum and spheroid of the positions in an H1500 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: [H1500]}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN']}
+
+  - id: ukooa.extended.datum_gives_ellipsoid
+    title: Every P1/90 geodetic datum record gives its spheroid
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      The datum records of a P1/90 header, H1400 (the datum used for the
+      survey) and H1500 (the datum used for the post plot), each give after
+      the datum's name its spheroid's name, semi-major axis and inverse
+      flattening, the last two as numbers at the end of the record. A datum
+      without its spheroid cannot be told from another of the same name. A
+      record that says N/A is not judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990), header records H1400 and H1500 (datum name,
+      spheroid name, a and 1/f; formats 2(A12), F12.3, F12.7); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the spheroid's name, semi-major axis and inverse flattening after the datum's name.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: "matches(value, '[0-9]+([.][0-9]*)? +[0-9]+([.][0-9]*)? *$')"
+      where: >-
+        record in ["H1400", "H1500"]
+        and not (upper(trim(value)) in ["N/A", "NA", "NONE", "NOT APPLICABLE"])
+
+  - id: ukooa.extended.p111_crs_defined
+    title: A P1/11 file identifies the coordinate reference systems of its positions
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p111]
+    description: >
+      A P1/11 file gives each position in coordinate reference systems its
+      common header identifies, each in an HC,1,3,0 record (its number, EPSG
+      code, name and source) and an HC,1,4,0 record (its number, EPSG code,
+      type and name), both mandatory for every CRS. A file with neither, or
+      with only blank ones, leaves its latitudes, longitudes, eastings and
+      northings unplaced.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), records HC,1,3,0 and HC,1,4,0
+      (coordinate reference system implicit identification and explicit
+      definition, each mandatory for all CRSs); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Identify each coordinate reference system the positions use in an HC,1,3,0 and an HC,1,4,0 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: ['HC,1,3,0', 'HC,1,4,0']}
+        - {column: value, pattern: '\S'}
+
+  - id: ukooa.extended.axes_declare_units
+    title: Every coordinate system axis names its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each coordinate system axis record (HC,1,6,1) ends with the code of the
+      unit of measure its coordinates are in (field 12, a unit the HC,1,1,0
+      records define) and the unit's name (field 13). A coordinate without its
+      unit cannot be read: an easting in US survey feet read as metres moves
+      a point by kilometres.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,1,6,1 (coordinate
+      axis details, fields 12 unit code and 13 units of measure name);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give each HC,1,6,1 record the code and name of its axis' unit of measure.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: "matches(value, ', *[0-9]+ *,[^,]*$')"
+      where: record = "HC,1,6,1"
+
+  - id: ukooa.extended.operation_parameters_declare_units
+    title: Every map projection and transformation parameter names its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each parameter of a map projection (HC,1,5,2) and of a coordinate
+      transformation (HC,1,8,4) gives after its value (field 8) the code of
+      the unit of measure the value is in (field 9). A false easting, an
+      origin or a bearing without its unit cannot be applied. A parameter
+      whose value is not written as a number is not judged.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), records HC,1,5,2 (projection
+      parameter details) and HC,1,8,4 (transformation parameter details),
+      fields 8 parameter value and 9 unit code; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each parameter record the code and name of its value's unit of measure.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: "matches(value, '^[^,]*,[^,]*,[^,]*, *[0-9]+ *(,|$)')"
+      where: >-
+        record in ["HC,1,5,2", "HC,1,8,4"]
+        and matches(value, '^[^,]*,[^,]*, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *(,|$)')
+
+  - id: ukooa.extended.extent_given_whole
+    title: The geographic extent gives all four of its bounds or none
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The geographic extent record (HC,0,3,0) bounds the data by a "north up"
+      rectangle: its westernmost and easternmost longitudes (fields 6 and 7)
+      and its southernmost and northernmost latitudes (fields 8 and 9). An
+      extent with some of its four bounds given and others left blank bounds
+      nothing. Whether each bound is a number in its range is
+      extent_latitudes_in_range's and extent_longitudes_in_range's to report.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,3,0 (geographic
+      extent), fields 6 to 9; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give all four bounds of the geographic extent.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      empty_values: judge
+      that: >-
+        (empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v'))))
+        or (not empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v'))))
+      where: 'record = "HC,0,3,0"'
+
+  - id: ukooa.extended.extent_latitudes_in_range
+    title: The south and north bounds of the geographic extent are from -90 to 90 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record (HC,0,3,0) gives the southernmost and
+      northernmost latitudes of the data (fields 8 and 9) in degrees, each
+      from -90 to +90. A bound left blank is not judged here; one that is not
+      a number fails, naming it.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,3,0, fields 8 and 9
+      (-90 <= x <= +90 degrees); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the south and north bounds as latitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        (empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))) <= 90)
+        and (empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))) <= 90)
+      where: 'record = "HC,0,3,0"'
+
+  - id: ukooa.extended.extent_longitudes_in_range
+    title: The west and east bounds of the geographic extent are from -180 to 180 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record (HC,0,3,0) gives the westernmost and
+      easternmost longitudes of the data (fields 6 and 7) in degrees, each
+      from -180 to +180. A bound left blank is not judged here; one that is
+      not a number fails, naming it.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,3,0, fields 6 and 7
+      (-180 <= x <= +180 degrees); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the west and east bounds as longitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        (empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))) <= 180)
+        and (empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))) <= 180)
+      where: 'record = "HC,0,3,0"'
+
+  - id: ukooa.extended.extent_south_not_north_of_north
+    title: The south bound of the geographic extent is not north of its north bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The southernmost latitude of the geographic extent (field 8) is no
+      further north than its northernmost latitude (field 9), as P1/11 has
+      it (S_lat <= N_lat). An extent with either bound blank or not written
+      as a number is not judged here.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,3,0, fields 8 and 9;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        number(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        <= number(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+      where: >-
+        record = "HC,0,3,0"
+        and matches(value, '^[^,]*,[^,]*, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *(,.*)?$')
+
+  - id: ukooa.extended.extent_west_not_east_of_east
+    title: The west bound of the geographic extent is not east of its east bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The westernmost longitude of the geographic extent (field 6) is at most
+      its easternmost longitude (field 7), unless the extent crosses the 180
+      degree meridian, where P1/11 has the west bound greater than the east.
+      Such an extent spans 360 degrees less the difference of the two, so a
+      west bound greater by less than 180 degrees would make the survey's
+      extent wider than half the earth: those are the two bounds swapped. An
+      extent with either bound blank or not written as a number is not judged
+      here.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), record HC,0,3,0, fields 6 and 7;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        <= number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        or number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        - number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v'))) > 180
+      where: >-
+        record = "HC,0,3,0"
+        and matches(value, '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *(,.*)?$')
+
+  - id: ukooa.extended.position_latitude_with_longitude
+    title: A position with a latitude has its longitude, and one with a longitude its latitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A position gives both of its geographic coordinates or neither. The
+      receiver groups of a P1/90 receiver record (R), which give a grid
+      position only, have neither, as the format has them.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 1 data records, items 8 and 9
+      (latitude and longitude), and receiver group records; IOGP P1/11
+      (report 483-1, version 1.1), position records, CRS B coordinates;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give the missing coordinate of the position.
+    check:
+      kind: row_assert
+      that: (empty(latitude) and empty(longitude)) or (not empty(latitude) and not empty(longitude))
+      empty_values: judge
+
+  - id: ukooa.extended.reference_corner_latitude_with_longitude
+    title: A reference corner's latitude is given with its longitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A P1/90 type 2 record, the North American land form, gives a position
+      as offsets from a township or section corner whose name, latitude and
+      longitude it writes (items 9 to 11). The corner is placed by its
+      latitude and longitude together: a record that gives one gives the
+      other. A file without type 2 records is not judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 2 data records, items 10 and 11
+      (reference point latitude, columns 59 to 68, and longitude, columns 69
+      to 79); inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Give the reference corner's missing coordinate.
+    check:
+      kind: row_assert
+      that: >-
+        (empty(reference_latitude) and empty(reference_longitude))
+        or (not empty(reference_latitude) and not empty(reference_longitude))
+      empty_values: judge
+      where: not empty(reference_name) or not empty(reference_latitude) or not empty(reference_longitude)
+
+  - id: ukooa.extended.offsets_given_together
+    title: A position's offset north is given with its offset east
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A P1/90 type 2 record gives its point as offsets from a reference
+      corner, north (south negative) and east (west negative), items 6 and 7.
+      One offset alone places the point on a line, not at a point. A file
+      without type 2 records is not judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 2 data records, items 6 and 7 (offsets
+      north, columns 23 to 29, and east, columns 30 to 36); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the position's missing offset from its reference corner.
+    check:
+      kind: row_assert
+      that: >-
+        (empty(offset_north) and empty(offset_east))
+        or (not empty(offset_north) and not empty(offset_east))
+      empty_values: judge
+      where: not empty(offset_north) or not empty(offset_east)
+
+  - id: ukooa.extended.reference_corner_latitude_in_range
+    title: Every reference corner's latitude is from -90 to 90 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The latitude of the corner a P1/90 type 2 position is given from is no
+      more than 90 degrees north or south.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 2 data records, item 10 (reference
+      point latitude); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the reference corner's latitude.
+    check: {kind: value_range, columns: [reference_latitude], min: -90, max: 90}
+
+  - id: ukooa.extended.reference_corner_longitude_in_range
+    title: Every reference corner's longitude is from -180 to 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The longitude of the corner a P1/90 type 2 position is given from is no
+      more than 180 degrees east or west.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 2 data records, item 11 (reference
+      point longitude); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the reference corner's longitude.
+    check: {kind: value_range, columns: [reference_longitude], min: -180, max: 180}
+
+  - id: ukooa.extended.reference_section_in_range
+    title: A township reference corner's section is numbered from 1 to 36
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Where a P1/90 type 2 record names its reference corner by township,
+      range and section in the US Public Land Survey System way (T12N R4W S6
+      NE), the section is from 1 to 36: the system divides a township into 36
+      sections, numbered 1 to 36. A reference named any other way is not
+      judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990), type 2 data records, item 9 (reference point
+      name, columns 43 to 58) and header record H1510 (township system); the
+      US Public Land Survey System (townships of 36 sections); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the section number of the reference corner.
+    check:
+      kind: row_assert
+      that: >-
+        number(capture(reference_name, '(?i)^ *T *[0-9]+ *[NS] +R *[0-9]+ *[EW] +S(EC)? *(?P<s>[0-9]+)([^0-9]|$)', 's')) >= 1
+        and number(capture(reference_name, '(?i)^ *T *[0-9]+ *[NS] +R *[0-9]+ *[EW] +S(EC)? *(?P<s>[0-9]+)([^0-9]|$)', 's')) <= 36
+      where: "matches(reference_name, '(?i)^ *T *[0-9]+ *[NS] +R *[0-9]+ *[EW] +S(EC)? *[0-9]+([^0-9]|$)')"
+
+  - id: ukooa.extended.vertical_datum_named
+    title: A P1/90 header names the vertical datum of its water depths and heights
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: [p190]
+    description: >
+      The H1700 record names the vertical datum the water depths and
+      elevations of the positions are measured from, such as lowest
+      astronomical tide, mean sea level or the echo sounder; P1/90 says it
+      must. A depth whose datum nobody named cannot be compared with another
+      survey's. A blank record, or one that says the datum is UNKNOWN, names
+      none. N/A, which P1/90 allows in a mandatory record that does not
+      apply, as for a survey that recorded no heights, passes.
+    reference: >
+      UKOOA P1/90 (28 June 1990), section 3 (header record types 1200 to 2000
+      are mandatory for all surveys even if a N/A entry is required; header
+      record H1700 must specify the vertical datum) and header record H1700;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Name the vertical datum of the water depths and elevations in an H1700 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: [H1700]}
+        - {column: value, pattern: '\S'}
+        - {column: value, not_in: ['UNKNOWN', 'UNK']}

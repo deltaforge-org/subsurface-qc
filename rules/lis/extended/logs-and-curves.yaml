@@ -1,0 +1,126 @@
+# Pack lis, group Extended, subgroup Logs and curves. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: lis.extended.depth_base_below_datum, severity: error }
+#     - { rule: lis.extended.depth_base_below_datum, enabled: false }
+#
+# Whether every curve of a measured quantity declares its unit, the depth and
+# the drilling curves among them, is the rule lis.frames.units_declared of the
+# LIS group.
+pack: lis
+formats: [lis]
+group: Extended
+subgroup: 'Logs and curves'
+status: active
+parameters:
+  max_md:
+    default: 15240
+    description: >
+      The deepest measured depth, along the hole, a depth of the file may
+      have, in metres whatever unit the file writes it in. 15,240 m (50,000
+      ft) is at the limit of the longest extended-reach wells; a deeper value
+      is most often a depth in feet written as metres, or a typing slip. A
+      business whose wells are shorter sets less.
+rules:
+  - id: lis.extended.depth_base_below_datum
+    title: The deepest depth of the log is below the depth reference
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The greatest value of the depth curve (DEPT, the curve LIS logs are
+      indexed by) is the base of the log, measured down from the depth
+      reference, and so more than 0. A log whose depth curve is in a unit
+      that is not a length, or has no value, is not judged; a reading equal
+      to the absent value the Data Format Specification declares is no
+      value.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record (the Datum
+      Specification Block of the depth curve, DEPT by the logging industry's
+      convention, and the Absent Value entry block); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the depth curve and its unit.
+    check:
+      kind: assert
+      that: >-
+        $stat.dept.count = 0 or unitDimension(unitOf(dept)) != 'length'
+        or $stat.dept.max > 0
+
+  - id: lis.extended.depth_top_not_negative
+    title: The shallowest depth of the log is not above the depth reference
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The least value of the depth curve is the top of the log, measured down
+      from the depth reference, and so 0 or more; a log may start at the
+      reference itself. A depth curve in a unit that is not a length, or with
+      no value, is not judged; a reading equal to the absent value the Data
+      Format Specification declares is no value.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record (the Datum
+      Specification Block of the depth curve, DEPT by the logging industry's
+      convention, and the Absent Value entry block); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the depth curve and its unit; a negative depth is a sign turned.
+    check:
+      kind: assert
+      that: >-
+        $stat.dept.count = 0 or unitDimension(unitOf(dept)) != 'length'
+        or $stat.dept.min >= 0
+
+  - id: lis.extended.depth_spans_an_interval
+    title: The depth curve of a moving log is not one value from top to bottom
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Where the Data Format Specification says the log was recorded going up
+      or down (its UP/DOWN flag is not 0, neither), the least and the
+      greatest value of the depth curve differ. A depth that holds one value
+      on every frame, often 0, is a load that failed or a depth that was
+      never written, and every curve on it is at no known depth. A log
+      recorded standing still (flag 0), a depth curve with fewer than two
+      values, and one with no value, are not judged.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: entry block type 4,
+      UP/DOWN flag (1 up, 255 down, 0 neither; up by default), and the depth
+      curve, DEPT by the logging industry's convention; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the depth of every frame in the depth curve.
+    when: '$header.`Data Format Specification`.`UP/DOWN FLAG` != 0'
+    check:
+      kind: assert
+      that: $stat.dept.count <= 1 or $stat.dept.min < $stat.dept.max
+
+  - id: lis.extended.depth_believable
+    title: The deepest depth of the log is within what a well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      The greatest value of the depth curve, taken to metres from the unit of
+      length it declares (feet, metres or the tenth of an inch LIS-79 uses by
+      default), is at most max_md (15,240 m unless a run sets it). A deeper
+      one is most often a depth written in another unit than the one it
+      declares. A depth in a unit QC does not know as a length, or with no
+      value, is not judged.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record (the Datum
+      Specification Block units of the depth curve, DEPT by the logging
+      industry's convention; units such as .1IN); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check that the depth curve is written in the unit it declares.
+    check:
+      kind: assert
+      that: >-
+        $stat.dept.count = 0 or unitDimension(unitOf(dept)) != 'length'
+        or convert($stat.dept.max, unitOf(dept), 'm') <= $param.max_md

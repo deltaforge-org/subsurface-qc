@@ -1,0 +1,111 @@
+# Pack ags4, group Extended, subgroup Well depths. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.final_depth_not_negative, severity: error }
+#     - { rule: ags4.extended.final_depth_not_negative, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Well depths'
+status: active
+rules:
+  - id: ags4.extended.final_depth_not_negative
+    title: Every location's final depth is zero or more
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      In the LOCA group, LOCA_FDEP, the final depth a hole reached, is not
+      negative on every row that gives it. A value that is not a number fails
+      the rule, naming it.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_FDEP (2DP, m in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the final depth as the depth reached below the ground.
+    check:
+      kind: row_assert
+      that: number(LOCA_FDEP) >= 0
+      part: {group: LOCA}
+
+  - id: ags4.extended.final_depth_believable
+    title: No hole is deeper than a hole can be drilled
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      Every LOCA_FDEP, taken to metres from the unit the LOCA group's UNIT row
+      declares for it, is at most max_depth (12,500 m unless a run sets it).
+      A larger final depth is most often a depth in millimetres or
+      centimetres given a unit of metres. A final depth whose heading
+      declares no unit of length QC knows, or that is not written as a
+      number, is not judged.
+    reference: >
+      AGS4 data format, group LOCA, heading LOCA_FDEP (2DP, m in the AGS4
+      data dictionary 4.0.3 to 4.2) and the group's UNIT row; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the final depths and the unit the LOCA group declares for them.
+    check:
+      kind: row_assert
+      part: {group: LOCA}
+      that: convert(number(LOCA_FDEP), unitOf(LOCA_FDEP), 'm') <= $param.max_depth
+      where: >-
+        matches(text(LOCA_FDEP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and unitDimension(unitOf(LOCA_FDEP)) = 'length'
+
+  - id: ags4.extended.final_depth_has_unit
+    title: The final depth of the locations declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      LOCA_FDEP, the final depth of each hole, declares a unit in the LOCA
+      group's UNIT row, and a unit QC knows is a length (the AGS4 data
+      dictionary gives m). A unit QC does not know is not judged for what it
+      measures; a LOCA group whose final depths are all null is not judged.
+    reference: >
+      AGS4 data format, rule 8, group LOCA, heading LOCA_FDEP (m in the AGS4
+      data dictionary 4.0.3 to 4.2) and the group's UNIT row; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of LOCA_FDEP, m, in the LOCA group's UNIT row.
+    check:
+      kind: assert
+      part: {group: LOCA}
+      that: >-
+        $stat.LOCA_FDEP.count = 0 or (not empty(unitOf(LOCA_FDEP))
+        and (not isUnit(unitOf(LOCA_FDEP)) or unitDimension(unitOf(LOCA_FDEP)) = 'length'))
+
+  - id: ags4.extended.final_depth_in_feet_or_metres
+    title: The final depth of the locations is in metres or feet
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      LOCA_FDEP, where its heading declares a unit of length QC knows, is in
+      metres or in feet (the international or the US survey foot), however
+      the unit is spelled. A final depth in centimetres, millimetres or
+      inches is most often a sample's unit copied to the hole. The AGS4 data
+      dictionary gives m, and AGS4 lets a file declare any unit its UNIT
+      group defines (rules 8 and 15), so the rule is in development: a run
+      asks for it (--status all), or a business that takes depths in metres
+      or feet only copies it with status: active.
+    reference: >
+      AGS4 data format, rules 8 and 15, group LOCA, heading LOCA_FDEP;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give LOCA_FDEP in metres, the unit of the AGS4 data dictionary.
+    check:
+      kind: assert
+      part: {group: LOCA}
+      that: >-
+        $stat.LOCA_FDEP.count = 0
+        or unitDimension(unitOf(LOCA_FDEP)) != 'length'
+        or unitSymbol(unitOf(LOCA_FDEP)) in ['m', 'ft', 'ftUS']

@@ -1,0 +1,49 @@
+# Pack witsml, group Extended, subgroup Drilling and completion. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.drilling_curves_declare_units, severity: error }
+#     - { rule: witsml.extended.drilling_curves_declare_units, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Drilling and completion'
+status: active
+rules:
+  - id: witsml.extended.drilling_curves_declare_units
+    title: Every value of a drilling curve comes with its curve's unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The drilling curves a log carries, rate of penetration (ROP, ROP5,
+      ROPA), weight on bit (WOB, WOBA, WOBX), rotary speed (RPM), bit size
+      (BS, BIT, BDIA), torque (TQ, TQA, TQX, TORQ, TORQUE), hook load (HKLD,
+      HKLA, HKLX), standpipe pressure (SPPA), mud flow in and out (MFIA,
+      MFOA), mud density in and out (MDIA, MDOA) and the bit's drilled time
+      and distance (BDTI, BDDI), each declare a unit of measure in their
+      curve definition. Each value is held to the unit of its own log, so two
+      logs of one document may write the same curve in different units; a
+      finding counts every value of a curve without a unit. A document whose
+      logs the log values part does not hold is not judged.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit ("unit of measurement of the data values"), 1.4.1.1
+      schema; drilling mnemonics as drilling and logging companies
+      write them (the Energistics example logs write ROP, RPM, HKLD, TQA, TQX
+      and SPPA); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Give each drilling curve its unit.
+    check:
+      kind: row_assert
+      that: not empty(unit)
+      empty_values: judge
+      where: "matches(mnemonic, '(?i)^(ROP|ROP5|ROPA|WOB|WOBA|WOBX|RPM|BS|BIT|BDIA|TQ|TQA|TQX|TORQ|TORQUE|HKLD|HKLA|HKLX|SPPA|MFIA|MFOA|MDIA|MDOA|BDTI|BDDI)$')"
+      part: {log_data: 'true', long_form: 'true'}

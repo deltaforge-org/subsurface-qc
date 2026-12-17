@@ -1,0 +1,63 @@
+# Pack lis, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: lis.extended.tvd_in_feet_or_metres, severity: error }
+#     - { rule: lis.extended.tvd_in_feet_or_metres, enabled: false }
+pack: lis
+formats: [lis]
+group: Extended
+subgroup: 'Units of measure'
+status: active
+rules:
+  - id: lis.extended.tvd_in_feet_or_metres
+    title: The true vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVD curve that declares units declares the metre or the foot (the
+      international or the US survey foot), however they are spelled (M, F,
+      FT), or the tenth of an inch (.1IN), the default unit LIS-79 gives
+      depths. Logging companies commonly write depths in these units, which
+      LIS-79 does not require of a curve. A unit QC does not know is not
+      judged, since it may be a spelling of one of them.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the .1IN default of the depth entry
+      blocks; a convention of the logging industry for depths; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the TVD curve in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: "empty(unitOf(TVD)) or not isUnit(unitOf(TVD)) or unitSymbol(unitOf(TVD)) in ['m', 'ft', 'ftUS', '0.1 in']"
+
+  - id: lis.extended.tvdss_in_feet_or_metres
+    title: The subsea vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVDSS (or SSTVD) curve that declares units declares the metre or the
+      foot, however they are spelled, or the tenth of an inch (.1IN), the
+      default unit LIS-79 gives depths. Logging companies commonly write
+      depths in these units, which LIS-79 does not require of a curve. A
+      unit QC does not know is not judged.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block units (comment 3(d)) and the .1IN default of the depth entry
+      blocks; a convention of the logging industry for depths; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the subsea depth curve in metres or feet, and declare which.
+    check:
+      kind: assert
+      that: >-
+        empty(unitOf(`$match:^(TVDSS|SSTVD)$`)) or not isUnit(unitOf(`$match:^(TVDSS|SSTVD)$`))
+        or unitSymbol(unitOf(`$match:^(TVDSS|SSTVD)$`)) in ['m', 'ft', 'ftUS', '0.1 in']

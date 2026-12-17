@@ -1,0 +1,79 @@
+# Pack rmswell, group Extended, subgroup Well elevations and datums. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a RMS well file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: rmswell.extended.kb_above_lowest, severity: error }
+#     - { rule: rmswell.extended.kb_above_lowest, enabled: false }
+pack: rmswell
+formats: [rmswell]
+group: Extended
+subgroup: 'Well elevations and datums'
+status: active
+parameters:
+  min_kb_elevation:
+    default: -450
+    description: >
+      The lowest a kelly bushing or a drill floor may stand, in metres above
+      sea level. No land lies lower than the shore of the Dead Sea, about
+      430 m below sea level, and an offshore rig floor stands above the sea,
+      so a lower value is an elevation of the wrong sign, or a depth.
+  max_elevation:
+    default: 9000
+    description: >
+      The highest the ground, a kelly bushing, a drill floor or a depth
+      reference may stand, in metres above sea level whatever unit the file
+      writes it in. No ground on earth stands higher than 8,849 m, the summit
+      of Mount Everest, so a higher value is an elevation in feet written as
+      metres, or a typing slip. A business that knows its wells sets less.
+rules:
+  - id: rmswell.extended.kb_above_lowest
+    title: Every well's kelly bushing stands above the lowest ground on earth
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Each well's RKB, where the head line gives one, is above
+      min_kb_elevation (-450 m unless a run sets it). The format records no
+      unit, so the bound is applied as its value in feet (min_kb_elevation /
+      0.3048, about -1,476), the looser reading. A kelly bushing that low is
+      a depth, or another number of the head line, read as the RKB. A head
+      line without an RKB, which the reader gives as 0, is not judged.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), the
+      well head line (name, X, Y and an optional RKB); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the kelly bushing's elevation as the last number of the head line.
+    check:
+      kind: row_assert
+      that: well_rkb > $param.min_kb_elevation / 0.3048
+      where: well_rkb != 0
+
+  - id: rmswell.extended.kb_below_highest
+    title: No well's kelly bushing is higher than the earth's surface allows
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Each well's RKB is at most max_elevation (9,000 m unless a run sets
+      it). The format records no unit, so the bound is applied as its value
+      in feet (max_elevation / 0.3048, about 29,528), the looser reading. A
+      larger RKB is most often a coordinate of the head line read as the RKB:
+      a head line written with its numbers out of order, or a well name that
+      ends in a number on a head line without an RKB.
+    reference: >
+      RMS ASCII well format, version 1.0, as xtgeo reads it
+      (io/_welldata/_fformats/_rms_ascii.py), the
+      well head line (name, X, Y and an optional RKB); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check that the head line gives the name, easting, northing and RKB, in that order.
+    check:
+      kind: assert
+      that: '$stat.well_rkb.count = 0 or $stat.well_rkb.max <= $param.max_elevation / 0.3048'

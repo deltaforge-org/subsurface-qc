@@ -1,0 +1,260 @@
+# Pack bingrid, group Extended, subgroup Coordinates and coordinate systems.
+# The pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records an IOGP P6/11 bin grid file carries. They inform rather than judge:
+# each fails as a warning, which marks a file "with warnings" and does not
+# fail a run. A business that wants one to count raises it in its own pack,
+# or turns it off:
+#
+#   overrides:
+#     - { rule: bingrid.extended.latitude_in_range, severity: error }
+#     - { rule: bingrid.extended.latitude_in_range, enabled: false }
+#
+# The header rules read the reader's records view: a row for each record that
+# is not a position, its identifier in `record` (HC,0,3,0) and its fields 6
+# onward, with their commas, in `value`.
+pack: bingrid
+formats: [bingrid]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: bingrid.extended.latitude_in_range
+    title: Every latitude is from -90 to 90 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: A position given in a geographic system has a latitude from -90 to 90 degrees.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), B6 bin node and M6 survey
+      perimeter records, the geographic position slot; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the latitude, and that it is not the longitude.
+    check:
+      kind: row_assert
+      that: latitude >= -90 and latitude <= 90
+
+  - id: bingrid.extended.longitude_in_range
+    title: Every longitude is from -180 to 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: A position given in a geographic system has a longitude from -180 to 180 degrees.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), B6 bin node and M6 survey
+      perimeter records, the geographic position slot; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the longitude, and that it is not the latitude.
+    check:
+      kind: row_assert
+      that: longitude >= -180 and longitude <= 180
+
+  - id: bingrid.extended.latitude_with_longitude
+    title: Every latitude has its longitude and every longitude its latitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A position given in a geographic system has both its latitude and its
+      longitude, or neither.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), B6 bin node and M6 survey
+      perimeter records, the geographic position slot; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Give the missing coordinate of the position.
+    check:
+      kind: row_assert
+      that: (empty(latitude) and empty(longitude)) or (not empty(latitude) and not empty(longitude))
+      empty_values: judge
+
+  - id: bingrid.extended.crs_defined
+    title: A P6/11 file identifies the coordinate reference systems of its bin grid and positions
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A P6/11 file describes the area a 3D survey covers: its bin grid, an
+      engineering coordinate reference system, and its bin nodes and survey
+      perimeter, given on a map grid or in latitude and longitude. Its common
+      header identifies each of these systems in an HC,1,3,0 record (its
+      number, EPSG code, name and source) and an HC,1,4,0 record (its number,
+      EPSG code, type and name), both mandatory for every CRS. A file with
+      neither, or with only blank ones, leaves its eastings, northings,
+      latitudes and longitudes unplaced, and its bin grid with nothing to
+      stand on.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), records HC,1,3,0 and HC,1,4,0
+      (coordinate reference system implicit identification and explicit
+      definition, each mandatory for all CRSs); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Identify each coordinate reference system the file uses in an HC,1,3,0 and an HC,1,4,0 record.
+    check:
+      kind: row_count
+      min: 1
+      part: {records: 'true'}
+      where:
+        - {column: record, in: ['HC,1,3,0', 'HC,1,4,0']}
+        - {column: value, pattern: '\S'}
+
+  - id: bingrid.extended.axes_declare_units
+    title: Every coordinate system axis names its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      Each coordinate system axis record (HC,1,6,1) ends with the code of the
+      unit of measure its coordinates are in (field 12, a unit the HC,1,1,0
+      records define) and the unit's name (field 13). A coordinate without its
+      unit cannot be read: an easting in US survey feet read as metres moves
+      a point by kilometres.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,1,6,1 (coordinate
+      axis details, fields 12 unit code and 13 units of measure name);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Give each HC,1,6,1 record the code and name of its axis' unit of measure.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: "matches(value, ', *[0-9]+ *,[^,]*$')"
+      where: record = "HC,1,6,1"
+
+  - id: bingrid.extended.extent_given_whole
+    title: The geographic extent gives all four of its bounds or none
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The geographic extent record (HC,0,3,0) bounds the data by a "north up"
+      rectangle: its westernmost and easternmost longitudes (fields 6 and 7)
+      and its southernmost and northernmost latitudes (fields 8 and 9). An
+      extent with some of its four bounds given and others left blank bounds
+      nothing. Whether each bound is a number in its range is
+      extent_latitudes_in_range's and extent_longitudes_in_range's to report.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,3,0 (geographic
+      extent), fields 6 to 9; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Give all four bounds of the geographic extent.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      empty_values: judge
+      that: >-
+        (empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        and empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v'))))
+        or (not empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        and not empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v'))))
+      where: 'record = "HC,0,3,0"'
+
+  - id: bingrid.extended.extent_latitudes_in_range
+    title: The south and north bounds of the geographic extent are from -90 to 90 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record (HC,0,3,0) gives the southernmost and
+      northernmost latitudes of the data (fields 8 and 9) in degrees, each
+      from -90 to +90. A bound left blank is not judged here; one that is not
+      a number fails, naming it.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,3,0, fields 8 and
+      9 (-90 <= x <= +90 degrees); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the south and north bounds as latitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        (empty(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))) <= 90)
+        and (empty(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))) <= 90)
+      where: 'record = "HC,0,3,0"'
+
+  - id: bingrid.extended.extent_longitudes_in_range
+    title: The west and east bounds of the geographic extent are from -180 to 180 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record (HC,0,3,0) gives the westernmost and
+      easternmost longitudes of the data (fields 6 and 7) in degrees, each
+      from -180 to +180. A bound left blank is not judged here; one that is
+      not a number fails, naming it.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,3,0, fields 6 and
+      7 (-180 <= x <= +180 degrees); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the west and east bounds as longitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        (empty(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))) <= 180)
+        and (empty(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        or abs(number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))) <= 180)
+      where: 'record = "HC,0,3,0"'
+
+  - id: bingrid.extended.extent_south_not_north_of_north
+    title: The south bound of the geographic extent is not north of its north bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The southernmost latitude of the geographic extent (field 8) is no
+      further north than its northernmost latitude (field 9), as P6/11 has
+      it (S_lat <= N_lat). An extent with either bound blank or not written
+      as a number is not judged here.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,3,0, fields 8 and
+      9; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        number(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+        <= number(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')))
+      where: >-
+        record = "HC,0,3,0"
+        and matches(value, '^[^,]*,[^,]*, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *(,.*)?$')
+
+  - id: bingrid.extended.extent_west_not_east_of_east
+    title: The west bound of the geographic extent is not east of its east bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The westernmost longitude of the geographic extent (field 6) is at most
+      its easternmost longitude (field 7), unless the extent crosses the 180
+      degree meridian, where P6/11 has the west bound greater than the east.
+      Such an extent spans 360 degrees less the difference of the two, so a
+      west bound greater by less than 180 degrees would make the survey's
+      extent wider than half the earth: those are the two bounds swapped. An
+      extent with either bound blank or not written as a number is not judged
+      here.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,3,0, fields 6 and
+      7; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        <= number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v')))
+        or number(trim(capture(value, '^(?P<v>[^,]*)', 'v')))
+        - number(trim(capture(value, '^[^,]*,(?P<v>[^,]*)', 'v'))) > 180
+      where: >-
+        record = "HC,0,3,0"
+        and matches(value, '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *(,.*)?$')

@@ -1,0 +1,118 @@
+# Pack ags4, group Extended, subgroup Sample and fluid analysis. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.environmental_result_has_its_unit, severity: error }
+#     - { rule: ags4.extended.environmental_result_has_its_unit, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Sample and fluid analysis'
+status: active
+rules:
+  - id: ags4.extended.environmental_result_has_its_unit
+    title: Every environmental contaminant result of an AGS4 4.0 ERES group gives its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the ERES group, one determinand of an environmental
+      contaminant test, gives the unit of its result in ERES_RUNI. The AGS4
+      data dictionary makes ERES_RUNI a REQUIRED heading, which cannot be
+      null (rule 10b): the same number in mg/l and in mmol/l are different
+      waters, and a result that has no unit is given the unit "-". ERES is
+      the group of AGS4 4.0, marked deprecated in 4.1 and 4.1.1 and removed
+      from 4.2, where ELRG takes its place; a file without it, or an ERES
+      group without an ERES_RUNI heading, is not judged here.
+    reference: >
+      AGS4 data format, rules 10b and 15, group ERES, heading ERES_RUNI
+      (REQUIRED, data type PU, AGS4 data dictionary 4.0.3 to 4.1.1; group
+      notes of AGS4 4.1.1); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the unit of every result in ERES_RUNI as the laboratory reported it, or - for a result without a unit.
+    check:
+      kind: row_assert
+      part: {group: ERES}
+      that: not empty(ERES_RUNI)
+      empty_values: judge
+
+  - id: ags4.extended.laboratory_result_has_its_unit
+    title: Every environmental laboratory result of an ELRG group gives its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the ELRG group, one determinand of an environmental
+      laboratory test (the group that replaced ERES from AGS4 4.1), gives the
+      unit of its result in ELRG_RUNI. The AGS4 data dictionary makes
+      ELRG_RUNI a KEY and REQUIRED heading, which cannot be null (rule 10b);
+      a result that has no unit is given the unit UNITLESS. A file without an
+      ELRG group, or an ELRG group without an ELRG_RUNI heading, is not
+      judged here.
+    reference: >
+      AGS4 data format, rules 10b and 15, group ELRG, heading ELRG_RUNI (KEY
+      and REQUIRED, data type PU, AGS4 data dictionary 4.1 to 4.2; group
+      notes of AGS4 4.1.1 and 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of every result in ELRG_RUNI as the laboratory reported it, or UNITLESS for a result without a unit.
+    check:
+      kind: row_assert
+      part: {group: ELRG}
+      that: not empty(ELRG_RUNI)
+      empty_values: judge
+
+  - id: ags4.extended.geotechnical_chemistry_result_has_its_unit
+    title: Every geotechnical chemistry result gives its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the GCHM group, one determinand of a geotechnical
+      chemistry test, gives the unit of its result in GCHM_UNIT. The AGS4
+      data dictionary makes GCHM_UNIT a REQUIRED heading, which cannot be
+      null (rule 10b); a result with no unit, such as a pH, still writes a
+      code the file's UNIT group defines (rule 15). A GCHM group without a
+      GCHM_UNIT heading is not judged here.
+    reference: >
+      AGS4 data format, rules 10b and 15, group GCHM, heading GCHM_UNIT
+      (REQUIRED, data type PU, AGS4 data dictionary 4.0.3 to 4.2); inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of every result in GCHM_UNIT, as the laboratory reported it.
+    check:
+      kind: row_assert
+      part: {group: GCHM}
+      that: not empty(GCHM_UNIT)
+      empty_values: judge
+
+  - id: ags4.extended.specimen_porosity_percentage
+    title: Every rock specimen's porosity is from 0 to 100 percent
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      RDEN_PORO, the porosity of a rock specimen, taken to percent from the
+      unit the RDEN group's UNIT row declares for it (the AGS4 data
+      dictionary gives %), is from 0 to 100: a share of the specimen's
+      volume. A porosity whose heading declares no share QC knows (%, a
+      fraction), or that is not written as a number, is not judged.
+    reference: >
+      AGS4 data format, group RDEN, heading RDEN_PORO (1DP, % in the AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the porosity and its unit; a fraction written under a percent heading reads 100 times too small.
+    check:
+      kind: row_assert
+      part: {group: RDEN}
+      where: >-
+        matches(text(RDEN_PORO), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and unitDimension(unitOf(RDEN_PORO)) = 'ratio'
+      that: >-
+        convert(number(RDEN_PORO), unitOf(RDEN_PORO), '%') >= 0
+        and convert(number(RDEN_PORO), unitOf(RDEN_PORO), '%') <= 100

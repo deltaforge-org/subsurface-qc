@@ -1,0 +1,338 @@
+# Pack ags4, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.core_run_depth_units_declared, severity: error }
+#     - { rule: ags4.extended.core_run_depth_units_declared, enabled: false }
+#
+# AGS4 presents every value in the unit the UNIT row of its group declares
+# (rule 8), and the AGS4 data dictionary gives each heading below a unit. A
+# rule here asks that a heading holding a value declares a unit, and that a
+# unit QC knows is of the kind the heading measures. A unit QC does not know,
+# such as one the file defines in its UNIT group for itself, is not judged
+# for what it measures; a heading with no value on any row is not judged.
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Units of measure'
+status: active
+rules:
+  - id: ags4.extended.core_run_depth_units_declared
+    title: The core runs' top and base depths declare a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      CORE_TOP and CORE_BASE each declare a unit in the CORE group's UNIT row,
+      and a unit QC knows is a length (the AGS4 data dictionary gives m), so
+      the runs can be set beside the hole's other depths.
+    reference: >
+      AGS4 data format, rule 8, group CORE, headings CORE_TOP and CORE_BASE
+      (m in the AGS4 data dictionary 4.0.3 to 4.2) and the group's UNIT row;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of each depth heading, m, in the CORE group's UNIT row.
+    check:
+      kind: assert
+      part: {group: CORE}
+      that: >-
+        ($stat.CORE_TOP.count = 0 or (not empty(unitOf(CORE_TOP))
+        and (not isUnit(unitOf(CORE_TOP)) or unitDimension(unitOf(CORE_TOP)) = 'length')))
+        and ($stat.CORE_BASE.count = 0 or (not empty(unitOf(CORE_BASE))
+        and (not isUnit(unitOf(CORE_BASE)) or unitDimension(unitOf(CORE_BASE)) = 'length')))
+
+  - id: ags4.extended.core_run_depth_units_metres_or_feet
+    title: The core runs' top and base depths are in metres or feet
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      CORE_TOP and CORE_BASE, where their headings declare a unit QC knows,
+      declare metres or feet (the international or the US survey foot),
+      however spelled. The AGS4 data dictionary gives m, and AGS4 lets a file
+      declare any unit its UNIT group defines (rules 8 and 15), so a depth in
+      another unit of length is sound by the format; the rule is in
+      development: a run asks for it (--status all), or a business that
+      takes depths in metres or feet only copies it with status: active. A
+      heading that declares no unit is core_run_depth_units_declared's to
+      report.
+    reference: >
+      AGS4 data format, rules 8 and 15, group CORE, headings CORE_TOP and
+      CORE_BASE; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the core runs' depths in metres, as the AGS4 data dictionary has them.
+    check:
+      kind: assert
+      part: {group: CORE}
+      that: >-
+        ($stat.CORE_TOP.count = 0 or not isUnit(unitOf(CORE_TOP)) or unitSymbol(unitOf(CORE_TOP)) in ['m', 'ft', 'ftUS'])
+        and ($stat.CORE_BASE.count = 0 or not isUnit(unitOf(CORE_BASE)) or unitSymbol(unitOf(CORE_BASE)) in ['m', 'ft', 'ftUS'])
+
+  - id: ags4.extended.core_diameter_unit
+    title: The core diameter declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      CORE_DIAM, the diameter of a run's core, declares its unit in the CORE
+      group's UNIT row, and a unit QC knows is a length (the AGS4 data
+      dictionary gives mm).
+    reference: >
+      AGS4 data format, rule 8, group CORE, heading CORE_DIAM (mm in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of CORE_DIAM, mm, in the CORE group's UNIT row.
+    check:
+      kind: assert
+      part: {group: CORE}
+      that: >-
+        $stat.CORE_DIAM.count = 0 or (not empty(unitOf(CORE_DIAM))
+        and (not isUnit(unitOf(CORE_DIAM)) or unitDimension(unitOf(CORE_DIAM)) = 'length'))
+
+  - id: ags4.extended.core_recovery_unit
+    title: The core recovery declares a unit that is a share
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      CORE_PREC, the share of a run recovered, declares its unit in the CORE
+      group's UNIT row, and a unit QC knows is a share (the AGS4 data
+      dictionary gives %).
+    reference: >
+      AGS4 data format, rule 8, group CORE, heading CORE_PREC (% in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of CORE_PREC, %, in the CORE group's UNIT row.
+    check:
+      kind: assert
+      part: {group: CORE}
+      that: >-
+        $stat.CORE_PREC.count = 0 or (not empty(unitOf(CORE_PREC))
+        and (not isUnit(unitOf(CORE_PREC)) or unitDimension(unitOf(CORE_PREC)) = 'ratio'))
+
+  - id: ags4.extended.sample_diameter_unit
+    title: The sample diameter declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      SAMP_SDIA, the diameter of a sample, declares its unit in the SAMP
+      group's UNIT row, and a unit QC knows is a length (the AGS4 data
+      dictionary gives mm).
+    reference: >
+      AGS4 data format, rule 8, group SAMP, heading SAMP_SDIA (mm in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of SAMP_SDIA, mm, in the SAMP group's UNIT row.
+    check:
+      kind: assert
+      part: {group: SAMP}
+      that: >-
+        $stat.SAMP_SDIA.count = 0 or (not empty(unitOf(SAMP_SDIA))
+        and (not isUnit(unitOf(SAMP_SDIA)) or unitDimension(unitOf(SAMP_SDIA)) = 'length'))
+
+  - id: ags4.extended.sample_recovery_unit
+    title: The sample recovery declares a unit that is a share
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      SAMP_RECV, the share of a driven sample recovered, declares its unit in
+      the SAMP group's UNIT row, and a unit QC knows is a share (the AGS4 data
+      dictionary gives %).
+    reference: >
+      AGS4 data format, rule 8, group SAMP, heading SAMP_RECV (% in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of SAMP_RECV, %, in the SAMP group's UNIT row.
+    check:
+      kind: assert
+      part: {group: SAMP}
+      that: >-
+        $stat.SAMP_RECV.count = 0 or (not empty(unitOf(SAMP_RECV))
+        and (not isUnit(unitOf(SAMP_RECV)) or unitDimension(unitOf(SAMP_RECV)) = 'ratio'))
+
+  - id: ags4.extended.rock_specimen_length_unit
+    title: The length of a rock specimen tested for strength declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      RUCS_LEN, the length of a rock specimen tested for its uniaxial
+      compressive strength, declares its unit in the RUCS group's UNIT row,
+      and a unit QC knows is a length (the AGS4 data dictionary gives mm):
+      the specimen's length to diameter ratio is part of what the result
+      means.
+    reference: >
+      AGS4 data format, rule 8, group RUCS, heading RUCS_LEN (mm in the AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of RUCS_LEN, mm, in the RUCS group's UNIT row.
+    check:
+      kind: assert
+      part: {group: RUCS}
+      that: >-
+        $stat.RUCS_LEN.count = 0 or (not empty(unitOf(RUCS_LEN))
+        and (not isUnit(unitOf(RUCS_LEN)) or unitDimension(unitOf(RUCS_LEN)) = 'length'))
+
+  - id: ags4.extended.particle_density_unit
+    title: The particle density declares a unit of density
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      RDEN_PDEN, the apparent particle density of a rock specimen, declares
+      its unit in the RDEN group's UNIT row, and a unit QC knows is a density
+      (the AGS4 data dictionary gives kg/m3).
+    reference: >
+      AGS4 data format, rule 8, group RDEN, heading RDEN_PDEN (kg/m3 in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the unit of RDEN_PDEN, kg/m3, in the RDEN group's UNIT row.
+    check:
+      kind: assert
+      part: {group: RDEN}
+      that: >-
+        $stat.RDEN_PDEN.count = 0 or (not empty(unitOf(RDEN_PDEN))
+        and (not isUnit(unitOf(RDEN_PDEN)) or unitDimension(unitOf(RDEN_PDEN)) = 'density'))
+
+  - id: ags4.extended.bulk_density_unit
+    title: The bulk density declares a unit of density
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      RDEN_BDEN, the bulk density of a rock specimen, declares its unit in the
+      RDEN group's UNIT row, and a unit QC knows is a density (the AGS4 data
+      dictionary gives kg/m3).
+    reference: >
+      AGS4 data format, rule 8, group RDEN, heading RDEN_BDEN (kg/m3 in the
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the unit of RDEN_BDEN, kg/m3, in the RDEN group's UNIT row.
+    check:
+      kind: assert
+      part: {group: RDEN}
+      that: >-
+        $stat.RDEN_BDEN.count = 0 or (not empty(unitOf(RDEN_BDEN))
+        and (not isUnit(unitOf(RDEN_BDEN)) or unitDimension(unitOf(RDEN_BDEN)) = 'density'))
+
+  - id: ags4.extended.drying_temperature_unit
+    title: The drying temperature declares a unit of temperature
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      RDEN_TEMP, the temperature a specimen was dried at, declares its unit
+      in the RDEN group's UNIT row, and a unit QC knows is a temperature (the
+      AGS4 data dictionary gives degC, written DegC from 4.1).
+    reference: >
+      AGS4 data format, rule 8, group RDEN, heading RDEN_TEMP (degC in the
+      AGS4 data dictionary 4.0.3 and 4.0.4, DegC in 4.1 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of RDEN_TEMP, degC, in the RDEN group's UNIT row.
+    check:
+      kind: assert
+      part: {group: RDEN}
+      that: >-
+        $stat.RDEN_TEMP.count = 0 or (not empty(unitOf(RDEN_TEMP))
+        and (not isUnit(unitOf(RDEN_TEMP)) or unitDimension(unitOf(RDEN_TEMP)) = 'temperature'))
+
+  - id: ags4.extended.hole_section_depth_units_declared
+    title: The surveyed hole sections' depths declare a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      HORN_TOP and HORN_BASE, the depths of the top and base of a section of
+      a hole whose orientation and inclination the HORN group gives, each
+      declare a unit in the group's UNIT row, and a unit QC knows is a length
+      (the AGS4 data dictionary gives m), so the sections can be placed in
+      the hole.
+    reference: >
+      AGS4 data format, rule 8, group HORN, headings HORN_TOP and HORN_BASE
+      (m in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of each depth heading, m, in the HORN group's UNIT row.
+    check:
+      kind: assert
+      part: {group: HORN}
+      that: >-
+        ($stat.HORN_TOP.count = 0 or (not empty(unitOf(HORN_TOP))
+        and (not isUnit(unitOf(HORN_TOP)) or unitDimension(unitOf(HORN_TOP)) = 'length')))
+        and ($stat.HORN_BASE.count = 0 or (not empty(unitOf(HORN_BASE))
+        and (not isUnit(unitOf(HORN_BASE)) or unitDimension(unitOf(HORN_BASE)) = 'length')))
+
+  - id: ags4.extended.hole_diameter_unit_declared
+    title: The hole diameter declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      HDIA_DIAM, the diameter a hole was drilled or bored at down to a depth,
+      declares its unit in the HDIA group's UNIT row, and a unit QC knows is a
+      length (the AGS4 data dictionary gives mm). A hole of 150 is one in
+      millimetres and of 0.15 one in metres, so a diameter without its unit
+      cannot be read.
+    reference: >
+      AGS4 data format, rule 8, group HDIA (hole diameter by depth), heading
+      HDIA_DIAM (mm in the AGS4 data dictionary 4.0.3 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of HDIA_DIAM, mm, in the HDIA group's UNIT row.
+    check:
+      kind: assert
+      part: {group: HDIA}
+      that: >-
+        $stat.HDIA_DIAM.count = 0 or (not empty(unitOf(HDIA_DIAM))
+        and (not isUnit(unitOf(HDIA_DIAM)) or unitDimension(unitOf(HDIA_DIAM)) = 'length'))
+
+  - id: ags4.extended.casing_diameter_unit_declared
+    title: The casing diameter declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      CDIA_DIAM, the diameter of the casing set in a hole down to a depth,
+      declares its unit in the CDIA group's UNIT row, and a unit QC knows is a
+      length (the AGS4 data dictionary gives mm). A diameter without its unit
+      cannot be read.
+    reference: >
+      AGS4 data format, rule 8, group CDIA (casing diameter by depth), heading
+      CDIA_DIAM (mm in the AGS4 data dictionary 4.0.3 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of CDIA_DIAM, mm, in the CDIA group's UNIT row.
+    check:
+      kind: assert
+      part: {group: CDIA}
+      that: >-
+        $stat.CDIA_DIAM.count = 0 or (not empty(unitOf(CDIA_DIAM))
+        and (not isUnit(unitOf(CDIA_DIAM)) or unitDimension(unitOf(CDIA_DIAM)) = 'length'))
+
+  - id: ags4.extended.casing_depth_unit_declared
+    title: The casing depth declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      CDIA_DPTH, the depth of the base of the casing of the diameter
+      CDIA_DIAM gives, declares its unit in the CDIA group's UNIT row, and a
+      unit QC knows is a length (the AGS4 data dictionary gives m). A depth
+      without its unit cannot be placed in the hole.
+    reference: >
+      AGS4 data format, rule 8, group CDIA (casing diameter by depth), heading
+      CDIA_DPTH (m in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of CDIA_DPTH, m, in the CDIA group's UNIT row.
+    check:
+      kind: assert
+      part: {group: CDIA}
+      that: >-
+        $stat.CDIA_DPTH.count = 0 or (not empty(unitOf(CDIA_DPTH))
+        and (not isUnit(unitOf(CDIA_DPTH)) or unitDimension(unitOf(CDIA_DPTH)) = 'length'))

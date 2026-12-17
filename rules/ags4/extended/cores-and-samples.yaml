@@ -1,0 +1,314 @@
+# Pack ags4, group Extended, subgroup Cores and samples. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.core_top_above_base, severity: error }
+#     - { rule: ags4.extended.core_top_above_base, enabled: false }
+#
+# The first seven rules of the AGS4 Extended rules (core_top_above_base and
+# the next four here, stratum_top_above_base and final_depth_not_negative)
+# read each value as a number, so a value that is not one fails them with
+# what it reads. The rules added beside them pass over such a value, so a
+# file is not told of it twice.
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Cores and samples'
+status: active
+parameters:
+  max_depth:
+    default: 12500
+    description: >
+      The deepest a depth below ground in the file may be, in metres. The
+      deepest hole ever drilled, the Kola Superdeep Borehole, reached
+      12,262 m; a deeper value is a depth in the wrong unit or a typing slip.
+      A business whose holes are shallower sets less.
+  max_core_diameter:
+    default: 210
+    description: >
+      The widest a core may be, in millimetres, whatever unit the file writes
+      it in, before the rule counts it. 210 mm is wider than the cores the
+      common wireline and conventional core barrels cut; large-diameter and
+      calyx coring cut wider ones, so a business sets the widest core its
+      contractors cut.
+rules:
+  - id: ags4.extended.core_top_above_base
+    title: Every core run's top is above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      In the CORE group, CORE_TOP, the depth to the top of a core run, is at
+      most CORE_BASE, the depth to its base, on every row that gives both.
+      The two are compared as written, in the unit the group declares for
+      them. A value that is not a number fails the rule, naming it.
+    reference: >
+      AGS4 data format, group CORE, headings CORE_TOP and CORE_BASE (KEY, 2DP,
+      m in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the core depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      that: number(CORE_TOP) <= number(CORE_BASE)
+      part: {group: CORE}
+
+  - id: ags4.extended.core_percentage_recovery
+    title: Every core run's total recovery is a percentage
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      In the CORE group, CORE_PREC, the total core recovery of a run, is from
+      0 to 100 on every row that gives it: the AGS4 data dictionary gives it
+      in %. A value that is not a number fails the rule, naming it.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_PREC (0DP, %, AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the recovery as a percentage of the run.
+    check:
+      kind: row_assert
+      that: number(CORE_PREC) >= 0 and number(CORE_PREC) <= 100
+      part: {group: CORE}
+
+  - id: ags4.extended.core_solid_recovery
+    title: Every core run's solid recovery is a percentage
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      In the CORE group, CORE_SREC, the solid core recovery of a run, is from
+      0 to 100 on every row that gives it: the AGS4 data dictionary gives it
+      in %. A value that is not a number fails the rule, naming it.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_SREC (0DP, %, AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the solid recovery as a percentage of the run.
+    check:
+      kind: row_assert
+      that: number(CORE_SREC) >= 0 and number(CORE_SREC) <= 100
+      part: {group: CORE}
+
+  - id: ags4.extended.core_rock_quality
+    title: Every core run's rock quality designation is a percentage
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      In the CORE group, CORE_RQD, the rock quality designation of a run, is
+      from 0 to 100 on every row that gives it: the AGS4 data dictionary
+      gives it in %. A value that is not a number fails the rule, naming it.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_RQD (0DP, %, AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the rock quality designation as a percentage of the run.
+    check:
+      kind: row_assert
+      that: number(CORE_RQD) >= 0 and number(CORE_RQD) <= 100
+      part: {group: CORE}
+
+  - id: ags4.extended.sample_top_above_base
+    title: Every sample's top is above its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      In the SAMP group, SAMP_TOP, the depth to the top of a sample, is at
+      most SAMP_BASE, the depth to its base, on every row that gives both. A
+      value that is not a number fails the rule, naming it.
+    reference: >
+      AGS4 data format, group SAMP, headings SAMP_TOP and SAMP_BASE (2DP, m,
+      AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Check the sample depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      that: number(SAMP_TOP) <= number(SAMP_BASE)
+      part: {group: SAMP}
+
+  - id: ags4.extended.sample_depths_have_a_length_unit
+    title: Every sample and specimen depth declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      SAMP_TOP and SAMP_BASE, the depths of the top and base of a sample, and
+      SPEC_DPTH, the depth of a specimen tested from it, are depths the AGS4
+      data dictionary gives in m. Wherever a group gives one with a value
+      (the SAMP group, and every laboratory group that repeats SAMP_TOP and
+      SPEC_DPTH to say which sample it tested), the group's UNIT row declares
+      its unit, and a unit QC knows is a unit of length: AGS4 presents every
+      value in the unit its UNIT row declares (rule 8). A depth without its
+      unit cannot be placed in the hole. A unit QC does not know, such as one
+      the file defines for itself, is not judged for what it measures; a
+      heading with no value on any row is not judged.
+    reference: >
+      AGS4 data format, rule 8 and the UNIT row of each group; headings
+      SAMP_TOP, SAMP_BASE and SPEC_DPTH (2DP, m, AGS4 data dictionary 4.0.3
+      to 4.2); inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the unit the depths are in, m, in the UNIT row of each group that gives them.
+    check:
+      kind: row_assert
+      that: "not empty(unit) and (not isUnit(unit) or unitDimension(unit) = 'length')"
+      empty_values: judge
+      where: 'heading in ["SAMP_TOP", "SAMP_BASE", "SPEC_DPTH"] and not empty(`text`)'
+
+  - id: ags4.extended.core_run_interval_given
+    title: Every core run gives its top and base depths
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the CORE group has a value under CORE_TOP and under
+      CORE_BASE: a run is placed in its hole by the two together. The AGS4
+      data dictionary makes both KEY headings, the fields that identify a
+      run (rule 10); rule 10a lets a KEY field be null, so a run without one
+      is not a breach of the format, but it cannot be placed. A CORE group
+      without both headings is not judged.
+    reference: >
+      AGS4 data format, rules 10 and 10a, group CORE, headings CORE_TOP and
+      CORE_BASE (KEY in the AGS4 data dictionary 4.0.3 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the depth to the top and to the base of every core run.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      empty_values: judge
+      that: not empty(CORE_TOP) and not empty(CORE_BASE)
+
+  - id: ags4.extended.core_run_base_below_ground
+    title: Every core run's base is below the ground
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      CORE_BASE, the depth of the base of a core run, is more than 0 on every
+      row that writes it as a number: a run that cut a core ends below the
+      top of the hole. A value that is not a number is core_top_above_base's
+      to report.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_BASE (KEY, 2DP, m, AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the base of the run as a depth below the ground.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      that: number(CORE_BASE) > 0
+      where: "matches(text(CORE_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')"
+
+  - id: ags4.extended.core_run_top_not_above_ground
+    title: Every core run's top is not above the ground
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      CORE_TOP, the depth of the top of a core run, is 0 or more on every row
+      that writes it as a number. A run may start at the top of the hole; a
+      negative depth is an elevation written as a depth. A value that is not
+      a number is core_top_above_base's to report.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_TOP (KEY, 2DP, m, AGS4 data
+      dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the top of the run as a depth below the ground.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      that: number(CORE_TOP) >= 0
+      where: "matches(text(CORE_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')"
+
+  - id: ags4.extended.core_run_depths_believable
+    title: Every core run's depths are within what a hole can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      CORE_TOP and CORE_BASE, each taken to metres from the unit the CORE
+      group's UNIT row declares for it, are at most max_depth (12,500 m
+      unless a run sets it). A depth whose heading declares no unit of
+      length QC knows, or that is not written as a number, is not judged.
+    reference: >
+      AGS4 data format, group CORE, headings CORE_TOP and CORE_BASE (KEY,
+      2DP, m, AGS4 data dictionary 4.0.3 to 4.2) and the group's UNIT row;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the run's depths and the unit their headings declare.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      empty_values: judge
+      that: >-
+        (not (matches(text(CORE_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$') and unitDimension(unitOf(CORE_TOP)) = 'length')
+        or convert(number(CORE_TOP), unitOf(CORE_TOP), 'm') <= $param.max_depth)
+        and (not (matches(text(CORE_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$') and unitDimension(unitOf(CORE_BASE)) = 'length')
+        or convert(number(CORE_BASE), unitOf(CORE_BASE), 'm') <= $param.max_depth)
+      where: >-
+        (matches(text(CORE_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$') and unitDimension(unitOf(CORE_TOP)) = 'length')
+        or (matches(text(CORE_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$') and unitDimension(unitOf(CORE_BASE)) = 'length')
+
+  - id: ags4.extended.core_diameter_given
+    title: Every core run gives its core's diameter
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Where the CORE group has a CORE_DIAM heading, every run has a value
+      under it: the diameter says which barrel cut the core and what can be
+      tested from it. CORE_DIAM is an OTHER heading of the AGS4 data
+      dictionary, which rule 12 lets a row leave null, so a file that gives
+      the diameter of some runs only is sound by the format; the rule is in
+      development: a run asks for it (--status all), or a business that
+      wants every run's diameter copies it with status: active. A CORE group
+      without a CORE_DIAM heading is not judged.
+    reference: >
+      AGS4 data format, rule 12, group CORE, heading CORE_DIAM (OTHER, 0DP,
+      mm, AGS4 data dictionary 4.0.3 to 4.2); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the diameter of every run's core.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      empty_values: judge
+      that: not empty(CORE_DIAM)
+
+  - id: ags4.extended.core_diameter_believable
+    title: Every core's diameter is one a core barrel cuts
+    severity: warning
+    category: data
+    dimension: validity
+    status: development
+    description: >
+      CORE_DIAM, taken to millimetres from the unit the CORE group's UNIT row
+      declares for it, is more than 0 and less than max_core_diameter
+      (210 mm unless a run sets it). No published bound fixes how wide a core
+      may be, and large-diameter coring cuts wider cores than the default,
+      so the rule is in development: a run asks for it (--status all), or a
+      business that sets max_core_diameter to the widest core its
+      contractors cut copies it with status: active. A diameter whose
+      heading declares no unit of length QC knows, or that is not written as
+      a number, is not judged.
+    reference: >
+      AGS4 data format, group CORE, heading CORE_DIAM (OTHER, 0DP, mm, AGS4
+      data dictionary 4.0.3 to 4.2); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the core's diameter and the unit its heading declares.
+    check:
+      kind: row_assert
+      part: {group: CORE}
+      where: >-
+        matches(text(CORE_DIAM), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and unitDimension(unitOf(CORE_DIAM)) = 'length'
+      that: >-
+        convert(number(CORE_DIAM), unitOf(CORE_DIAM), 'mm') > 0
+        and convert(number(CORE_DIAM), unitOf(CORE_DIAM), 'mm') < $param.max_core_diameter

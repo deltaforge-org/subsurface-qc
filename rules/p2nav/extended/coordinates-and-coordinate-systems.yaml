@@ -1,0 +1,158 @@
+# Pack p2nav, group Extended, subgroup Coordinates and coordinate systems. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records an IOGP P2/11 raw positioning file carries. They inform rather than
+# judge: each fails as a warning, which marks a file "with warnings" and does
+# not fail a run. A business that wants one to count raises it in its own
+# pack, or turns it off:
+#
+#   overrides:
+#     - { rule: p2nav.extended.extent_latitudes_in_range, severity: error }
+#     - { rule: p2nav.extended.extent_latitudes_in_range, enabled: false }
+#
+# A P2/11 file is read one field to a row: its record identifier in
+# `record_tag` (HC,0,3,0), the field's number as the format numbers it in
+# `field_number`, the field as written in `text` and, where it is a number,
+# in `value`.
+pack: p2nav
+formats: [p2nav]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+rules:
+  - id: p2nav.extended.extent_latitudes_in_range
+    title: The south and north bounds of the geographic extent are from -90 to 90 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record of the common header (HC,0,3,0) gives the
+      southernmost and northernmost latitudes of the data (fields 8 and 9) in
+      degrees, each from -90 to +90. A bound left blank, or not written as a
+      number, is not judged here.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 8 and 9 (-90 <= x
+      <= +90 degrees); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the south and north bounds as latitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      that: value >= -90 and value <= 90
+      where: record_tag = "HC,0,3,0" and field_number in [8, 9]
+
+  - id: p2nav.extended.extent_longitudes_in_range
+    title: The west and east bounds of the geographic extent are from -180 to 180 degrees
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The geographic extent record of the common header (HC,0,3,0) gives the
+      westernmost and easternmost longitudes of the data (fields 6 and 7) in
+      degrees, each from -180 to +180. A bound left blank, or not written as
+      a number, is not judged here.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 6 and 7 (-180 <= x
+      <= +180 degrees); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the west and east bounds as longitudes in signed decimal degrees.
+    check:
+      kind: row_assert
+      that: value >= -180 and value <= 180
+      where: record_tag = "HC,0,3,0" and field_number in [6, 7]
+
+  - id: p2nav.extended.extent_south_west_corner_whole
+    title: The south-west corner of the geographic extent has both its latitude and its longitude
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The geographic extent's south-west corner is its westernmost longitude
+      (field 6) and its southernmost latitude (field 8). It is given whole or
+      not at all: a west bound without a south bound, or the other way
+      round, places no corner.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 6 and 8; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Give the bound that is missing beside the one that is given.
+    check:
+      kind: row_assert
+      that: >-
+        field_number = 6
+        or (empty(`text`) and empty(previous(`text`)))
+        or (not empty(`text`) and not empty(previous(`text`)))
+      where: record_tag = "HC,0,3,0" and field_number in [6, 8]
+      empty_values: judge
+
+  - id: p2nav.extended.extent_north_east_corner_whole
+    title: The north-east corner of the geographic extent has both its latitude and its longitude
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The geographic extent's north-east corner is its easternmost longitude
+      (field 7) and its northernmost latitude (field 9). It is given whole or
+      not at all: an east bound without a north bound, or the other way
+      round, places no corner.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 7 and 9; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Give the bound that is missing beside the one that is given.
+    check:
+      kind: row_assert
+      that: >-
+        field_number = 7
+        or (empty(`text`) and empty(previous(`text`)))
+        or (not empty(`text`) and not empty(previous(`text`)))
+      where: record_tag = "HC,0,3,0" and field_number in [7, 9]
+      empty_values: judge
+
+  - id: p2nav.extended.extent_south_not_north_of_north
+    title: The south bound of the geographic extent is not north of its north bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The southernmost latitude of the geographic extent (field 8) is no
+      further north than its northernmost latitude (field 9), as P2/11 has
+      it (S_lat <= N_lat). A P2/11 file is read one field to a row, so the
+      north bound's row is held to the south bound's, the row before it. An
+      extent with either bound blank or not written as a number is not
+      judged here.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 8 and 9; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      that: field_number = 8 or previous(value) <= value
+      where: record_tag = "HC,0,3,0" and field_number in [8, 9]
+
+  - id: p2nav.extended.extent_west_not_east_of_east
+    title: The west bound of the geographic extent is not east of its east bound
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The westernmost longitude of the geographic extent (field 6) is at most
+      its easternmost longitude (field 7), unless the extent crosses the 180
+      degree meridian, where P2/11 has the west bound greater than the east.
+      Such an extent spans 360 degrees less the difference of the two, so a
+      west bound greater by less than 180 degrees would make the survey's
+      extent wider than half the earth: those are the two bounds swapped. A
+      P2/11 file is read one field to a row, so the east bound's row is held
+      to the west bound's, the row before it. An extent with either bound
+      blank or not written as a number is not judged here.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1), record HC,0,3,0 (geographic extent), fields 6 and 7; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Swap the two bounds, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      that: >-
+        field_number = 6
+        or previous(value) <= value
+        or previous(value) - value > 180
+      where: record_tag = "HC,0,3,0" and field_number in [6, 7]

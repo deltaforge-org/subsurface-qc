@@ -1,0 +1,539 @@
+# Pack las, group Extended, subgroup Well elevations and datums. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.well_ground_elevation_agrees, severity: error }
+#     - { rule: las.extended.well_ground_elevation_agrees, enabled: false }
+#
+# EKB and EGL are the elevations the LAS 1.2 and 2.0 examples write (Elevation
+# Kelly Bushing, Elevation Ground Level); EDF, ECF, EPD and LMF are written by
+# the sample files and by logging software (LMF also appears in the LAS 3.0
+# text); PDAT, APD, DREF and EREF are LAS 3.0's own. LAS does not require any
+# of them, so these rules apply to the files that write them.
+pack: las
+formats: [las]
+group: Extended
+subgroup: Well elevations and datums
+status: active
+parameters:
+  elevation_tolerance:
+    default: 0.5
+    description: >
+      How far, in metres, one elevation may pass another it should not pass,
+      or two elevations of one point may differ, before the extended rules
+      count it: elevations are rounded to a decimetre or two and surveyed
+      apart.
+  max_elevation:
+    default: 9000
+    description: >
+      The highest the ground, a kelly bushing, a drill floor or a depth
+      reference may stand, in metres above sea level whatever unit the file
+      writes it in. No ground on earth stands higher than 8,849 m, the
+      summit of Mount Everest, so a higher value is an elevation in feet
+      written as metres, or a typing slip. A business that knows its wells
+      sets less.
+  min_kb_elevation:
+    default: -450
+    description: >
+      The lowest a kelly bushing or a drill floor may stand, in metres above
+      sea level. No land lies lower than the shore of the Dead Sea, about
+      430 m below sea level, and an offshore rig floor stands above the sea,
+      so a lower value is an elevation of the wrong sign, or a depth.
+  max_kb_above_ground:
+    default: 10.668
+    description: >
+      How far, in metres, kelly_bushing_near_ground lets the kelly bushing of
+      a land well stand above the ground: 10.668 m is 35 ft. A business with
+      taller rigs sets more.
+rules:
+  - id: las.extended.well_ground_elevation_agrees
+    title: The logs of a well agree on its ground elevation
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      Of the logs checked together, those with the same UWI declare EGL, the
+      elevation of the ground at the well, within elevation_tolerance of each
+      other, each taken to metres from the unit it declares. A well has one
+      ground elevation; logs that differ were written against different
+      surveys, or one of them is of another well. A log whose EGL is in a
+      unit QC does not know is not counted.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EGL, Elevation Ground Level), across the logs of
+      a delivery; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Find which log's EGL is wrong, or which log is of another well.
+    when: $lookup.las_same_well.files > 1 and not empty($lookup.las_same_well.ground_max)
+    check:
+      kind: assert
+      that: $lookup.las_same_well.ground_max - $lookup.las_same_well.ground_min <= $param.elevation_tolerance
+
+  - id: las.extended.rig_elevations_above_lowest
+    title: The kelly bushing and the drill floor stand no lower than land does
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      EKB and EDF, each taken to metres from the unit it declares, are above
+      min_kb_elevation (450 m below sea level unless a run sets it). A rig
+      floor stands above the sea offshore and above the ground onshore, and
+      no land lies lower than the shore of the Dead Sea, so a lower value is
+      an elevation of the wrong sign, or a depth written in its place. A
+      value that is blank, the declared NULL, not a number or in a unit that
+      is not a length is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB, Elevation Kelly Bushing); EDF as files
+      commonly write it; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write EKB and EDF as elevations above sea level, in the unit they declare.
+    when: >-
+      (matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+       and unitDimension($unit.EKB) = 'length')
+      or (matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+       and unitDimension($unit.EDF) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or unitDimension($unit.EKB) != 'length'
+         or convert(number($header.EKB), $unit.EKB, 'm') > $param.min_kb_elevation)
+        and (not matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or unitDimension($unit.EDF) != 'length'
+         or convert(number($header.EDF), $unit.EDF, 'm') > $param.min_kb_elevation)
+
+  - id: las.extended.elevations_below_highest
+    title: No elevation of the well is higher than the earth's surface allows
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      EGL, ECF, EDF, EKB, EREF and EPD, and EPD plus APD (the elevation of
+      the point the log is measured from), each taken to metres from the
+      unit it declares, are at most max_elevation (9,000 m unless a run sets
+      it): no ground stands higher than the summit of Mount Everest. A
+      higher elevation is most often one written in feet under a unit of
+      metres, or a depth written where the elevation belongs. A value that
+      is blank, the declared NULL, not a number or in a unit that is not a
+      length is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB, EGL); CWLS LAS 3.0 ~Parameter (APD, EREF);
+      EDF, ECF and EPD as files commonly write them; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check each elevation against the unit it declares.
+    when: >-
+      (matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.EGL) = 'length')
+      or (matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.ECF) = 'length')
+      or (matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.EDF) = 'length')
+      or (matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.EKB) = 'length')
+      or (matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.EREF) = 'length')
+      or (matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$') and unitDimension($unit.EPD) = 'length')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EGL) = 'length') or convert(number($header.EGL), $unit.EGL, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.ECF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.ECF) = 'length') or convert(number($header.ECF), $unit.ECF, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EDF) = 'length') or convert(number($header.EDF), $unit.EDF, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EKB) = 'length') or convert(number($header.EKB), $unit.EKB, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EREF) = 'length') or convert(number($header.EREF), $unit.EREF, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EPD) = 'length') or convert(number($header.EPD), $unit.EPD, 'm') <= $param.max_elevation)
+        and (not matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         or not (unitDimension($unit.EPD) = 'length') or not (unitDimension($unit.APD) = 'length')
+         or convert(number($header.EPD), $unit.EPD, 'm') + convert(number($header.APD), $unit.APD, 'm') <= $param.max_elevation)
+
+  - id: las.extended.permanent_datum_named
+    title: A log that measures from the permanent datum names it
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A log that gives the elevation of the permanent datum (EPD) or the
+      height of its depth reference above the permanent datum (APD) names
+      that datum as PDAT, such as mean sea level or ground level: EPD and APD
+      are measured from it, and say nothing until it is known. A blank PDAT,
+      or one equal to the declared NULL, names none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (PDAT, Permanent Data; APD .Unit, Above Permanent Data);
+      EPD as files commonly write it; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the permanent datum as PDAT, such as MSL or GL.
+    when: >-
+      not empty(nullif($header.EPD, $header.well.NULL)) or not empty(nullif($header.APD, $header.well.NULL))
+    check:
+      kind: assert
+      that: not empty(nullif($header.PDAT, $header.well.NULL))
+
+  - id: las.extended.depth_reference_elevation_stated
+    title: A log measured from the rig says how high that reference stands
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      Where LMF, DMF or DREF says the depths are measured from a point on the
+      rig (the kelly bushing, the drill floor or the rotary table), the log
+      gives that point's elevation: EKB, EDF, EREF, or APD above the
+      permanent datum. A blank value, or one equal to the declared NULL, is
+      none. Kept in development: LAS does not require the elevation of the
+      depth reference, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (DREF, EREF, APD); LMF and DMF as logging software writes them;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the elevation of the depth reference, as EKB, EDF or EREF.
+    when: >-
+      matches(upper(nullif($header.LMF, $header.well.NULL)), '^\\s*(R?KB|DF|DFE|RT|RTE|RKB|KELLY BUSHING|ROTARY
+      KELLY BUSHING|DRILL(ING)? FLOOR|DERRICK FLOOR|ROTARY TABLE)\\s*$')
+      or matches(upper(nullif($header.DMF, $header.well.NULL)), '^\\s*(R?KB|DF|DFE|RT|RTE|RKB|KELLY BUSHING|ROTARY
+      KELLY BUSHING|DRILL(ING)? FLOOR|DERRICK FLOOR|ROTARY TABLE)\\s*$')
+      or matches(upper(nullif($header.DREF, $header.well.NULL)), '^\\s*(R?KB|DF|DFE|RT|RTE|RKB|KELLY BUSHING|ROTARY
+      KELLY BUSHING|DRILL(ING)? FLOOR|DERRICK FLOOR|ROTARY TABLE)\\s*$')
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.EKB, $header.well.NULL)) or not empty(nullif($header.EDF, $header.well.NULL))
+        or not empty(nullif($header.EREF, $header.well.NULL)) or not empty(nullif($header.APD, $header.well.NULL))
+
+  - id: las.extended.depth_reference_named
+    title: A header that gives elevations or total depths says what the depths are measured from
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      Where the header gives an elevation (EKB, EDF, EGL, EREF, EPD or APD)
+      or a total depth (TDD, TDL), it also names the point the depths are
+      measured from: DREF (LAS 3.0), LMF (logging measured from), DMF
+      (drilling measured from) or PDAT. A value equal to the declared NULL is
+      none. Kept in development: LAS does not require a depth reference, so
+      a file without one is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (PDAT, DREF, EREF, APD) and Appendix I (TDD, TDL); LMF and DMF
+      as logging software writes them; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write DREF (or LMF) as the point the depths are measured from, such as KB, DF or
+      GL.
+    when: >-
+      not empty(nullif($header.EKB, $header.well.NULL)) or not empty(nullif($header.EDF, $header.well.NULL))
+      or not empty(nullif($header.EGL, $header.well.NULL)) or not empty(nullif($header.EREF, $header.well.NULL))
+      or not empty(nullif($header.EPD, $header.well.NULL)) or not empty(nullif($header.APD, $header.well.NULL))
+      or not empty(nullif($header.TDD, $header.well.NULL)) or not empty(nullif($header.TDL, $header.well.NULL))
+    check:
+      kind: header_field_present
+      require: any
+      fields:
+        - {name: DREF}
+        - {name: LMF}
+        - {name: DMF}
+        - {name: PDAT}
+      null_field: {section: well, name: null}
+
+  - id: las.extended.kelly_bushing_not_below_drill_floor
+    title: The kelly bushing is not below the drill floor
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      EKB is at least EDF, less elevation_tolerance, both taken to metres
+      from the units they declare. The kelly bushing sits in the rotary table
+      on the drill floor, so it is at or above it. A file that writes only
+      one of them, a value equal to the declared NULL, or a unit that is not
+      a length, is not judged.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB, Elevation Kelly Bushing); EDF as files
+      commonly write it; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check EKB and EDF; the two are easily swapped.
+    when: >-
+      matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EKB) = 'length'
+      and matches(trim(nullif($header.EDF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EDF) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.EKB), $unit.EKB, 'm')
+        >= convert(number($header.EDF), $unit.EDF, 'm') - $param.elevation_tolerance
+
+  - id: las.extended.ground_below_logging_reference
+    title: The ground is below the point the log is measured from on the rig
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      Where LMF names a point on the rig (the kelly bushing, the drill floor
+      or the rotary table), its elevation, EPD (the permanent datum's
+      elevation) plus APD (the reference's height above that datum), is
+      above EGL, the ground. All three are taken to metres from the units
+      they declare; a file without one of them, a value equal to the
+      declared NULL, or a unit that is not a length, is not judged. An
+      offshore seabed is a negative EGL and passes.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (APD .Unit, Above Permanent Data) and Data Formats ("LMF. Kelly
+      Bushing : Log Measured From"); EPD and EGL as files commonly write them;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check EGL, EPD and APD; an offshore seabed is written as a negative elevation.
+    when: >-
+      $header.LMF in ['KB', 'RKB', 'DF', 'DFE', 'RT', 'RF', 'KELLY BUSHING', 'ROTARY KELLY BUSHING', 'DRILL
+      FLOOR', 'DERRICK FLOOR', 'ROTARY TABLE', 'RIG FLOOR']
+      and matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EGL) = 'length'
+      and matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EPD) = 'length'
+      and matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.APD) = 'length'
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.EGL), $unit.EGL, 'm')
+        < convert(number($header.EPD), $unit.EPD, 'm') + convert(number($header.APD), $unit.APD, 'm')
+
+  - id: las.extended.depth_reference_above_sea_level
+    title: The depth reference on the rig stands no lower than land does
+    severity: warning
+    category: header
+    dimension: accuracy
+    description: >
+      The elevation of the point the depths are measured from, where that
+      point is on the rig, is above min_kb_elevation (450 m below sea level
+      unless a run sets it). It is EREF where DREF names the kelly bushing,
+      the drill floor or the rotary table, or else EPD plus APD where LMF
+      names one of them, each taken to metres. A rig floor stands above the
+      sea offshore and above the ground onshore, and no land lies lower than
+      the shore of the Dead Sea. A file without those fields, a value equal
+      to the declared NULL, or a unit that is not a length, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (DREF, Depth Reference (KB, DF, CB); EREF, Elevation of Depth
+      Reference; APD) and Data Formats (LMF); EPD as files commonly write it;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the sign of the reference elevation, and that it is an elevation and not a
+      depth.
+    when: >-
+      ($header.DREF in ['KB', 'RKB', 'DF', 'DFE', 'RT', 'RF', 'KELLY BUSHING', 'ROTARY KELLY BUSHING',
+      'DRILL FLOOR', 'DERRICK FLOOR', 'ROTARY TABLE', 'RIG FLOOR']
+        and matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        and unitDimension($unit.EREF) = 'length')
+      or ($header.LMF in ['KB', 'RKB', 'DF', 'DFE', 'RT', 'RF', 'KELLY BUSHING', 'ROTARY KELLY BUSHING',
+      'DRILL FLOOR', 'DERRICK FLOOR', 'ROTARY TABLE', 'RIG FLOOR']
+        and matches(trim(nullif($header.EPD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        and unitDimension($unit.EPD) = 'length'
+        and matches(trim(nullif($header.APD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        and unitDimension($unit.APD) = 'length')
+    check:
+      kind: assert
+      that: >-
+        iif($header.DREF in ['KB', 'RKB', 'DF', 'DFE', 'RT', 'RF', 'KELLY BUSHING', 'ROTARY KELLY BUSHING',
+        'DRILL FLOOR', 'DERRICK FLOOR', 'ROTARY TABLE', 'RIG FLOOR']
+            and matches(trim(nullif($header.EREF, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+            and unitDimension($unit.EREF) = 'length',
+          convert(number($header.EREF), $unit.EREF, 'm'),
+          convert(number($header.EPD), $unit.EPD, 'm') + convert(number($header.APD), $unit.APD, 'm'))
+        > $param.min_kb_elevation
+
+  - id: las.extended.kelly_bushing_near_ground
+    title: A land well's kelly bushing is within max_kb_above_ground of the ground
+    severity: warning
+    category: header
+    dimension: accuracy
+    status: development
+    description: >
+      Where the ground (EGL) is above sea level, so the well is on land, the
+      kelly bushing (EKB) is at most max_kb_above_ground above it, both taken
+      to metres. An offshore well, whose ground is the seabed below sea
+      level, is not judged. Kept in development: the height of a rig floor
+      above the ground is a choice of rig, and taller rigs stand higher than
+      the bound.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (IV) and LAS 2.0 (update February 2017)
+      section 5.6 examples (EKB, EGL); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check EKB and EGL, and that both are elevations above one datum in the units they
+      declare.
+    when: >-
+      matches(trim(nullif($header.EKB, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EKB) = 'length'
+      and matches(trim(nullif($header.EGL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.EGL) = 'length'
+      and number($header.EGL) > 0
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.EKB), $unit.EKB, 'm') - convert(number($header.EGL), $unit.EGL, 'm')
+        <= $param.max_kb_above_ground
+
+  - id: las.extended.rotary_table_not_above_kelly_bushing
+    title: The rotary table is not above the kelly bushing
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The kelly bushing sits in the rotary table, so the rotary table's
+      elevation is at most the kelly bushing's (EKB), within
+      elevation_tolerance; on a rig with a top drive the two are often
+      written alike. The rotary table's elevation is EREF where DREF names
+      the rotary table (RT), or, where the log is measured from the rotary
+      table (LMF), APD above the permanent datum, which is EPD above sea
+      level. Some files write EKB above sea level and some above the
+      permanent datum, so the rotary table is held to EKB read either way,
+      and the rule fails only when it is above EKB both ways. The rule needs
+      EPD, or a permanent datum (PDAT) at mean sea level, to know the two
+      datums; without either it is not judged. Each length is taken to
+      metres from the unit it declares. -999.25, the null most LAS files
+      declare, written as a value by a file that declares another null, is
+      read as no value. A file that gives no rotary table elevation, or no
+      EKB in a unit of length, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (DREF, EREF, PDAT, APD) and Data Formats (LMF); EKB of the LAS
+      1.2 and 2.0 examples; EPD as files commonly write it; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check EKB and the rotary table's elevation, and the datum each is written above; a
+      kelly bushing below the rotary table is most often the two swapped, or one of them of another
+      rig.
+    when: >-
+      matches(nullif(nullif($header.EKB, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+      *$')
+      and unitDimension($unit.EKB) = 'length'
+      and ((matches(nullif(nullif($header.EPD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+      *$')
+            and (number($header.EPD) = 0 or unitDimension($unit.EPD) = 'length'))
+       or (not matches(nullif(nullif($header.EPD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+      *$')
+            and $header.PDAT in ['MSL', 'MEAN SEA LEVEL', 'SEA LEVEL', 'SL']))
+      and (($header.DREF in ['RT', 'ROTARY TABLE']
+            and matches(nullif(nullif($header.EREF, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+      *$')
+            and unitDimension($unit.EREF) = 'length')
+       or ($header.LMF in ['RT', 'ROTARY TABLE']
+            and matches(nullif(nullif($header.APD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+      *$')
+            and unitDimension($unit.APD) = 'length'))
+    check:
+      kind: assert
+      that: >-
+        coalesce(
+          iif($header.DREF in ['RT', 'ROTARY TABLE']
+              and matches(nullif(nullif($header.EREF, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+        *$')
+              and unitDimension($unit.EREF) = 'length',
+              least(convert(number($header.EREF), $unit.EREF, 'm'),
+                    convert(number($header.EREF), $unit.EREF, 'm')
+                    - iif(matches(nullif(nullif($header.EPD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+        *$') and number($header.EPD) != 0,
+                          convert(number($header.EPD), $unit.EPD, 'm'), 0)),
+              null),
+          iif($header.LMF in ['RT', 'ROTARY TABLE']
+              and matches(nullif(nullif($header.APD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+        *$')
+              and unitDimension($unit.APD) = 'length',
+              least(convert(number($header.APD), $unit.APD, 'm'),
+                    convert(number($header.APD), $unit.APD, 'm')
+                    + iif(matches(nullif(nullif($header.EPD, $header.well.NULL), -999.25), '^ *[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)
+        *$') and number($header.EPD) != 0,
+                          convert(number($header.EPD), $unit.EPD, 'm'), 0)),
+              null))
+        <= convert(number($header.EKB), $unit.EKB, 'm') + $param.elevation_tolerance
+
+  - id: las.extended.water_depth_has_unit
+    title: The water depth states its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      WATER_DEPTH, the depth of water at an offshore well as some exporters
+      write it, is a length. A file that gives it a number gives its unit
+      too, in the unit slot after the period. A file without it, or whose
+      value is the declared NULL or a word, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS) and 5.6
+      (parameter mnemonics are not restricted); the standard names no
+      mnemonic for it; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the water depth with the unit it is measured in, as WATER_DEPTH.M or
+      WATER_DEPTH.FT.
+    when: matches(trim(nullif($header.WATER_DEPTH, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: not empty($unit.WATER_DEPTH)
+
+  - id: las.extended.water_depth_in_feet_or_metres
+    title: The water depth is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      WATER_DEPTH, written in a unit of length, is in metres or in feet (the
+      international or the US survey foot), however the unit is spelled. A
+      value that is not a number, or a unit QC does not know or that is not
+      a length, is not judged here. Kept in development: LAS does not
+      restrict the unit of a parameter, so a water depth in another unit of
+      length is sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the water depth in metres or feet.
+    when: >-
+      matches(trim(nullif($header.WATER_DEPTH, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      and unitDimension($unit.WATER_DEPTH) = 'length'
+    check:
+      kind: assert
+      that: unitSymbol($unit.WATER_DEPTH) in ['m', 'ft', 'ftUS']
+
+  - id: las.extended.depth_reference_tied_to_permanent_datum
+    title: A log that names its permanent datum says how high above it the log's depth reference is
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A file that names its permanent datum (PDAT) also ties the depth
+      reference of its log to it: APD (the height of the reference above the
+      permanent datum), EREF (the elevation of the reference), or the
+      elevation of the reference LMF or DREF names (EKB for the kelly
+      bushing, EDF for the drill floor, EGL for the ground); or the log is
+      measured from the permanent datum itself. Values equal to the declared
+      NULL are none. Kept in development: LAS does not require these
+      elevations, so a file that names PDAT without them is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Parameter
+      section (PDAT, APD, DREF, EREF) and Data Formats (LMF); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the height of the log's depth reference above the permanent datum as APD, or
+      the reference's elevation.
+    when: not empty(nullif($header.PDAT, $header.well.NULL))
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.APD, $header.well.NULL))
+        or not empty(nullif($header.EREF, $header.well.NULL))
+        or (upper(trim(coalesce(nullif($header.LMF, $header.well.NULL), nullif($header.DREF, $header.well.NULL))))
+              in ['KB', 'RKB', 'KELLY BUSHING'] and not empty(nullif($header.EKB, $header.well.NULL)))
+        or (upper(trim(coalesce(nullif($header.LMF, $header.well.NULL), nullif($header.DREF, $header.well.NULL))))
+              in ['DF', 'DRILL FLOOR', 'DERRICK FLOOR'] and not empty(nullif($header.EDF, $header.well.NULL)))
+        or (upper(trim(coalesce(nullif($header.LMF, $header.well.NULL), nullif($header.DREF, $header.well.NULL))))
+              in ['GL', 'GROUND', 'GROUND LEVEL'] and not empty(nullif($header.EGL, $header.well.NULL)))
+        or upper(trim(coalesce(nullif($header.LMF, $header.well.NULL), nullif($header.DREF, $header.well.NULL))))
+           = upper(trim(nullif($header.PDAT, $header.well.NULL)))

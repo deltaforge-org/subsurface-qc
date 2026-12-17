@@ -1,0 +1,44 @@
+# Pack dlis, group Extended, subgroup Well location. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a DLIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: dlis.extended.latitude_with_longitude, severity: error }
+#     - { rule: dlis.extended.latitude_with_longitude, enabled: false }
+pack: dlis
+formats: [dlis]
+group: Extended
+subgroup: 'Well location'
+status: active
+rules:
+  - id: dlis.extended.latitude_with_longitude
+    title: The well's latitude and longitude are given together
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A position on the earth is a latitude and a longitude together, so a
+      file whose PARAMETER set gives one of LATI and LONG a value gives the
+      other too. A value is one that holds a digit and is not -999.25 (a null
+      value in common use): a word such as UNKNOWN, or no value, gives
+      neither, and a file that gives neither is not judged.
+    reference: >
+      API RP66 V1 §5.8.2, PARAMETER object VALUES (LATI, Latitude, and LONG,
+      Longitude, as the logging industry writes them and the files' LONG-NAME
+      says); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Give the missing coordinate of the well, or leave both without a value.
+    when: >-
+      matches(text(nullif($header.PARAMETER.LATI.VALUES, -999.25)), '[0-9]')
+      or matches(text(nullif($header.PARAMETER.LONG.VALUES, -999.25)), '[0-9]')
+    check:
+      kind: assert
+      that: >-
+        matches(text(nullif($header.PARAMETER.LATI.VALUES, -999.25)), '[0-9]')
+        and matches(text(nullif($header.PARAMETER.LONG.VALUES, -999.25)), '[0-9]')

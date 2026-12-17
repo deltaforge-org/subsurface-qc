@@ -7,17 +7,16 @@ parameters:
   earliest_date:
     default: '1900-01-01'
     description: >
-      The first day a log date may be, written YYYY-MM-DD. The PPDM Rules
-      Library holds a well's dates to 1900 and later; a business that keeps
+      The first day a log date may be, written YYYY-MM-DD. An earlier date is
+      most often a date format misread or a typing slip; a business that keeps
       older records sets an earlier day.
   max_length:
     default: 15240
     description: >
       The most a depth or an elevation in the well and parameter sections may
-      be, in metres, whatever unit the file writes it in. 15,240 m is 50,000
-      ft, the bound the PPDM Rules Library puts on a well's total depth: a
-      larger number is most often feet, or tenths of an inch, written as
-      metres.
+      be, in metres, whatever unit the file writes it in. 15,240 m (50,000 ft)
+      is at the limit of the longest extended-reach wells: a larger number is
+      most often feet, or tenths of an inch, written as metres.
 rules:
   - id: las.well.index_range
     title: The well section declares the start, stop, step and null of the log
@@ -105,10 +104,8 @@ rules:
       written in another time zone. A DATE that is not a date at all is
       las.well.date's to report, not this rule's.
     reference: >
-      PPDM Rules Library rules 145 and 146 (a well's spud date is after 1900
-      and not after the current date), as OSDU data-definitions publishes them
-      (DataQualityRule PPDM.WellSpudDateLaterThan1900 and
-      PPDM.WellSpudDateIsReasonable), held here to the log date
+      CWLS LAS 2.0 (2017 update) section 5.4 and CWLS LAS 3.0 File Structure,
+      ~Well section, DATE (the date the log was run); inspired by the data-quality rules of industry standards such as PPDM
     remediation: Write the date the log was run as DATE.
     check:
       kind: header_field_date
@@ -129,9 +126,8 @@ rules:
       max_length (15,240 m, 50,000 ft). A field in another unit, or none, is
       not judged; a value equal to the declared NULL is no value.
     reference: >
-      PPDM Rules Library rule 66 (a well's total depth is less than 50,000 ft
-      or 15,240 m), as OSDU data-definitions publishes it (DataQualityRule
-      PPDM.WellTotalDepthIsReasonable)
+      CWLS LAS 2.0 (2017 update) section 5.4 and CWLS LAS 3.0 File Structure,
+      ~Well section, STRT, STOP and STEP with their units; inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check that each depth is written in the unit the field declares.
     check:
       kind: header_field_range

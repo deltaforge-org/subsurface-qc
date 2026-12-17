@@ -1,0 +1,45 @@
+# Pack bingrid, group Extended, subgroup Dates and times. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# records an IOGP P6/11 bin grid file carries. They inform rather than judge:
+# each fails as a warning, which marks a file "with warnings" and does not
+# fail a run. A business that wants one to count raises it in its own pack,
+# or turns it off:
+#
+#   overrides:
+#     - { rule: bingrid.extended.project_starts_before_it_ends, severity: error }
+#     - { rule: bingrid.extended.project_starts_before_it_ends, enabled: false }
+pack: bingrid
+formats: [bingrid]
+group: Extended
+subgroup: 'Dates and times'
+status: active
+rules:
+  - id: bingrid.extended.project_starts_before_it_ends
+    title: The project does not end before it starts
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      The project record of the P6/11 common header (HC,0,1,0) gives the
+      project's start date (field 8) and end date (field 9), each written
+      YYYY:MM:DD. The end is on or after the start; a project of one day
+      starts and ends on the same date. A record without both dates written
+      as days of the calendar in that form is not judged here.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), record HC,0,1,0 (project
+      name), fields 8 and 9; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Swap the two dates, or correct the one that is wrong.
+    check:
+      kind: row_assert
+      part: {records: 'true'}
+      that: >-
+        date(trim(capture(value, '^[^,]*,[^,]*,(?P<v>[^,]*)', 'v')), '%Y:%m:%d')
+        <= date(trim(capture(value, '^[^,]*,[^,]*,[^,]*,(?P<v>[^,]*)', 'v')), '%Y:%m:%d')
+      where: >-
+        record = "HC,0,1,0"
+        and matches(value, '^[^,]*,[^,]*, *[0-9]{4}:((0[13578]|1[02]):(0[1-9]|[12][0-9]|3[01])|(0[469]|11):(0[1-9]|[12][0-9]|30)|02:(0[1-9]|[12][0-9])) *, *[0-9]{4}:((0[13578]|1[02]):(0[1-9]|[12][0-9]|3[01])|(0[469]|11):(0[1-9]|[12][0-9]|30)|02:(0[1-9]|[12][0-9])) *(,.*)?$')

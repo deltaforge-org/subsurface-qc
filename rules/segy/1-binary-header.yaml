@@ -52,7 +52,22 @@ rules:
     severity: info
     category: header
     dimension: completeness
-    reference: SEG-Y rev 1, binary file header bytes 3255-3256 (1 metres, 2 feet)
+    description: >
+      The distances of a SEG-Y file, its source to receiver offsets, the
+      elevations and depths of trace header bytes 41 to 68, and its source and
+      receiver coordinates where their unit is a length, are in the unit the
+      binary header's measurement system names (bytes 3255-3256: 1 metres,
+      2 feet). SEG-Y rev 1 and rev 2.0 call it highly recommended for every
+      kind of data, so a file that names neither is reported, for
+      information. Only the binary header is read. A Seismic Unix file, which
+      has no binary header, is not judged.
+    reference: >
+      SEG-Y rev 0 (1975), convention 9e (all distances are in feet or meters,
+      the system specified in bytes 3255-3256); SEG-Y rev 1 (2002) and rev 2.0
+      (2017), binary file header bytes 3255-3256 (measurement system, highly
+      recommended for all types of data) and trace header bytes 41-68 (units
+      as specified in bytes 3255-3256)
+    when: "$file.version != 'su'"
     check:
       kind: header_field_in
       field: { section: binary header, name: measurement_system }

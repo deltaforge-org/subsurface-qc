@@ -1,0 +1,363 @@
+# Pack las, group Extended, subgroup Well tests and pressures. The pack's
+# title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.test_top_above_base, severity: error }
+#     - { rule: las.extended.test_top_above_base, enabled: false }
+#
+# LAS 3.0 names a test's interval TSTT and TSTB in its text, and its revised
+# example file writes DTOP and DBOT; the rules read either spelling. The
+# ~STAT_PRESS section is a user-defined section, as LAS 3.0 lets a file add,
+# read with the columns a wireline formation tester delivery writes in it.
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Well tests and pressures'
+status: active
+rules:
+  - id: las.extended.test_top_depth_present
+    title: Every test of the ~Test section gives the depth of its top
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A test is made over an interval of the borehole, and each row of the
+      ~Test section writes the top of that interval (TSTT, or DTOP as the
+      CWLS 2010 example file names it): the interval is what the row
+      describes, and a test with no top cannot be placed in the well. A top
+      written as the declared NULL is none. A file whose ~Test section has
+      no top column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (~Test_Definition TSTT, TEST Top Depth); CWLS LAS 3.0 example
+      file (revised 2010), DTOP; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the top depth of every tested interval.
+    check:
+      kind: row_assert
+      that: 'not empty(`$match:^(DTOP|TSTT)$`)'
+      empty_values: judge
+      part: {section: test}
+
+  - id: las.extended.test_base_depth_present
+    title: Every test of the ~Test section gives the depth of its base
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Each row of the ~Test section writes the bottom of its tested interval
+      (TSTB, or DBOT as the CWLS 2010 example file names it): a test with no
+      base has no interval. A base written as the declared NULL is none. A
+      file whose ~Test section has no base column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (~Test_Definition TSTB, TEST Bottom Depth); CWLS LAS 3.0
+      example file (revised 2010), DBOT; inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write the bottom depth of every tested interval.
+    check:
+      kind: row_assert
+      that: 'not empty(`$match:^(DBOT|TSTB)$`)'
+      empty_values: judge
+      part: {section: test}
+
+  - id: las.extended.test_top_above_base
+    title: No test's top is deeper than its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the ~Test section the top of the tested interval (TSTT
+      or DTOP) is at most its bottom (TSTB or DBOT). Two depths in units of
+      length are compared in metres; two in one unit, or in none, are
+      compared as written. A row whose depths are in different units that
+      are not both lengths QC knows is not judged (the unit rules report
+      that), and neither is a depth written as the declared NULL.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (TSTT and TSTB); CWLS LAS 3.0 example file (revised 2010),
+      DTOP and DBOT; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the test depths; the top and bottom are easily swapped.
+    check:
+      kind: row_assert
+      that: >-
+        iif(unitDimension(unitOf(`$match:^(DTOP|TSTT)$`)) = 'length' and unitDimension(unitOf(`$match:^(DBOT|TSTB)$`)) = 'length',
+            convert(`$match:^(DTOP|TSTT)$`, unitOf(`$match:^(DTOP|TSTT)$`), 'm')
+              - convert(`$match:^(DBOT|TSTB)$`, unitOf(`$match:^(DBOT|TSTB)$`), 'm'),
+            `$match:^(DTOP|TSTT)$` - `$match:^(DBOT|TSTB)$`) <= 0
+      where: >-
+        not empty(`$match:^(DTOP|TSTT)$`) and not empty(`$match:^(DBOT|TSTB)$`)
+        and ((unitDimension(unitOf(`$match:^(DTOP|TSTT)$`)) = 'length' and unitDimension(unitOf(`$match:^(DBOT|TSTB)$`)) = 'length')
+             or upper(trim(coalesce(unitOf(`$match:^(DTOP|TSTT)$`), '-'))) = upper(trim(coalesce(unitOf(`$match:^(DBOT|TSTB)$`), '-'))))
+      part: {section: test}
+
+  - id: las.extended.test_top_depth_unit
+    title: The top depth of the ~Test section declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The top depth column of the ~Test section (TSTT, or DTOP), when it
+      holds any value, declares its unit on its ~Test_Definition line, and
+      the unit is a length where QC knows it. A depth without its unit cannot
+      be compared with any other depth of the well.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (TSTT .unit) and Appendix I (TSTT .M); CWLS LAS 3.0 example
+      file (revised 2010), DTOP.M; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the top depth's unit after the dot on its ~Test_Definition line, such as
+      DTOP.M.
+    check:
+      kind: assert
+      that: >-
+        $stat.`$match:^(DTOP|TSTT)$`.count = 0 or (not empty(unitOf(`$match:^(DTOP|TSTT)$`))
+        and (not isUnit(unitOf(`$match:^(DTOP|TSTT)$`)) or unitDimension(unitOf(`$match:^(DTOP|TSTT)$`)) = 'length'))
+      part: {section: test}
+
+  - id: las.extended.test_base_depth_unit
+    title: The base depth of the ~Test section declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The base depth column of the ~Test section (TSTB, or DBOT), when it
+      holds any value, declares its unit on its ~Test_Definition line, and
+      the unit is a length where QC knows it.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (TSTB .unit) and Appendix I (TSTB .M); CWLS LAS 3.0 example
+      file (revised 2010), DBOT.M; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the base depth's unit after the dot on its ~Test_Definition line, such as
+      DBOT.M.
+    check:
+      kind: assert
+      that: >-
+        $stat.`$match:^(DBOT|TSTB)$`.count = 0 or (not empty(unitOf(`$match:^(DBOT|TSTB)$`))
+        and (not isUnit(unitOf(`$match:^(DBOT|TSTB)$`)) or unitDimension(unitOf(`$match:^(DBOT|TSTB)$`)) = 'length'))
+      part: {section: test}
+
+  - id: las.extended.test_shut_in_pressure_unit
+    title: The final shut-in pressure of the ~Test section is in a unit of pressure
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      FSIP, the pressure the formation builds back to at the end of a test's
+      last shut-in, declares a unit of pressure (KPA, BAR, PSI) when it
+      declares a unit QC knows. A unit QC does not know, such as KPAA for
+      kilopascals absolute, is not judged, and a missing unit is
+      test_pressure_units_declared's to report.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (FSIP .unit, Final Shut in pressure) and Appendix I (FSIP
+      .KPAA); CWLS LAS 3.0 example file (revised 2010), FSIP.KPAA; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write FSIP's unit as a unit of pressure on its ~Test_Definition line, such as FSIP.KPA.
+    check:
+      kind: assert
+      that: not isUnit(unitOf(FSIP)) or unitDimension(unitOf(FSIP)) = 'pressure'
+      part: {section: test}
+
+  - id: las.extended.pressure_point_depth_present
+    title: Every pressure point of the ~STAT_PRESS section gives its depth
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A file of formation pressure points (a ~STAT_PRESS section, as a
+      wireline formation tester delivery writes one) gives each point the
+      depth it was taken at, in its depth column (DEPTH, DEPT, MD or DMEA):
+      the depth is what places the point, and a pressure without it cannot
+      be put on a pressure gradient. A depth written as the declared NULL is
+      none. A file without such a section is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections (~STAT_PRESS_Definition and
+      ~STAT_PRESS_Data); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the depth of every pressure point.
+    check:
+      kind: row_assert
+      that: 'not empty(`$mnemonic:DEPT`)'
+      empty_values: judge
+      part: {section: stat_press}
+
+  - id: las.extended.pressure_point_depth_unit
+    title: The depth of the ~STAT_PRESS section declares a unit of length
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      The depth column of a ~STAT_PRESS section (DEPTH, DEPT, MD or DMEA)
+      declares its unit on its definition line when it holds any value, and
+      the unit is a length where QC knows it.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections, and Parameter Data Lines (UNIT); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the depth column's unit after the dot on its definition line, such as
+      DEPTH.M.
+    check:
+      kind: assert
+      that: >-
+        $stat.`$mnemonic:DEPT`.count = 0 or (not empty(unitOf(`$mnemonic:DEPT`))
+        and (not isUnit(unitOf(`$mnemonic:DEPT`)) or unitDimension(unitOf(`$mnemonic:DEPT`)) = 'length'))
+      part: {section: stat_press}
+
+  - id: las.extended.formation_pressure_unit
+    title: The formation pressure of the ~STAT_PRESS section declares a unit of pressure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      PRES_FORM, the pressure of the formation at each point of a
+      ~STAT_PRESS section, declares its unit on its definition line when it
+      holds any value, and the unit is a pressure where QC knows it (BAR,
+      KPA, PSI).
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections, and Parameter Data Lines (UNIT); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write PRES_FORM's unit after the dot on its definition line, such as PRES_FORM.BAR.
+    check:
+      kind: assert
+      that: >-
+        $stat.PRES_FORM.count = 0 or (not empty(unitOf(PRES_FORM))
+        and (not isUnit(unitOf(PRES_FORM)) or unitDimension(unitOf(PRES_FORM)) = 'pressure'))
+      part: {section: stat_press}
+
+  - id: las.extended.pressure_point_date_present
+    title: Every pressure point of the ~STAT_PRESS section gives its date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A ~STAT_PRESS section that has a DATE column gives every pressure point
+      the day it was taken; a date written as the declared NULL is none. A
+      file whose section has no DATE column is not judged. Kept in
+      development: LAS 3.0 lets a data item be absent and read as the NULL,
+      so a point without a date is a sound line of the file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections, and Column Data Lines (absent items are
+      NULL); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the date of every pressure point in DATE.
+    check:
+      kind: row_assert
+      that: 'not empty(`DATE`)'
+      empty_values: judge
+      part: {section: stat_press}
+
+  - id: las.extended.hydrostatic_pressure_before_unit
+    title: The hydrostatic pressure before each point of the ~STAT_PRESS section declares a unit of
+      pressure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      PRES_HDRB, the pressure of the mud column the tool reads at a point
+      before it is set against the formation, declares its unit on its
+      definition line when it holds any value, and the unit is a pressure
+      where QC knows it (BAR, KPA, PSI). A file without the column is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections, and Parameter Data Lines (UNIT); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write PRES_HDRB's unit after the dot on its definition line, such as PRES_HDRB.BAR.
+    check:
+      kind: assert
+      that: >-
+        $stat.PRES_HDRB.count = 0 or (not empty(unitOf(PRES_HDRB))
+        and (not isUnit(unitOf(PRES_HDRB)) or unitDimension(unitOf(PRES_HDRB)) = 'pressure'))
+      part: {section: stat_press}
+
+  - id: las.extended.hydrostatic_pressure_after_unit
+    title: The hydrostatic pressure after each point of the ~STAT_PRESS section declares a unit of
+      pressure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      PRES_HDRA, the pressure of the mud column the tool reads at a point
+      after it is drawn back from the formation, declares its unit on its
+      definition line when it holds any value, and the unit is a pressure
+      where QC knows it. A file without the column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Adding User
+      Defined Data and Sections, and Parameter Data Lines (UNIT); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write PRES_HDRA's unit after the dot on its definition line, such as PRES_HDRA.BAR.
+    check:
+      kind: assert
+      that: >-
+        $stat.PRES_HDRA.count = 0 or (not empty(unitOf(PRES_HDRA))
+        and (not isUnit(unitOf(PRES_HDRA)) or unitDimension(unitOf(PRES_HDRA)) = 'pressure'))
+      part: {section: stat_press}
+
+  - id: las.extended.test_depths_not_negative
+    title: No test interval top or base depth is negative
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The top (TSTT or DTOP) and base (TSTB or DBOT) depths of every tested
+      interval of the ~Test section are measured down the hole from the
+      depth reference, so neither is negative. A value equal to the declared
+      NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (TSTT, TSTB); CWLS LAS 3.0 example file (revised 2010), DTOP
+      and DBOT; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Check the test interval depths and the reference they are measured from.
+    check:
+      kind: value_range
+      columns: ['$match:^(DTOP|TSTT|DBOT|TSTB)$']
+      min: 0
+      part: {section: test}
+
+  - id: las.extended.tests_within_driller_td
+    title: No test interval is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest test interval base (TSTB, or DBOT) of the ~Test section is
+      at most TDD, within td_tolerance, both taken to metres from the units
+      they declare. A test string is set in the hole; an interval below the
+      total depth is of another wellbore, or in another unit. A base whose
+      unit is not a length QC knows is not judged, nor is a file whose
+      parameter section declares more than one run (RUNS above 1, or a
+      RUN[2]), which gives a TDD for each.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Test Data
+      Sections (TSTB) and Appendix I (TDD, Total Depth Driller; RUNS); CWLS
+      LAS 3.0 example file (revised 2010), DBOT; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the test interval depths and unit, and the TDD of the log.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.`$match:^(DBOT|TSTB)$`.count = 0
+        or not (unitDimension(unitOf(`$match:^(DBOT|TSTB)$`)) = 'length')
+        or convert($stat.`$match:^(DBOT|TSTB)$`.max, unitOf(`$match:^(DBOT|TSTB)$`), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+      part: {section: test}

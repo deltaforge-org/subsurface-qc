@@ -1,0 +1,475 @@
+# Pack las, group Extended, subgroup Well depths. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.readings_within_logger_td, severity: error }
+#     - { rule: las.extended.readings_within_logger_td, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: Well depths
+status: active
+parameters:
+  td_agreement:
+    default: 30.48
+    description: >
+      How far apart, in metres, logger_and_driller_td_agree lets the
+      driller's and the logger's total depths of one run be: 30.48 m is 100
+      ft. The tool stops short of the bottom by the length below its lowest
+      sensor, and the two depths are measured with different equipment.
+# The logs of a run, by well: what the logs that share a UWI declare, for a
+# rule about one log to read of the others. A UWI is matched with case and
+# the space around it ignored.
+datasets:
+  las_wells_delivered:
+    description: >
+      The wells of the logs checked together, one row a UWI, with the ground
+      elevations and the driller's total depths their logs declare, in metres
+    delivery:
+      formats: [las]
+      by: {uwi: 'nullif($header.well.UWI, $header.well.NULL)'}
+      facts:
+        ground_min:
+          value: "convert(number(nullif($header.EGL, $header.well.NULL)), $unit.EGL, 'm')"
+          keep: min
+        ground_max:
+          value: "convert(number(nullif($header.EGL, $header.well.NULL)), $unit.EGL, 'm')"
+          keep: max
+        driller_td:
+          value: "convert(number(nullif($header.TDD, $header.well.NULL)), $unit.TDD, 'm')"
+          keep: max
+lookups:
+  las_same_well:
+    dataset: las_wells_delivered
+    find_by: uwi = nullif($header.well.UWI, $header.well.NULL)
+    description: The row of the log's own well among the logs checked with it
+rules:
+  - id: las.extended.readings_within_logger_td
+    title: No reading is deeper than the logger's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest index of a depth-indexed log is at most TDL, the depth the
+      logging tool reached, within td_tolerance. Both are taken to metres
+      from the units they declare; an index curve that declares no unit is
+      in STRT's, as LAS 2.0 has the units of STRT and the index match. A TDL
+      in a unit that is not a length is not judged, nor is a file whose
+      parameter section declares more than one run (RUNS above 1, or a
+      RUN[2]), whose first TDL may be another run's. A log deeper than the
+      tool went was logged in another run, or its header is another log's.
+      An index in a unit QC does not know as a length is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (units of STRT and the
+      index match); CWLS LAS 3.0 File Structure Specifications (June 2000),
+      Appendix I (TDL, Total Depth Logger; RUNS); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the index and TDL; a header copied from another run gives the wrong TDL.
+    when: >-
+      not empty(nullif($header.TDL, $header.well.NULL)) and unitDimension($unit.TDL) = 'length'
+      and unitDimension($unit.well.STRT) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.$first.count = 0 or not (unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length')
+        or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
+        <= convert(number($header.TDL), $unit.TDL, 'm') + $param.td_tolerance
+
+  - id: las.extended.readings_within_driller_td
+    title: No reading is deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest index of a depth-indexed log is at most TDD, the depth the
+      hole was drilled to, within td_tolerance, both taken to metres; an
+      index curve that declares no unit is in STRT's. A TDD in a unit that is
+      not a length is not judged, nor is a file whose parameter section
+      declares more than one run (RUNS above 1, or a RUN[2]), whose first TDD
+      may be another run's.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (units of STRT and the
+      index match); CWLS LAS 3.0 File Structure Specifications (June 2000),
+      Appendix I (TDD, Total Depth Driller; RUNS); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the index and TDD.
+    when: >-
+      not empty(nullif($header.TDD, $header.well.NULL)) and unitDimension($unit.TDD) = 'length'
+      and unitDimension($unit.well.STRT) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.$first.count = 0 or not (unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length')
+        or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+
+  - id: las.extended.logger_td_within_driller_td
+    title: The logger's total depth is not deeper than the driller's
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      A logging tool goes no deeper than the hole: TDL is at most TDD, within
+      td_tolerance, both taken to metres. A value in a unit that is not a
+      length is not judged, nor is a file whose parameter section declares
+      more than one run (RUNS above 1, or a RUN[2]), whose first TDL and TDD
+      may be of different runs.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD,
+      Total Depth Driller; TDL, Total Depth Logger; RUNS); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TDL and TDD; the two are easily swapped.
+    when: >-
+      not empty(nullif($header.TDL, $header.well.NULL)) and unitDimension($unit.TDL) = 'length'
+      and not empty(nullif($header.TDD, $header.well.NULL)) and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        convert(number($header.TDL), $unit.TDL, 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+
+  - id: las.extended.tvd_not_below_md
+    title: The true vertical depth is never deeper than the measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      Along a borehole the vertical depth grows no faster than the measured
+      depth, so on every row of a depth-indexed log TVD is at most the index,
+      within td_tolerance, both taken to metres from the units they declare
+      (an index that declares no unit is in STRT's). A TVD deeper than its
+      measured depth is a curve from another well or another datum. It
+      applies to a log with a measured depth curve (DEPT, DEPTH, MD or DMEA)
+      that declares its unit, the curve LAS 2.0 has index a depth log; a log
+      indexed by a vertical or subsea depth is not judged. A row without a
+      TVD, or whose TVD or index is not in a unit of length, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (the first curve is
+      the depth index); borehole geometry (TVD is the vertical component of
+      the measured depth); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TVD curve and the datum it is measured from.
+    when: >-
+      not empty(coalesce($unit.curve.DEPT, $unit.curve.DEPTH, $unit.curve.MD, $unit.curve.DMEA,
+        $unit.`~Log_Definition`.DEPT, $unit.`~Log_Definition`.DEPTH, $unit.`~Log_Definition`.MD,
+        $unit.`~Log_Definition`.DMEA))
+    check:
+      kind: row_assert
+      that: "convert(TVD, unitOf(TVD), 'm') <= convert(`$first`, coalesce(unitOf(`$first`), $unit.well.STRT),
+        'm') + $param.td_tolerance"
+      where: >-
+        not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'
+        and unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length'
+
+  - id: las.extended.readings_within_the_well_td
+    title: No reading is deeper than the driller's total depth another log of the well declares
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A depth-indexed log that declares no TDD of its own has its deepest
+      index at most the deepest TDD a log of the same UWI checked with it
+      declares, within td_tolerance, both taken to metres. It holds a log to
+      the depth of the hole when another log of the well says what that is;
+      a log that declares its own TDD is held to it by
+      readings_within_driller_td.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD,
+      Total Depth Driller), across the logs of a delivery; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the index, and which log's TDD is the well's.
+    when: >-
+      empty(nullif($header.TDD, $header.well.NULL)) and not empty($lookup.las_same_well.driller_td)
+      and unitDimension($unit.well.STRT) = 'length'
+    check:
+      kind: assert
+      that: >-
+        $stat.$first.count = 0 or not (unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length')
+        or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
+        <= $lookup.las_same_well.driller_td + $param.td_tolerance
+
+  - id: las.extended.tvd_curve_within_driller_td
+    title: The true vertical depth curve goes no deeper than the driller's total depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The deepest reading of the TVD curve is at most TDD, within
+      td_tolerance, both taken to metres from the units they declare. The
+      vertical depth of a point of a borehole is never more than its
+      measured depth, and TDD is the deepest measured depth of the hole, so
+      a TVD below it is a curve of another well or measured from another
+      depth reference. A TVD curve whose unit is not a length QC knows is not
+      judged, nor is a file whose parameter section declares more than one
+      run (RUNS above 1, or a RUN[2]). A sea-level referenced curve (TVDSS)
+      is not this curve.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (~Curve section);
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD,
+      Total Depth Driller); borehole geometry (true vertical depth is at most
+      measured depth); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the TVD curve, the depth reference it is measured from, and TDD.
+    when: >-
+      matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+      and empty($header.`RUN[2]`)
+    check:
+      kind: assert
+      that: >-
+        $stat.TVD.count = 0 or not (unitDimension(unitOf(TVD)) = 'length')
+        or convert($stat.TVD.max, unitOf(TVD), 'm')
+        <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
+
+  - id: las.extended.logger_and_driller_td_agree
+    title: The logger's and the driller's total depths agree within td_agreement
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      TDL and TDD, both taken to metres, are within td_agreement of each
+      other. A file whose parameter section declares more than one run
+      (RUNS) gives a TDD and a TDL for each, and is not judged. Kept in
+      development: a logging tool stopped by fill or a bridge above the
+      bottom of the hole records a sound TDL far above TDD, so the agreement
+      window is a choice and not a fact of the hole.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD,
+      TDL, RUNS); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check TDL and TDD and the units they are written in.
+    when: >-
+      matches(trim(nullif($header.TDL, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDL) = 'length'
+      and matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TDD) = 'length'
+      and (not matches(trim($header.RUNS), '^[0-9]+$') or number($header.RUNS) <= 1)
+    check:
+      kind: assert
+      that: >-
+        abs(convert(number($header.TDL), $unit.TDL, 'm') - convert(number($header.TDD), $unit.TDD, 'm'))
+        <= $param.td_agreement
+
+  - id: las.extended.vertical_depth_at_bottom_has_unit
+    title: The true vertical depth at the bottom of the well states its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      TVD_BOTTOM, the true vertical depth at the bottom of the well as some
+      exporters write it, is a length. A file that gives it a number gives
+      its unit too, in the unit slot after the period. A file without it, or
+      whose value is the declared NULL or a word, is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS) and 5.6
+      (parameter mnemonics are not restricted); the standard names no
+      mnemonic for it; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write TVD_BOTTOM with the unit it is measured in, as TVD_BOTTOM.M or TVD_BOTTOM.FT.
+    when: matches(trim(nullif($header.TVD_BOTTOM, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+    check:
+      kind: assert
+      that: not empty($unit.TVD_BOTTOM)
+
+  - id: las.extended.vertical_depth_at_bottom_in_feet_or_metres
+    title: The true vertical depth at the bottom of the well is in feet or metres
+    severity: warning
+    category: header
+    dimension: conformity
+    status: development
+    description: >
+      TVD_BOTTOM, written in a unit of length, is in metres or in feet (the
+      international or the US survey foot), however the unit is spelled. A
+      value that is not a number, or a unit QC does not know or that is not
+      a length, is not judged here. Kept in development: LAS restricts only
+      the unit of a depth index, so a vertical depth in another unit of
+      length is sound.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write TVD_BOTTOM in metres or feet, the unit the well's depths are measured in.
+    when: >-
+      matches(trim(nullif($header.TVD_BOTTOM, $header.well.NULL)), '^[-+]?[.]?[0-9]')
+      and unitDimension($unit.TVD_BOTTOM) = 'length'
+    check:
+      kind: assert
+      that: unitSymbol($unit.TVD_BOTTOM) in ['m', 'ft', 'ftUS']
+
+  - id: las.extended.vertical_depth_at_bottom_within_reach
+    title: The true vertical depth at the bottom of the well is a depth a hole can reach
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      TVD_BOTTOM, taken to metres from the unit it declares, is at most
+      max_tvd (12,500 m unless a run sets it). A larger value is most often a
+      depth in feet, or in tenths of an inch, written under a unit of metres.
+      A value that is not a number, or whose unit is not a length QC knows,
+      is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); the deepest borehole drilled; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check TVD_BOTTOM and the unit it declares.
+    when: >-
+      matches(trim(nullif($header.TVD_BOTTOM, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and unitDimension($unit.TVD_BOTTOM) = 'length'
+    check:
+      kind: assert
+      that: convert(number($header.TVD_BOTTOM), $unit.TVD_BOTTOM, 'm') <= $param.max_tvd
+
+  - id: las.extended.tvd_within_reach
+    title: No true vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVD curve, taken to metres from the unit the curve
+      declares, is at most max_tvd (12,500 m unless a run sets it). A deeper
+      reading is a value in the wrong unit or a curve from another source. A
+      curve whose unit is not a length QC knows is not judged; a reading
+      equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (~Curve section);
+      the deepest borehole drilled; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the TVD curve and its unit.
+    check:
+      kind: row_assert
+      that: "convert(TVD, unitOf(TVD), 'm') <= $param.max_tvd"
+      where: "not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'"
+
+  - id: las.extended.tvdss_within_reach
+    title: No subsea vertical depth reading is deeper than a well can reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every reading of the TVDSS (or SSTVD) curve, taken to metres from the
+      unit the curve declares, is at most max_tvd (12,500 m unless a run sets
+      it). A curve whose unit is not a length QC knows is not judged; a
+      reading equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (~Curve section);
+      the deepest borehole drilled; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the subsea depth curve and its unit.
+    check:
+      kind: row_assert
+      that: "convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm') <= $param.max_tvd"
+      where: "not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'"
+
+  - id: las.extended.tvdss_not_below_md
+    title: No subsea vertical depth reading is deeper than the measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row, the TVDSS (or SSTVD) curve is at most the index (the
+      measured depth), within td_tolerance, both taken to metres; an index
+      that declares no unit is in STRT's. It applies to a log with a measured
+      depth curve (DEPT, DEPTH, MD or DMEA) that declares its unit. It holds
+      when the depth reference
+      is at or above sea level, so the rule applies only to a file whose
+      reference elevation (EREF, else EKB, else EDF) is declared and not
+      below 0; without EREF, a file whose depth reference (DREF, else LMF) is
+      the ground or the seabed is not judged, since the kelly bushing then
+      says nothing of it.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 ~Parameter
+      (EREF, DREF); EKB, EDF and LMF as files commonly write them; borehole
+      geometry; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the subsea depth curve and the elevation it is reduced by.
+    when: >-
+      not empty(coalesce($unit.curve.DEPT, $unit.curve.DEPTH, $unit.curve.MD, $unit.curve.DMEA,
+        $unit.`~Log_Definition`.DEPT, $unit.`~Log_Definition`.DEPTH, $unit.`~Log_Definition`.MD,
+        $unit.`~Log_Definition`.DMEA))
+      and matches(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL))), '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL)))) >= 0
+      and (not empty(nullif($header.EREF, $header.well.NULL))
+           or not matches(upper(trim(coalesce(nullif($header.DREF, $header.well.NULL), nullif($header.LMF,
+      $header.well.NULL), 'KB'))), '^(GL|GRD|GROUND.*|SB|SEABED|SEA BED|ML|MUDLINE)$'))
+    check:
+      kind: row_assert
+      that: >-
+        convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm')
+        <= convert(`$first`, coalesce(unitOf(`$first`), $unit.well.STRT), 'm') + $param.td_tolerance
+      where: >-
+        not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+        and unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length'
+
+  - id: las.extended.tvdss_not_below_tvd
+    title: No subsea vertical depth reading is deeper than the true vertical depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row with both, the TVDSS (or SSTVD) curve is at most the TVD
+      curve, within td_tolerance, both taken to metres: the subsea depth is
+      the vertical depth less the elevation of the depth reference. The rule
+      applies only to a file whose reference elevation (EREF, else EKB, else
+      EDF) is declared and not below 0; without EREF, a file whose depth
+      reference (DREF, else LMF) is the ground or the seabed is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 and LAS 3.0 ~Parameter
+      (EREF); EKB and EDF as files commonly write them; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the subsea depth curve against the TVD curve and the reference elevation.
+    when: >-
+      matches(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL))), '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(trim(coalesce(nullif($header.EREF, $header.well.NULL), nullif($header.EKB, $header.well.NULL),
+      nullif($header.EDF, $header.well.NULL)))) >= 0
+      and (not empty(nullif($header.EREF, $header.well.NULL))
+           or not matches(upper(trim(coalesce(nullif($header.DREF, $header.well.NULL), nullif($header.LMF,
+      $header.well.NULL), 'KB'))), '^(GL|GRD|GROUND.*|SB|SEABED|SEA BED|ML|MUDLINE)$'))
+    check:
+      kind: row_assert
+      that: >-
+        convert(`$match:^(TVDSS|SSTVD)$`, unitOf(`$match:^(TVDSS|SSTVD)$`), 'm')
+        <= convert(TVD, unitOf(TVD), 'm') + $param.td_tolerance
+      where: >-
+        not empty(`$match:^(TVDSS|SSTVD)$`) and unitDimension(unitOf(`$match:^(TVDSS|SSTVD)$`)) = 'length'
+        and not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'
+
+  - id: las.extended.driller_td_below_datum
+    title: The driller's total depth is below the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      TDD, the depth the hole had been drilled to when it was logged, is
+      measured down from the depth reference and is more than 0. A TDD of 0,
+      or less, is a placeholder or a sign turned. A TDD that is not a number
+      in a unit of length, or is the declared NULL, is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (TDD
+      .M, Total Depth Driller); a depth is measured down from its reference;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the driller's depth at the time of logging as TDD, or the NULL when it is not
+      known.
+    when: >-
+      unitDimension($unit.TDD) = 'length'
+      and matches(trim(nullif($header.TDD, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.TDD) > 0

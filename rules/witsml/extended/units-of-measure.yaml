@@ -1,0 +1,69 @@
+# Pack witsml, group Extended, subgroup Units of measure. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.tvd_in_feet_or_metres, severity: error }
+#     - { rule: witsml.extended.tvd_in_feet_or_metres, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Units of measure'
+status: active
+rules:
+  - id: witsml.extended.tvd_in_feet_or_metres
+    title: The true vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVD curve that declares a unit declares the metre or the foot (the
+      international or the US survey foot: m, ft, ftUS), however it is
+      spelled. Logging companies commonly write depths in these units, which
+      WITSML does not require. Each value is held to the unit of its own log.
+      A unit QC does not know is not judged, since it may be a spelling of
+      one of them; a document whose logs the log values part does not hold
+      is not judged.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit ("unit of measurement of the data values"), 1.4.1.1
+      schema; a convention of the logging industry for depths;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the TVD curve in metres or feet, and declare which.
+    check:
+      kind: row_assert
+      that: "empty(unit) or not isUnit(unit) or unitSymbol(unit) in ['m', 'ft', 'ftUS']"
+      empty_values: judge
+      where: "matches(mnemonic, '(?i)^TVD$')"
+      part: {log_data: 'true', long_form: 'true'}
+
+  - id: witsml.extended.tvdss_in_feet_or_metres
+    title: The subsea vertical depth curve is in feet or metres
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A TVDSS (or SSTVD) curve that declares a unit declares the metre or the
+      foot (m, ft, ftUS), however it is spelled. Logging companies commonly
+      write depths in these units, which WITSML does not require. Each value
+      is held to the unit of its own log. A unit QC does not know is not
+      judged; a document whose logs the log values part does not hold is not
+      judged.
+    reference: >
+      Energistics WITSML 1.3.1.1 and 1.4.1.1, log object: cs_logCurveInfo.xsd
+      mnemonic and unit ("unit of measurement of the data values"), 1.4.1.1
+      schema; a convention of the logging industry for depths;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the subsea depth curve in metres or feet, and declare which.
+    check:
+      kind: row_assert
+      that: "empty(unit) or not isUnit(unit) or unitSymbol(unit) in ['m', 'ft', 'ftUS']"
+      empty_values: judge
+      where: "matches(mnemonic, '(?i)^(TVDSS|SSTVD)$')"
+      part: {log_data: 'true', long_form: 'true'}

@@ -1,0 +1,80 @@
+# Pack segy, group Extended, subgroup Coordinates and coordinate systems. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well and
+# survey records; here they are written anew, in our own words, over the
+# headers a SEG-Y file carries. They inform rather than judge: each fails as
+# a warning, which marks a file "with warnings" and does not fail a run. They
+# read the trace headers, so every trace of a volume, which a run otherwise
+# does not: like the other SEG-Y rules that read the traces they are in
+# development, and a run asks for them by id (--test segy.extended.geographic_latitudes_in_range) or with
+# --status all, or a business's own pack copies them with status: active. A
+# business that wants one to count raises it, or turns it off:
+#
+#   overrides:
+#     - { rule: segy.extended.geographic_latitudes_in_range, severity: error }
+#     - { rule: segy.extended.geographic_latitudes_in_range, enabled: false }
+pack: segy
+formats: [segy]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: development
+rules:
+  - id: segy.extended.geographic_latitudes_in_range
+    title: Every source and receiver latitude of the trace headers is from -90 to 90 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A trace header whose coordinate units (bytes 89-90) are seconds of arc
+      (2), decimal degrees (3) or degrees, minutes and seconds (4) gives the
+      source and receiver group Y coordinates (bytes 77-80 and 85-88, after
+      the coordinate scalar of bytes 71-72) as latitudes, no more than 90
+      degrees north or south: 324000 seconds of arc, 90 degrees, or 900000
+      written as DDDMMSS. Traces in a unit of length are not judged, nor are
+      codes 3 and 4 in a rev 0 file, which did not define them; a coordinate
+      left at 0 passes.
+    reference: >
+      SEG-Y rev 0 (1975) trace header bytes 71-72 and 73-90 (code 2), SEG-Y
+      rev 1 (2002) and rev 2.0 (2017) trace header bytes 71-72, 77-80, 85-88
+      and 89-90 (codes 2 to 4, and the DMS encoding); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the coordinates and their units, and that X holds the longitude and Y the latitude.
+    check:
+      kind: row_assert
+      that: >-
+        abs(source_y) <= iif(coordinate_units = 2, 324000, iif(coordinate_units = 3, 90, 900000))
+        and abs(group_y) <= iif(coordinate_units = 2, 324000, iif(coordinate_units = 3, 90, 900000))
+      where: >-
+        coordinate_units = 2
+        or (coordinate_units in [3, 4] and coalesce(number($header.`binary header`.revision_major), 0) >= 1)
+
+  - id: segy.extended.geographic_longitudes_in_range
+    title: Every source and receiver longitude of the trace headers is from -180 to 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A trace header whose coordinate units (bytes 89-90) are seconds of arc
+      (2), decimal degrees (3) or degrees, minutes and seconds (4) gives the
+      source and receiver group X coordinates (bytes 73-76 and 81-84, after
+      the coordinate scalar of bytes 71-72) as longitudes, no more than 180
+      degrees east or west: 648000 seconds of arc, 180 degrees, or 1800000
+      written as DDDMMSS. Traces in a unit of length are not judged, nor are
+      codes 3 and 4 in a rev 0 file, which did not define them; a coordinate
+      left at 0 passes.
+    reference: >
+      SEG-Y rev 0 (1975) trace header bytes 71-72 and 73-90 (code 2), SEG-Y
+      rev 1 (2002) and rev 2.0 (2017) trace header bytes 71-72, 73-76, 81-84
+      and 89-90 (codes 2 to 4, and the DMS encoding); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the coordinates and their units, and that X holds the longitude and Y the latitude.
+    check:
+      kind: row_assert
+      that: >-
+        abs(source_x) <= iif(coordinate_units = 2, 648000, iif(coordinate_units = 3, 180, 1800000))
+        and abs(group_x) <= iif(coordinate_units = 2, 648000, iif(coordinate_units = 3, 180, 1800000))
+      where: >-
+        coordinate_units = 2
+        or (coordinate_units in [3, 4] and coalesce(number($header.`binary header`.revision_major), 0) >= 1)

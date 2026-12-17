@@ -1,0 +1,88 @@
+# Pack lis, group Extended, subgroup Log runs and passes. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LIS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: lis.extended.generation_date_declared, severity: error }
+#     - { rule: lis.extended.generation_date_declared, enabled: false }
+pack: lis
+formats: [lis]
+group: Extended
+subgroup: 'Log runs and passes'
+status: active
+parameters:
+  earliest_date:
+    default: '1900-01-01'
+    description: >
+      The first day a date of the file may be, written YYYY-MM-DD. An earlier
+      date is most often a date format misread or a typing slip; a business
+      that keeps older records sets an earlier day.
+rules:
+  - id: lis.extended.generation_date_declared
+    title: The file header states its date of generation
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The File Header record's Date of Generation, written Year/Month/Day,
+      dates the logical file. It ties the file to the work that wrote it, and
+      tells apart two files of one well and one interval. A file header whose
+      date is blank fails.
+    reference: >
+      LIS-79 §4.1.14, File Header Record (type 128), Date of Generation
+      (Figure 4.12, comment 6: the format is Year/Month/Day, such as
+      84/12/25); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the date of generation in the file header, as YY/MM/DD.
+    check:
+      kind: header_field_present
+      fields: [{section: 'File Header', name: 'DATE OF GENERATION'}]
+
+  - id: lis.extended.generation_date_after_earliest
+    title: The file's date of generation is not before the earliest day allowed
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The File Header's Date of Generation, written YY/MM/DD, is on or after
+      earliest_date (1 January 1900 unless a run sets it). A year of two
+      digits is read as one from 1969 to 2068. A value that is not a date
+      written so is not judged here.
+    reference: >
+      LIS-79 §4.1.14, File Header Record (type 128), Date of Generation
+      (Figure 4.12, comment 6: Year/Month/Day); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the date of generation in the file header, as YY/MM/DD.
+    check:
+      kind: header_field_date
+      field: {section: 'File Header', name: 'DATE OF GENERATION'}
+      formats: ['%y/%m/%d']
+      earliest: '${earliest_date}'
+
+  - id: lis.extended.generation_date_not_in_future
+    title: The file's date of generation is not in the future
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The File Header's Date of Generation, written YY/MM/DD, is no later
+      than the day the file is checked, with a day allowed either side. A
+      year of two digits is read as one from 1969 to 2068, so a date in the
+      future is a date written in another order, or a clock set wrong. A
+      value that is not a date written so is not judged here.
+    reference: >
+      LIS-79 §4.1.14, File Header Record (type 128), Date of Generation
+      (Figure 4.12, comment 6: Year/Month/Day); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the date of generation in the file header, as YY/MM/DD.
+    check:
+      kind: header_field_date
+      field: {section: 'File Header', name: 'DATE OF GENERATION'}
+      formats: ['%y/%m/%d']
+      latest: today

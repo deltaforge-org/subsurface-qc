@@ -1,0 +1,585 @@
+# Pack las, group Extended, subgroup Logs and curves. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.rows_as_the_interval_declares, severity: error }
+#     - { rule: las.extended.rows_as_the_interval_declares, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: Logs and curves
+status: active
+parameters:
+  min_log_rows:
+    default: 99
+    description: >
+      The fewest depths log_has_enough_depths holds a regularly sampled
+      depth log to. A business that receives short repeat sections as logs
+      of their own sets fewer.
+  flat_tail_rows:
+    default: 75
+    description: >
+      The longest run of one value no_flat_tail_at_top and
+      no_flat_tail_at_base accept for a formation curve at the top or the
+      base of a log. At a step of 0.1524 m, 75 rows are 11.4 m of one
+      reading.
+rules:
+  - id: las.extended.rows_as_the_interval_declares
+    title: The log holds the rows its header's interval and step declare
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      STRT, STOP and STEP say how many rows the log data has: one at STRT and
+      one at every step to STOP, since STRT and STOP are the first and the
+      last index values and STEP the exact difference between every two. A
+      log with rows left out, rows added, or a header copied from another
+      log has another count. A STEP of 0 says the step varies, and then the
+      rule does not apply; nor does it when STRT, STOP or STEP is not a
+      number (a date and time) or is the declared NULL (LAS 3.0 lets STOP be
+      the NULL while a file is still being written), or when STRT, STOP and
+      STEP are not written in one unit, which
+      las.extended.interval_units_agree reports.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STRT and STOP are the
+      first and last index values; STEP is the difference between every
+      successive index value, 0 where it varies); CWLS LAS 3.0 File Structure
+      Specifications (June 2000), ~Well section and Appendix V; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the interval and step of the data the file holds, or the rows the header
+      declares.
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STEP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.well.STEP) != 0
+      and ((empty($unit.well.STRT) and empty($unit.well.STOP))
+       or upper(trim($unit.well.STOP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STOP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STEP)
+       or upper(trim($unit.well.STEP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STEP) = unitSymbol($unit.well.STRT))
+    check:
+      kind: assert
+      that: >-
+        round(abs(number($header.well.STOP) - number($header.well.STRT)) / abs(number($header.well.STEP)),
+        0) + 1
+        = $stat.rows
+
+  - id: las.extended.step_unit_declared
+    title: A step other than 0 declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      STEP is the spacing of the rows of the log. Where the index curve
+      declares a unit, a STEP other than 0 declares the unit it is in too,
+      since LAS 2.0 has the units of STRT, STOP, STEP and the index channel
+      match: a step of 0.5 is half a metre, half a foot or half a second. A
+      STEP of 0 says the spacing varies and needs no unit; a log indexed by a
+      plain count, whose index curve declares no unit, and a STEP that is not
+      a number or is the declared NULL, are not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STEP; "Units must
+      match on the lines relating to STRT, STOP, STEP and the index (first)
+      channel"); CWLS LAS 3.0 File Structure Specifications (June 2000),
+      ~Well section; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the unit of the index after the period of STEP, as STEP.M.
+    when: >-
+      matches(trim(nullif($header.well.STEP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.well.STEP) != 0
+    check:
+      kind: assert
+      that: empty(unitOf(`$first`)) or not empty($unit.well.STEP)
+
+  - id: las.extended.interval_top_not_negative
+    title: The top of the log is not above its depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      Of STRT and STOP, the shallower is the top of the log. A depth along
+      the hole is measured down from the depth reference, so the top is 0 or
+      more; a log may start at the reference itself, and so 0 is allowed. A
+      log indexed by time, or whose interval is not a number in a unit of
+      length, or the declared NULL, is not judged. Nor is a log whose ~Curve
+      section declares a depth below sea level or an elevation (TVDSS,
+      SSTVD, TVDMSL, ELEV): such a log may be indexed by it, and then rightly
+      starts above 0.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STRT and STOP);
+      CWLS LAS 1.2 Appendix Part 4 (II) and LAS 3.0 ~Well section; a depth
+      is measured down from its reference; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check STRT and STOP; a negative depth is a sign turned, or an elevation written as
+      a depth.
+    when: >-
+      empty($unit.curve.TVDSS) and empty($unit.curve.SSTVD)
+      and empty($unit.curve.TVDMSL) and empty($unit.curve.ELEV)
+      and empty($unit.`~Log_Definition`.TVDSS) and empty($unit.`~Log_Definition`.SSTVD)
+      and empty($unit.`~Log_Definition`.TVDMSL) and empty($unit.`~Log_Definition`.ELEV)
+      and unitDimension($unit.well.STRT) = 'length'
+      and matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: least(number($header.well.STRT), number($header.well.STOP)) >= 0
+
+  - id: las.extended.interval_not_a_point
+    title: The log's start and stop are not the same
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      STRT and STOP differ. A start or stop that is not a number, or the
+      declared NULL, is not judged. Kept in development: a log of a single
+      row rightly has STRT equal to STOP, and where the log holds more rows,
+      las.data.start and las.data.stop report a STRT or STOP that is not its
+      first or last index.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STRT and STOP);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the first and the last index value of the log as STRT and STOP.
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: number($header.well.STRT) != number($header.well.STOP)
+
+  - id: las.extended.curves_named
+    title: Every curve has a mnemonic
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Each curve of the ~Curve section is named by its mnemonic, which is how
+      a reader knows what it measures, and every column of data has its
+      curve line. A curve line with no mnemonic, or a data column with no
+      curve line at all, is read under the name unknown (unknown_2 for the
+      next), and its readings cannot be told apart.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (MNEM) and 5.5 ("The
+      channels described in this section must be present in the data set");
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Parameter Data
+      Lines (MNEMONIC, any length above 0) and Column Data Lines (as many
+      data items as Column Definition lines); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give every curve line a mnemonic, and a curve line to every column of data.
+    check:
+      kind: column_absent
+      columns: ['$match:^unknown(_[0-9]+)?$']
+
+  - id: las.extended.curve_units_declared
+    title: Every curve of a measured quantity declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A curve whose mnemonic QC's mnemonic vocabulary knows as a measured
+      quantity (a vertical depth, a resistivity, a density, a slowness, a
+      gamma ray, a caliper, a bit size, an inclination or azimuth, a
+      potential, a temperature, a tension, a permeability, a cement bond
+      amplitude, or the rate of penetration, weight on bit, rotary speed and
+      torque of drilling) declares the unit it is in: its readings mean
+      nothing without it. A curve QC does not know by its mnemonic is not
+      judged, and neither is one that files commonly write without a unit:
+      a fraction such as a porosity or a saturation, or the photoelectric
+      factor. The index curve is las.curve.index_unit's to report.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS, the units of
+      the mnemonic if applicable) and 5.5; CWLS LAS 3.0 File Structure
+      Specifications (June 2000), Parameter Data Lines (UNIT) and Drilling
+      Data Sections (TQ); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write each curve's unit after the period of its mnemonic, as GR.GAPI or RHOB.G/C3.
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$match:^(TVD|TVDSS|SSTVD|TVDBGL)$'
+        - '$quantity:resistivity'
+        - '$quantity:density'
+        - '$quantity:acoustic'
+        - '$quantity:geometry'
+        - '$quantity:potential'
+        - '$quantity:temperature'
+        - '$quantity:force'
+        - '$quantity:permeability'
+        - '$quantity:casing_integrity'
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:ROP'
+        - '$mnemonic:WOB'
+        - '$mnemonic:RPM'
+        - '$match:^(ROPA|TQ)$'
+
+  - id: las.extended.null_stated_as_number
+    title: The NULL of the well section is a number
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      NULL is the value the log writes where a curve has no reading, as
+      -999.25. It is a number, so a reader can tell a missing reading from a
+      real one in data that is numbers. A NULL that is a word leaves every
+      reading equal to it taken as a measurement. A file without a NULL
+      value is las.well.index_range's to report.
+    reference: >
+      CWLS LAS 1.2 Appendix Part 4 (II) ("NULL. -nnn.nn"); CWLS LAS 2.0
+      (update February 2017) section 5.4 ("NULL. nnnn.nn : NULL VALUE";
+      common null values -9999, -999.25 and -9999.25) and 5.8 (log data are
+      floating point or integer values); CWLS LAS 3.0 ~Well section (-999.25
+      or -99999 as examples); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the number that stands for no reading as NULL, as NULL. -999.25.
+    when: not empty($header.well.NULL)
+    check:
+      kind: assert
+      that: >-
+        matches(trim($header.well.NULL), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+
+  - id: las.extended.measured_depths_not_negative
+    title: No measured depth of the log is above its depth reference
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A measured depth is counted along the hole from the depth reference
+      (the kelly bushing, the drill floor or the ground) downwards, so it is
+      zero at the reference and more below it. A negative reading of the
+      depth curve (DEPT, DEPTH, MD or DMEA) is above the reference, where no
+      tool in the hole can be. A log that starts at the reference itself (0)
+      is allowed. A reading equal to the declared NULL is no reading. A log
+      indexed by time, or by depth below sea level under another name, has
+      no such curve and is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (DEPT or DEPTH, the
+      depth index); a depth is measured down from its reference; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the depth curve and its depth reference; a depth shifted past the reference
+      is a wrong shift.
+    check:
+      kind: value_range
+      columns: ['$mnemonic:DEPT']
+      min: 0
+
+  - id: las.extended.measured_depths_within_reach
+    title: No depth of the index is deeper than the longest well reaches
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      Every reading of the index curve of a log indexed by depth, taken to
+      metres from the unit the curve declares (or, where it declares none,
+      the unit of STRT, which LAS 2.0 has the index share), is at most
+      max_md (15,240 m, 50,000 ft, unless a run sets it). A deeper reading is
+      most often a depth in feet or in tenths of an inch written under a unit
+      of metres or feet. A log indexed by time, or whose index unit QC does
+      not know as a length, is not judged; a reading equal to the declared
+      NULL is none.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.4 (the units of STRT,
+      STOP, STEP and the index channel match) and 5.5 (the first curve is
+      the index); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the index curve's values against the unit it declares.
+    check:
+      kind: row_assert
+      that: "convert(`$first`, coalesce(unitOf(`$first`), $unit.well.STRT), 'm') <= $param.max_md"
+      where: "not empty(`$first`) and unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length'"
+
+  - id: las.extended.log_interval_both_ends
+    title: The top and the bottom of the logged interval are given together
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A file that gives TLI or BLI in its parameter section, read as the top
+      and the bottom of the logged interval, gives the other too. A value
+      that is blank or the declared NULL is none. Kept in development: no
+      LAS version defines TLI or BLI, and no sample file or published
+      document available here affirms their meaning.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write both TLI and BLI, or neither.
+    when: >-
+      not empty(nullif($header.TLI, $header.well.NULL)) or not empty(nullif($header.BLI, $header.well.NULL))
+    check:
+      kind: assert
+      that: >-
+        not empty(nullif($header.TLI, $header.well.NULL)) and not empty(nullif($header.BLI, $header.well.NULL))
+
+  - id: las.extended.log_interval_top_above_base
+    title: The top of the logged interval is not below its bottom
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      TLI is at most BLI, both taken to metres from the units they declare,
+      or compared as written when neither declares a unit. A value that is
+      blank, the declared NULL or not a number, or one in a unit QC does not
+      know as a length, is not judged. Kept in development: no LAS version
+      defines TLI or BLI, and no sample file or published document available
+      here affirms their meaning.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check TLI and BLI; the two are easily swapped.
+    when: >-
+      matches(trim(nullif($header.TLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.BLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and ((unitDimension($unit.TLI) = 'length' and unitDimension($unit.BLI) = 'length')
+           or (empty($unit.TLI) and empty($unit.BLI)))
+    check:
+      kind: assert
+      that: >-
+        (unitDimension($unit.TLI) = 'length' and unitDimension($unit.BLI) = 'length'
+         and convert(number($header.TLI), $unit.TLI, 'm') <= convert(number($header.BLI), $unit.BLI, 'm'))
+        or (empty($unit.TLI) and empty($unit.BLI) and number($header.TLI) <= number($header.BLI))
+
+  - id: las.extended.log_interval_below_reference
+    title: The logged interval is below the depth reference
+    severity: warning
+    category: header
+    dimension: validity
+    status: development
+    description: >
+      TLI and BLI, read as measured depths of the top and the bottom of the
+      logged interval, are 0 or more and more than 0. A value that is blank,
+      the declared NULL or not a number is not judged. Kept in development:
+      no LAS version defines TLI or BLI, and no sample file or published
+      document available here affirms their meaning.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.6 (parameter mnemonics
+      are not restricted); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check TLI and BLI and their sign.
+    when: >-
+      matches(trim(nullif($header.TLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      or matches(trim(nullif($header.BLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+    check:
+      kind: assert
+      that: >-
+        (not matches(trim(nullif($header.TLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+         or number($header.TLI) >= 0)
+        and (not matches(trim(nullif($header.BLI, $header.well.NULL)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+             or number($header.BLI) > 0)
+
+  - id: las.extended.resistivity_log_gives_mud_resistivity
+    title: A log with a resistivity curve gives the resistivity of the mud
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A log that names a water-based mud (MUD, DFT or MUDTYPE says water,
+      brine, KCl, gel, polymer, and no oil, synthetic or emulsion) and whose
+      ~Curve section declares a curve in a unit of resistivity gives the
+      resistivity of the mud: RM, or RMS, or a curve of the mud's own
+      resistivity (MRES, RMUD, BHRM). A curve of the mud's or the filtrate's
+      own resistivity is not judged. Each resistivity curve without it is
+      listed. Kept in development: LAS does not require a mud resistivity,
+      and LAS 3.0 lists RM among parameters the Alberta regulator asks for,
+      not for LAS compliance, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (MUD
+      and RM: "Required parameters for AEUB compliance (but not LAS
+      compliance)"); CWLS LAS 2.0 (update February 2017) section 5.6 example
+      (MUD); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the resistivity of the mud, and the temperature it was measured at, as RM and
+      RMT.
+    when: >-
+      matches(coalesce(nullif($header.MUD, $header.well.NULL), nullif($header.DFT, $header.well.NULL),
+      nullif($header.MUDTYPE, $header.well.NULL)), '(?i)(WATER|WBM|GEL|KCL|BRINE|FRESH|SALT|BENTONITE|LIGNO|POLYMER|SPUD)')
+      and not matches(coalesce(nullif($header.MUD, $header.well.NULL), nullif($header.DFT, $header.well.NULL),
+      nullif($header.MUDTYPE, $header.well.NULL)), '(?i)(OIL|OBM|SYNTH|SBM|INVERT|EMULSION|DIESEL|ESTER|OLEFIN|PARAFFIN|AIR|FOAM|MIST|NON.?AQUEOUS|NAF)')
+    check:
+      kind: row_assert
+      that: >-
+        not empty(nullif($header.RM, $header.well.NULL)) or not empty(nullif($header.RMS, $header.well.NULL))
+        or not empty($unit.curve.MRES) or not empty($unit.curve.RMUD) or not empty($unit.curve.BHRM)
+        or upper(trim(mnemonic)) in ['RM', 'RMS', 'RMF', 'RMFS', 'MRES', 'RMUD', 'BHRM']
+      where: section_kind = 'curve' and table_name = 'log' and unitDimension(unit) = 'resistivity'
+      part: {header_lines: 'true'}
+
+  - id: las.extended.resistivity_log_gives_mud_filtrate_resistivity
+    title: A log with a resistivity curve gives the resistivity of the mud filtrate
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      A log that names a water-based mud (MUD, DFT or MUDTYPE says water,
+      brine, KCl, gel, polymer, and no oil, synthetic or emulsion) and whose
+      ~Curve section declares a curve in a unit of resistivity gives the
+      resistivity of the mud filtrate: RMF, or RMFS as the LAS 1.2 and 2.0
+      examples write it. A curve of the mud's or the filtrate's own
+      resistivity is not judged. Each resistivity curve without it is
+      listed. Kept in development: LAS does not require a filtrate
+      resistivity, so a file without it is sound.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Appendix I (RMF:
+      "Required parameters for AEUB compliance (but not LAS compliance)");
+      CWLS LAS 1.2 and LAS 2.0 (update February 2017) section 5.6 examples
+      (RMF, RMFS); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the resistivity of the mud filtrate, and the temperature it was measured at,
+      as RMF and RMFT.
+    when: >-
+      matches(coalesce(nullif($header.MUD, $header.well.NULL), nullif($header.DFT, $header.well.NULL),
+      nullif($header.MUDTYPE, $header.well.NULL)), '(?i)(WATER|WBM|GEL|KCL|BRINE|FRESH|SALT|BENTONITE|LIGNO|POLYMER|SPUD)')
+      and not matches(coalesce(nullif($header.MUD, $header.well.NULL), nullif($header.DFT, $header.well.NULL),
+      nullif($header.MUDTYPE, $header.well.NULL)), '(?i)(OIL|OBM|SYNTH|SBM|INVERT|EMULSION|DIESEL|ESTER|OLEFIN|PARAFFIN|AIR|FOAM|MIST|NON.?AQUEOUS|NAF)')
+    check:
+      kind: row_assert
+      that: >-
+        not empty(nullif($header.RMF, $header.well.NULL)) or not empty(nullif($header.RMFS, $header.well.NULL))
+        or upper(trim(mnemonic)) in ['RM', 'RMS', 'RMF', 'RMFS', 'MRES', 'RMUD', 'BHRM']
+      where: section_kind = 'curve' and table_name = 'log' and unitDimension(unit) = 'resistivity'
+      part: {header_lines: 'true'}
+
+  - id: las.extended.log_has_enough_depths
+    title: A regularly sampled depth log holds at least min_log_rows depths
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A log indexed by depth at a regular step (STEP not 0) holds at least
+      min_log_rows rows (99 unless a run sets it). A log with a varying step
+      (STEP 0), such as core or point data, and a log indexed by time are not
+      judged. Kept in development: LAS sets no fewest number of rows, and a
+      short repeat section or a short run is a sound file.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.4 (STRT, STOP and STEP)
+      and 5.8; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Check that the whole log was exported; deliver the full interval.
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STEP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.well.STEP) != 0
+      and unitDimension($unit.well.STRT) = 'length'
+    check:
+      kind: row_count
+      min: '${min_log_rows}'
+
+  - id: las.extended.no_flat_tail_at_top
+    title: No formation curve repeats one value over the top of the log
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      Over the first flat_tail_rows + 1 depths of the log (76 unless a run
+      sets it), from the shallower of STRT and STOP down at the declared
+      step, no gamma ray (GR, SGR, CGR), resistivity, bulk density (RHOB),
+      neutron porosity (NPHI), sonic or photoelectric curve holds one value
+      on every depth. A reading equal to the declared NULL is no value. A log
+      with a varying step (STEP 0), one indexed by time, and one whose STRT,
+      STOP, STEP and index curve are not in one unit are not judged. Kept in
+      development: a curve may rightly read one value over the top of a log,
+      such as a resistivity at the limit of its tool inside casing.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.4 (STRT, STOP and STEP)
+      and 5.8; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the depths at the top of the pass the tool did not log as the declared NULL,
+      or trim them.
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STEP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.well.STEP) != 0
+      and ((empty($unit.well.STRT) and empty($unit.well.STOP))
+       or upper(trim($unit.well.STOP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STOP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STEP)
+       or upper(trim($unit.well.STEP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STEP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STRT) or unitDimension($unit.well.STRT) = 'length')
+    check:
+      kind: flat_run
+      columns:
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:CGR'
+        - '$quantity:resistivity'
+        - '$mnemonic:RHOB'
+        - '$quantity:acoustic'
+        - '$quantity:photoelectric'
+        - '$mnemonic:NPHI'
+      max_run: '${flat_tail_rows}'
+      where: >-
+        least(number($header.well.STRT), number($header.well.STOP))
+        + ($param.flat_tail_rows + 0.5) * abs(number($header.well.STEP)) >= `$first`
+        and (not isUnit(unitOf(`$first`)) or not isUnit($unit.well.STRT)
+         or unitSymbol(unitOf(`$first`)) = unitSymbol($unit.well.STRT))
+
+  - id: las.extended.no_flat_tail_at_base
+    title: No formation curve repeats one value over the base of the log
+    severity: warning
+    category: data
+    dimension: accuracy
+    status: development
+    description: >
+      Over the last flat_tail_rows + 1 depths of the log (76 unless a run
+      sets it), from the deeper of STRT and STOP up at the declared step, no
+      gamma ray (GR, SGR, CGR), resistivity, bulk density (RHOB), neutron
+      porosity (NPHI), sonic or photoelectric curve holds one value on every
+      depth. A reading equal to the declared NULL is no value. A log with a
+      varying step (STEP 0), one indexed by time, and one whose STRT, STOP,
+      STEP and index curve are not in one unit are not judged. Kept in
+      development: a curve may rightly read one value over the base of a
+      log, such as a tool at the limit of its range.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.4 (STRT, STOP and STEP)
+      and 5.8; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write the depths at the base of the pass the tool did not log as the declared NULL,
+      or trim them.
+    when: >-
+      matches(trim(nullif($header.well.STRT, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STOP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and matches(trim(nullif($header.well.STEP, $header.well.NULL)), '^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+      and number($header.well.STEP) != 0
+      and ((empty($unit.well.STRT) and empty($unit.well.STOP))
+       or upper(trim($unit.well.STOP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STOP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STEP)
+       or upper(trim($unit.well.STEP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STEP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STRT) or unitDimension($unit.well.STRT) = 'length')
+    check:
+      kind: flat_run
+      columns:
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:CGR'
+        - '$quantity:resistivity'
+        - '$mnemonic:RHOB'
+        - '$quantity:acoustic'
+        - '$quantity:photoelectric'
+        - '$mnemonic:NPHI'
+      max_run: '${flat_tail_rows}'
+      where: >-
+        greatest(number($header.well.STRT), number($header.well.STOP))
+        - ($param.flat_tail_rows + 0.5) * abs(number($header.well.STEP)) <= `$first`
+        and (not isUnit(unitOf(`$first`)) or not isUnit($unit.well.STRT)
+         or unitSymbol(unitOf(`$first`)) = unitSymbol($unit.well.STRT))

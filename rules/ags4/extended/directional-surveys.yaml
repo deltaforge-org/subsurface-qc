@@ -1,0 +1,72 @@
+# Pack ags4, group Extended, subgroup Directional surveys. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the groups and headings
+# an AGS4 file carries. They inform rather than judge: each fails as a
+# warning, which marks a file "with warnings" and does not fail a run. A
+# business that wants one to count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: ags4.extended.hole_section_interval_given, severity: error }
+#     - { rule: ags4.extended.hole_section_interval_given, enabled: false }
+pack: ags4
+formats: [ags4]
+group: Extended
+subgroup: 'Directional surveys'
+status: active
+rules:
+  - id: ags4.extended.hole_section_interval_given
+    title: Every surveyed hole section gives its top and base depths
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every row of the HORN group, the orientation and inclination of a
+      section of a hole, has a value under HORN_TOP and under HORN_BASE, the
+      depths the orientation and inclination hold over. The AGS4 data
+      dictionary makes both KEY headings, the fields that identify a section
+      (rule 10); rule 10a lets a KEY field be null, so a section without one
+      is not a breach of the format, but it cannot be placed. A HORN group
+      without both headings is not judged.
+    reference: >
+      AGS4 data format, rules 10 and 10a, group HORN, headings HORN_TOP and
+      HORN_BASE (KEY in the AGS4 data dictionary 4.0.3 to 4.2); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the depth to the top and to the base of every hole section.
+    check:
+      kind: row_assert
+      part: {group: HORN}
+      empty_values: judge
+      that: not empty(HORN_TOP) and not empty(HORN_BASE)
+
+  - id: ags4.extended.hole_section_top_not_below_base
+    title: Every surveyed hole section's top is not deeper than its base
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the HORN group, HORN_TOP, the depth to the top of the
+      section, is at most HORN_BASE, the depth to its base: taken to metres
+      where both units are lengths QC knows, compared as written where the
+      two declare one unit. A row whose top or base is not written as a
+      number, or whose two units differ and are not both lengths QC knows, is
+      not judged.
+    reference: >
+      AGS4 data format, group HORN, headings HORN_TOP and HORN_BASE (KEY, 2DP,
+      m in the AGS4 data dictionary 4.0.3 to 4.2); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the section's depths; the top and base are easily swapped.
+    check:
+      kind: row_assert
+      part: {group: HORN}
+      that: >-
+        iif(unitDimension(unitOf(HORN_TOP)) = 'length' and unitDimension(unitOf(HORN_BASE)) = 'length',
+        convert(number(HORN_TOP), unitOf(HORN_TOP), 'm') - convert(number(HORN_BASE), unitOf(HORN_BASE), 'm'),
+        number(HORN_TOP) - number(HORN_BASE)) <= 0
+      where: >-
+        matches(text(HORN_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and matches(text(HORN_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and (upper(trim(unitOf(HORN_TOP))) = upper(trim(unitOf(HORN_BASE)))
+        or (unitDimension(unitOf(HORN_TOP)) = 'length' and unitDimension(unitOf(HORN_BASE)) = 'length'))

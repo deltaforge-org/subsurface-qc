@@ -1,0 +1,437 @@
+# Pack las, group Extended, subgroup Coordinates and coordinate systems. The
+# pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a LAS file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: las.extended.latitude_in_range, severity: error }
+#     - { rule: las.extended.latitude_in_range, enabled: false }
+pack: las
+formats: [las]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+parameters:
+  min_coordinate_decimals:
+    default: 5
+    description: >
+      The fewest decimals a latitude or longitude written in decimal degrees
+      is held to by latitude_decimals and longitude_decimals. A fifth decimal
+      of a degree of latitude is about 1.1 m on the ground; a business that
+      accepts coarser positions lowers it.
+datasets:
+  las_well_datums:
+    description: >
+      The wells of the logs checked together, one row a UWI, with how many
+      different geodetic datums their logs name
+    delivery:
+      formats: [las]
+      by: {uwi: 'nullif($header.well.UWI, $header.well.NULL)'}
+      facts:
+        datums:
+          value: >-
+            replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(
+            replace(replace(replace(replace(replace(replace(replace(
+            upper(coalesce(nullif($header.well.GDAT, $header.well.NULL), nullif($header.parameter.GDAT,
+            $header.well.NULL))),
+            ' ', ''), '-', ''), '_', ''), '.', ''), '/', ''), '(', ''), ')', ''),
+            'WORLDGEODETICSYSTEM', 'WGS'), 'NORTHAMERICANDATUM', 'NAD'), 'NORTHAMERICAN', 'NAD'),
+            'EUROPEANDATUM', 'ED'), 'EUROPEANTERRESTRIALREFERENCESYSTEM', 'ETRS'),
+            '1984', '84'), '1983', '83'), '1927', '27'), '1950', '50'), '1989', '89')
+          keep: distinct
+lookups:
+  las_same_well_datums:
+    dataset: las_well_datums
+    find_by: uwi = nullif($header.well.UWI, $header.well.NULL)
+    description: The row of the log's own well among the logs checked with it
+rules:
+  - id: las.extended.latitude_in_range
+    title: The well's latitude is a latitude, from 90 degrees south to 90 degrees north
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The well's latitude, LATI (or LAT, as some files write it, in the
+      ~Well or a parameter section), is a latitude. Written as decimal
+      degrees, the form LAS 3.0 calls {F}, it is from -90 to 90, taken to
+      degrees from the unit of angle it declares (no unit is read as
+      degrees). Written as degrees, minutes and seconds, the form LAS 3.0
+      also allows with the degree, minute and second signs (and as files
+      commonly write it with a hemisphere after it, 58 26' 29.96" N or 58
+      deg 26 min 29.96 sec North), the
+      minutes and the seconds are each below 60, the three together come to
+      at most 90 degrees, and a hemisphere written after them is north or
+      south, not east or west. A value equal to the declared NULL, a value
+      in a unit that is not an angle, and a value in neither form are not
+      judged. A latitude outside these is most often the longitude, or a
+      grid coordinate, written in its place.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      (LATI, Latitude) and LAS 3.0 Data Formats (Degree Minute Seconds, or
+      decimal degrees {F}); a latitude spans 90 degrees either side of the
+      equator; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Check the latitude, and that it is not the longitude or a grid coordinate.
+    when: >-
+      coalesce($header.LATI, $header.LAT) != $header.well.NULL
+      and ((matches(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+            and (empty(coalesce($unit.LATI, $unit.LAT))
+                 or unitDimension(coalesce($unit.LATI, $unit.LAT)) = 'angle'))
+           or matches(trim(coalesce($header.LATI, $header.LAT)),
+                      '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$'))
+    check:
+      kind: assert
+      that: >-
+        (matches(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         and abs(iif(empty(coalesce($unit.LATI, $unit.LAT)), number(coalesce($header.LATI, $header.LAT)),
+                     convert(number(coalesce($header.LATI, $header.LAT)), coalesce($unit.LATI, $unit.LAT), 'deg'))) <= 90)
+        or (not matches(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         and number(capture(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'm')) < 60
+         and number(capture(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 's')) < 60
+         and number(capture(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'd'))
+             + number(capture(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'm')) / 60
+             + number(capture(trim(coalesce($header.LATI, $header.LAT)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 's')) / 3600 <= 90
+         and not matches(trim(coalesce($header.LATI, $header.LAT)), '(?i)[^A-Z](E|W|EAST|WEST)[^A-Z]*$'))
+
+  - id: las.extended.longitude_in_range
+    title: The well's longitude is a longitude, from 180 degrees west to 180 degrees east
+    severity: warning
+    category: header
+    dimension: validity
+    description: >
+      The well's longitude, LONG (or LON, in the ~Well or a parameter
+      section), is a longitude. Written as decimal degrees, the form LAS 3.0
+      calls {F}, it is from -180 to 180, taken to degrees from the unit of
+      angle it declares (no unit is read as degrees). Written as degrees,
+      minutes and seconds, the form LAS 3.0 also allows with the degree,
+      minute and second signs (and as files commonly write it with a
+      hemisphere after it, 01 53' 14.87" E or 1 deg 53 min 14.87 sec East),
+      the minutes and the seconds are each below 60, the
+      three together come to at most 180 degrees, and a hemisphere written
+      after them is east or west, not north or south. A value equal to the
+      declared NULL, a value in a unit that is not an angle, and a value in
+      neither form are not judged. A longitude outside these is most often
+      a grid coordinate written in its place, or a longitude counted from 0
+      to 360.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      (LONG, Longitude) and LAS 3.0 Data Formats (Degree Minute Seconds, or
+      decimal degrees {F}); a longitude spans 180 degrees either side of the
+      prime meridian; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the longitude and its sign, and that it is not the latitude or a grid coordinate.
+    when: >-
+      coalesce($header.LONG, $header.LON) != $header.well.NULL
+      and ((matches(trim(coalesce($header.LONG, $header.LON)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+            and (empty(coalesce($unit.LONG, $unit.LON))
+                 or unitDimension(coalesce($unit.LONG, $unit.LON)) = 'angle'))
+           or matches(trim(coalesce($header.LONG, $header.LON)),
+                      '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$'))
+    check:
+      kind: assert
+      that: >-
+        (matches(trim(coalesce($header.LONG, $header.LON)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         and abs(iif(empty(coalesce($unit.LONG, $unit.LON)), number(coalesce($header.LONG, $header.LON)),
+                     convert(number(coalesce($header.LONG, $header.LON)), coalesce($unit.LONG, $unit.LON), 'deg'))) <= 180)
+        or (not matches(trim(coalesce($header.LONG, $header.LON)), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+         and number(capture(trim(coalesce($header.LONG, $header.LON)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'm')) < 60
+         and number(capture(trim(coalesce($header.LONG, $header.LON)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 's')) < 60
+         and number(capture(trim(coalesce($header.LONG, $header.LON)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'd'))
+             + number(capture(trim(coalesce($header.LONG, $header.LON)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 'm')) / 60
+             + number(capture(trim(coalesce($header.LONG, $header.LON)), '^[-+]?(?P<d>[0-9]{1,3}([.][0-9]+)?)[^0-9.]+(?P<m>[0-9]{1,2}([.][0-9]+)?)[^0-9.]+(?P<s>[0-9]{1,2}([.][0-9]+)?)[^0-9]*$', 's')) / 3600 <= 180
+         and not matches(trim(coalesce($header.LONG, $header.LON)), '(?i)[^A-Z](N|S|NORTH|SOUTH)[^A-Z]*$'))
+
+  - id: las.extended.latitude_not_zero
+    title: The well's latitude is not zero
+    severity: warning
+    category: header
+    dimension: accuracy
+    status: development
+    description: >
+      The latitude written as decimal degrees (LATI, or LAT, in the well or a
+      parameter section) is not 0. A value equal to the declared NULL is
+      none. Kept in development: a latitude of 0 is most often a field never
+      filled in, but a well on the equator has it rightly, so the rule cannot
+      tell a sound file from a faulty one.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      LATI; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the well's latitude, or leave LATI blank when it is not known.
+    when: >-
+      matches(trim(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+      $header.well.NULL),
+        nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL))),
+        '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+    check:
+      kind: assert
+      that: >-
+        number(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI, $header.well.NULL),
+          nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL)))
+        != 0
+
+  - id: las.extended.longitude_not_zero
+    title: The well's longitude is not zero
+    severity: warning
+    category: header
+    dimension: accuracy
+    status: development
+    description: >
+      The longitude written as decimal degrees (LONG, or LON, in the well or
+      a parameter section) is not 0. A value equal to the declared NULL is
+      none. Kept in development: a longitude of 0 is most often a field never
+      filled in, but a well on the prime meridian has it rightly, so the rule
+      cannot tell a sound file from a faulty one.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      LONG; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the well's longitude, or leave LONG blank when it is not known.
+    when: >-
+      matches(trim(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+      $header.well.NULL),
+        nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL))),
+        '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)$')
+    check:
+      kind: assert
+      that: >-
+        number(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG, $header.well.NULL),
+          nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL)))
+        != 0
+
+  - id: las.extended.latitude_decimals
+    title: The well's latitude is written to enough decimals to place it
+    severity: warning
+    category: header
+    dimension: accuracy
+    status: development
+    description: >
+      A latitude written as decimal degrees has at least
+      min_coordinate_decimals digits after the decimal point, counted as the
+      file writes them (trailing zeros count). A latitude declared in a unit
+      other than degrees is not judged, and a latitude of 0 is
+      las.extended.latitude_not_zero's to report. Kept in development: LAS
+      sets no precision for a position, and a latitude rounded to fewer
+      decimals is coarse rather than wrong.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      LATI; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the latitude with the decimals it was surveyed to.
+    when: >-
+      matches(trim(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+      $header.well.NULL),
+        nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL))),
+        '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+      $header.well.NULL),
+        nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL)))
+      != 0
+      and (empty(coalesce($unit.well.LATI, $unit.parameter.LATI, $unit.well.LAT, $unit.parameter.LAT))
+        or unitSymbol(coalesce($unit.well.LATI, $unit.parameter.LATI, $unit.well.LAT, $unit.parameter.LAT))
+      = 'deg')
+    check:
+      kind: assert
+      that: >-
+        coalesce(length(capture(trim(coalesce(nullif($header.well.LATI, $header.well.NULL), nullif($header.parameter.LATI,
+        $header.well.NULL),
+          nullif($header.well.LAT, $header.well.NULL), nullif($header.parameter.LAT, $header.well.NULL))),
+          '[.](?P<d>[0-9]+)$', 'd')), 0) >= $param.min_coordinate_decimals
+
+  - id: las.extended.longitude_decimals
+    title: The well's longitude is written to enough decimals to place it
+    severity: warning
+    category: header
+    dimension: accuracy
+    status: development
+    description: >
+      A longitude written as decimal degrees has at least
+      min_coordinate_decimals digits after the decimal point, counted as the
+      file writes them (trailing zeros count). A longitude declared in a unit
+      other than degrees is not judged, and a longitude of 0 is
+      las.extended.longitude_not_zero's to report. Kept in development: LAS
+      sets no precision for a position, and a longitude rounded to fewer
+      decimals is coarse rather than wrong.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      LONG; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the longitude with the decimals it was surveyed to.
+    when: >-
+      matches(trim(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+      $header.well.NULL),
+        nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL))),
+        '^[-+]?[0-9]+([.][0-9]*)?$')
+      and number(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+      $header.well.NULL),
+        nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL)))
+      != 0
+      and (empty(coalesce($unit.well.LONG, $unit.parameter.LONG, $unit.well.LON, $unit.parameter.LON))
+        or unitSymbol(coalesce($unit.well.LONG, $unit.parameter.LONG, $unit.well.LON, $unit.parameter.LON))
+      = 'deg')
+    check:
+      kind: assert
+      that: >-
+        coalesce(length(capture(trim(coalesce(nullif($header.well.LONG, $header.well.NULL), nullif($header.parameter.LONG,
+        $header.well.NULL),
+          nullif($header.well.LON, $header.well.NULL), nullif($header.parameter.LON, $header.well.NULL))),
+          '[.](?P<d>[0-9]+)$', 'd')), 0) >= $param.min_coordinate_decimals
+
+  - id: las.extended.position_datum_declared
+    title: A LAS 3.0 latitude and longitude come with the geodetic datum they are on
+    severity: warning
+    category: header
+    dimension: completeness
+    versions: ['3.0']
+    description: >
+      Where a LAS 3.0 file gives the well's latitude or longitude a value
+      (LATI, LONG, or LAT and LON as some files write them, with a digit in
+      it), GDAT, the geodetic datum LAS 3.0 lists beside them, holds a value
+      too. A latitude and a longitude are a position only on a named datum:
+      the same numbers on two datums are tens to hundreds of metres apart. A
+      value equal to the declared NULL is none. LAS 1.2 and 2.0 define no
+      datum mnemonic, so their files are not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      Required Contents (LATI, LONG and GDAT, Geodetic Datum); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the geodetic datum of the latitude and longitude as GDAT (NAD83, WGS84, ED50).
+    when: >-
+      matches(nullif($header.LATI, $header.well.NULL), '[0-9]')
+      or matches(nullif($header.LAT, $header.well.NULL), '[0-9]')
+      or matches(nullif($header.LONG, $header.well.NULL), '[0-9]')
+      or matches(nullif($header.LON, $header.well.NULL), '[0-9]')
+    check:
+      kind: assert
+      that: not empty(nullif($header.GDAT, $header.well.NULL))
+
+  - id: las.extended.well_datum_agrees_across_logs
+    title: The logs of a well name one geodetic datum, written one way
+    severity: warning
+    category: header
+    dimension: consistency
+    status: development
+    description: >
+      Of the logs checked together, those with the same UWI that name a
+      geodetic datum (GDAT) name the same one. The names are compared
+      without case, spaces or punctuation, with a full name read as its
+      usual abbreviation (World Geodetic System, North American Datum,
+      European Datum) and a four-digit year as its last two digits, so NAD83,
+      NAD 1983 and North American Datum 1983 agree. Kept in development: two
+      logs of one well may each give their position rightly on a datum of
+      their own, so a difference is not by itself a fault of either file.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), ~Well section
+      GDAT, across the logs of a delivery; inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Find which log names another datum, and give the well's position in one datum, named
+      one way.
+    when: >-
+      $lookup.las_same_well_datums.files > 1
+      and not empty(coalesce(nullif($header.well.GDAT, $header.well.NULL), nullif($header.parameter.GDAT,
+      $header.well.NULL)))
+    check:
+      kind: assert
+      that: $lookup.las_same_well_datums.datums <= 1
+
+  - id: las.extended.survey_positions_have_datum
+    title: A survey that gives station latitudes names a geodetic datum
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      A survey whose stations carry a latitude (a LATI, LAT or LATITUDE
+      column of the ~Inclinometry section, as some files write one) names
+      the geodetic datum the positions are on: the survey's own (I_GD of the
+      ~Inclinometry_Parameter section), or the well's (GDAT). A latitude
+      means nothing without its datum. A value equal to the declared NULL is
+      none. A survey without a latitude column is not judged.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections (~Inclinometry_Parameter I_GD, Geodetic datum) and ~Well
+      section GDAT; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the geodetic datum as I_GD, or as GDAT in the ~Well section.
+    check:
+      kind: assert
+      part: {section: inclinometry}
+      that: >-
+        $stat.`$match:^(LATI|LAT|LATITUDE)$`.count = 0
+        or not empty(nullif($header.I_GD, $header.well.NULL))
+        or not empty(nullif($header.GDAT, $header.well.NULL))
+
+  - id: las.extended.survey_station_positions_in_pairs
+    title: Every survey station gives both its latitude and its longitude, or neither
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      In an ~Inclinometry section with a latitude column (LATI, LAT or
+      LATITUDE) and a longitude column (LONG, LON or LONGITUDE), a station
+      that gives one gives the other: a position needs both. A value equal
+      to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; a geographic position is a latitude and a longitude
+      together; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Write both the latitude and the longitude of every station that has one.
+    check:
+      kind: row_assert
+      that: >-
+        (empty(`$match:^(LATI|LAT|LATITUDE)$`) and empty(`$match:^(LONG|LON|LONGITUDE)$`))
+        or (not empty(`$match:^(LATI|LAT|LATITUDE)$`) and not empty(`$match:^(LONG|LON|LONGITUDE)$`))
+      empty_values: judge
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_station_latitude_in_range
+    title: Every survey station's latitude is between -90 and 90 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A latitude column of the ~Inclinometry section (LATI, LAT or LATITUDE)
+      declared in degrees reads from -90 to 90 on every station. A column in
+      another unit, or in none, is not judged; a value equal to the declared
+      NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; a latitude spans 90 degrees either side of the equator;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the stations' latitudes; a latitude and a longitude are easily swapped.
+    check:
+      kind: value_range
+      columns: ['$match:^(LATI|LAT|LATITUDE)$']
+      min: -90
+      max: 90
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}
+
+  - id: las.extended.survey_station_longitude_in_range
+    title: Every survey station's longitude is between -180 and 180 degrees
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A longitude column of the ~Inclinometry section (LONG, LON or
+      LONGITUDE) declared in degrees reads from -180 to 180 on every
+      station. A column in another unit, or in none, is not judged; a value
+      equal to the declared NULL is none.
+    reference: >
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Inclinometry
+      Data Sections; a longitude spans 180 degrees either side of the prime
+      meridian; inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Check the stations' longitudes and the sign written for west.
+    check:
+      kind: value_range
+      columns: ['$match:^(LONG|LON|LONGITUDE)$']
+      min: -180
+      max: 180
+      units: [deg, dega, degree, degrees]
+      part: {section: inclinometry}
