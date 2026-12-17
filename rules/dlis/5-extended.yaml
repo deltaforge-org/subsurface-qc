@@ -41,8 +41,8 @@ rules:
       inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check EGL and EKB; an offshore seabed is written as a negative elevation.
     when: >-
-      not empty($header.PARAMETER.EGL.VALUES) and isUnit($unit.PARAMETER.EGL.VALUES)
-      and not empty($header.PARAMETER.EKB.VALUES) and isUnit($unit.PARAMETER.EKB.VALUES)
+      not empty($header.PARAMETER.EGL.VALUES) and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and not empty($header.PARAMETER.EKB.VALUES) and unitDimension($unit.PARAMETER.EKB.VALUES) = 'length'
     check:
       kind: assert
       that: >-
@@ -62,8 +62,8 @@ rules:
       inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check EGL and EDF.
     when: >-
-      not empty($header.PARAMETER.EGL.VALUES) and isUnit($unit.PARAMETER.EGL.VALUES)
-      and not empty($header.PARAMETER.EDF.VALUES) and isUnit($unit.PARAMETER.EDF.VALUES)
+      not empty($header.PARAMETER.EGL.VALUES) and unitDimension($unit.PARAMETER.EGL.VALUES) = 'length'
+      and not empty($header.PARAMETER.EDF.VALUES) and unitDimension($unit.PARAMETER.EDF.VALUES) = 'length'
     check:
       kind: assert
       that: >-
@@ -83,8 +83,8 @@ rules:
       the data-quality rules of industry standards such as PPDM
     remediation: Check TDL and TDD; the two are easily swapped.
     when: >-
-      not empty($header.PARAMETER.TDL.VALUES) and isUnit($unit.PARAMETER.TDL.VALUES)
-      and not empty($header.PARAMETER.TDD.VALUES) and isUnit($unit.PARAMETER.TDD.VALUES)
+      not empty($header.PARAMETER.TDL.VALUES) and unitDimension($unit.PARAMETER.TDL.VALUES) = 'length'
+      and not empty($header.PARAMETER.TDD.VALUES) and unitDimension($unit.PARAMETER.TDD.VALUES) = 'length'
     check:
       kind: assert
       that: >-
@@ -98,7 +98,8 @@ rules:
     dimension: validity
     description: >
       The EKB, EDF, EGL, TDD, TDL and BS parameters each declare a unit of
-      length when they declare a unit.
+      length when they declare a unit QC knows; a unit QC does not know is not
+      judged here.
     reference: >
       Well elevations and depths; inspired by the data-quality rules of
       industry standards such as PPDM
@@ -106,9 +107,9 @@ rules:
     check:
       kind: assert
       that: >-
-        (empty($unit.PARAMETER.EKB.VALUES) or unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
-        and (empty($unit.PARAMETER.EDF.VALUES) or unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
-        and (empty($unit.PARAMETER.EGL.VALUES) or unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
-        and (empty($unit.PARAMETER.TDD.VALUES) or unitDimension($unit.PARAMETER.TDD.VALUES) = 'length')
-        and (empty($unit.PARAMETER.TDL.VALUES) or unitDimension($unit.PARAMETER.TDL.VALUES) = 'length')
-        and (empty($unit.PARAMETER.BS.VALUES) or unitDimension($unit.PARAMETER.BS.VALUES) = 'length')
+        (not isUnit($unit.PARAMETER.EKB.VALUES) or unitDimension($unit.PARAMETER.EKB.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.EDF.VALUES) or unitDimension($unit.PARAMETER.EDF.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.EGL.VALUES) or unitDimension($unit.PARAMETER.EGL.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.TDD.VALUES) or unitDimension($unit.PARAMETER.TDD.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.TDL.VALUES) or unitDimension($unit.PARAMETER.TDL.VALUES) = 'length')
+        and (not isUnit($unit.PARAMETER.BS.VALUES) or unitDimension($unit.PARAMETER.BS.VALUES) = 'length')

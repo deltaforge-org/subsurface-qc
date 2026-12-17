@@ -28,12 +28,19 @@ rules:
     status: development
     description: >
       Each trace header's count of samples (bytes 115-116) is the binary
-      header's samples per trace (bytes 3221-3222).
+      header's samples per trace (bytes 3221-3222), in a file whose traces are
+      all of one length: rev 0, or rev 1 and 2 with the fixed length trace
+      flag (bytes 3503-3504) set. A binary header that declares no count (0)
+      is segy.header.samples_per_trace's to report.
     reference: >
       SEG-Y rev 1 and rev 2, binary header bytes 3221-3222 and trace header
       bytes 115-116; inspired by the data-quality rules of industry standards
       such as PPDM
     remediation: Write every trace with the reel's count of samples, or declare variable-length traces.
+    when: >-
+      (coalesce(number($header.`binary header`.revision_major), 0) = 0
+       or number($header.`binary header`.fixed_length_traces) = 1)
+      and number($header.`binary header`.samples_per_trace) > 0
     check:
       kind: column_matches_header
       column: sample_count
@@ -47,12 +54,19 @@ rules:
     status: development
     description: >
       Each trace header's sample interval (bytes 117-118) is the binary
-      header's sample interval (bytes 3217-3218), in microseconds.
+      header's sample interval (bytes 3217-3218), in microseconds, in a file
+      whose traces are all of one length (rev 0, or the fixed length trace
+      flag set). A binary header that declares no interval (0) is
+      segy.header.sample_interval's to report.
     reference: >
       SEG-Y rev 1 and rev 2, binary header bytes 3217-3218 and trace header
       bytes 117-118; inspired by the data-quality rules of industry standards
       such as PPDM
     remediation: Write every trace with the reel's sample interval.
+    when: >-
+      (coalesce(number($header.`binary header`.revision_major), 0) = 0
+       or number($header.`binary header`.fixed_length_traces) = 1)
+      and number($header.`binary header`.sample_interval_us) > 0
     check:
       kind: column_matches_header
       column: sample_interval_us

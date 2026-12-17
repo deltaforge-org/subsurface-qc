@@ -39,7 +39,9 @@ rules:
       STRT, STOP and STEP say how many rows the log data has: one at STRT and
       one at every step to STOP. A log with rows left out, rows added, or a
       header copied from another log has another count. A STEP of 0 says the
-      step varies, and then the rule does not apply.
+      step varies, and then the rule does not apply; nor does it when STRT,
+      STOP and STEP are not written in one unit, which
+      las.extended.interval_units_agree reports.
     reference: >
       CWLS LAS 2.0 and 3.0, ~Well section STRT, STOP and STEP; inspired by
       the data-quality rules of industry standards such as PPDM
@@ -49,6 +51,12 @@ rules:
       and not empty(nullif($header.well.STOP, $header.well.NULL))
       and not empty(nullif($header.well.STEP, $header.well.NULL))
       and number($header.well.STEP) != 0
+      and ((empty($unit.well.STRT) and empty($unit.well.STOP))
+       or upper(trim($unit.well.STOP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STOP) = unitSymbol($unit.well.STRT))
+      and (empty($unit.well.STEP)
+       or upper(trim($unit.well.STEP)) = upper(trim($unit.well.STRT))
+       or unitSymbol($unit.well.STEP) = unitSymbol($unit.well.STRT))
     check:
       kind: assert
       that: >-
@@ -106,7 +114,9 @@ rules:
       STRT, STOP, STEP of a depth-indexed log, and the elevations and total
       depths the ~Parameter section writes (EKB, EDF, EGL, EREF, TDD, TDL) and
       the bit size (BS), each declare a unit of length when they declare a
-      unit. A time-indexed log's interval is in time and is not judged.
+      unit QC knows. A time-indexed log's interval is in time and is not
+      judged; a unit QC does not know (see Expressions, Units) is not judged
+      here, since what it measures is not known.
     reference: >
       CWLS LAS 2.0 and 3.0, ~Well and ~Parameter sections; inspired by the
       data-quality rules of industry standards such as PPDM
@@ -114,14 +124,14 @@ rules:
     check:
       kind: assert
       that: >-
-        (empty($unit.EKB) or unitDimension($unit.EKB) = 'length')
-        and (empty($unit.EDF) or unitDimension($unit.EDF) = 'length')
-        and (empty($unit.EGL) or unitDimension($unit.EGL) = 'length')
-        and (empty($unit.EREF) or unitDimension($unit.EREF) = 'length')
-        and (empty($unit.TDD) or unitDimension($unit.TDD) = 'length')
-        and (empty($unit.TDL) or unitDimension($unit.TDL) = 'length')
-        and (empty($unit.BS) or unitDimension($unit.BS) = 'length')
-        and (empty($unit.well.STRT) or unitDimension($unit.well.STRT) in ['length', 'time'])
+        (not isUnit($unit.EKB) or unitDimension($unit.EKB) = 'length')
+        and (not isUnit($unit.EDF) or unitDimension($unit.EDF) = 'length')
+        and (not isUnit($unit.EGL) or unitDimension($unit.EGL) = 'length')
+        and (not isUnit($unit.EREF) or unitDimension($unit.EREF) = 'length')
+        and (not isUnit($unit.TDD) or unitDimension($unit.TDD) = 'length')
+        and (not isUnit($unit.TDL) or unitDimension($unit.TDL) = 'length')
+        and (not isUnit($unit.BS) or unitDimension($unit.BS) = 'length')
+        and (not isUnit($unit.well.STRT) or unitDimension($unit.well.STRT) in ['length', 'time'])
 
   - id: las.extended.index_unit_is_length_or_time
     title: The index curve is in a unit of length or of time
@@ -131,26 +141,29 @@ rules:
     description: >
       A log is indexed by depth or by time, so its first curve declares a
       unit of one or the other. An index with no unit is
-      las.curve.index_unit's to report.
+      las.curve.index_unit's to report, and a unit QC does not know (a clock
+      format such as HHMMSS) is not judged.
     reference: >
       CWLS LAS 2.0 and 3.0, ~Curve section (the first curve is the index);
       inspired by the data-quality rules of industry standards such as PPDM
     remediation: Write the index curve's unit as the depth or time unit it is in.
     check:
       kind: assert
-      that: empty(unitOf(`$first`)) or unitDimension(unitOf(`$first`)) in ['length', 'time']
+      that: not isUnit(unitOf(`$first`)) or unitDimension(unitOf(`$first`)) in ['length', 'time']
 
   - id: las.extended.temperature_unit
     title: The bottom hole temperature is in a unit of temperature
     severity: warning
     category: header
     dimension: validity
-    description: BHT, when it declares a unit, declares a temperature (DEGC, DEGF, K).
+    description: >
+      BHT, when it declares a unit QC knows, declares a temperature (DEGC,
+      DEGF, K). A unit QC does not know is not judged.
     reference: >
       CWLS LAS 2.0, ~Parameter section; inspired by the data-quality rules of
       industry standards such as PPDM
     remediation: Write BHT with its temperature unit.
-    when: not empty($unit.BHT)
+    when: isUnit($unit.BHT)
     check: { kind: assert, that: "unitDimension($unit.BHT) = 'temperature'" }
 
   - id: las.extended.readings_within_logger_td
@@ -161,19 +174,21 @@ rules:
     description: >
       The deepest index of a depth-indexed log is at most TDL, the depth the
       logging tool reached, within td_tolerance. Both are taken to metres
-      from the units they declare. A log deeper than the tool went was
-      logged in another run, or its header is another log's.
+      from the units they declare; an index curve that declares no unit is in
+      STRT's, as the LAS standard has it. A TDL in a unit that is not a
+      length is not judged here. A log deeper than the tool went was logged
+      in another run, or its header is another log's.
     reference: >
       CWLS LAS 3.0, ~Parameter section TDL; inspired by the data-quality rules
       of industry standards such as PPDM
     remediation: Check the index and TDL; a header copied from another run gives the wrong TDL.
     when: >-
-      not empty(nullif($header.TDL, $header.well.NULL)) and isUnit($unit.TDL)
+      not empty(nullif($header.TDL, $header.well.NULL)) and unitDimension($unit.TDL) = 'length'
       and unitDimension($unit.well.STRT) = 'length'
     check:
       kind: assert
       that: >-
-        convert($stat.$first.max, unitOf(`$first`), 'm')
+        $stat.$first.count = 0 or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
         <= convert(number($header.TDL), $unit.TDL, 'm') + $param.td_tolerance
 
   - id: las.extended.readings_within_driller_td
@@ -189,12 +204,12 @@ rules:
       of industry standards such as PPDM
     remediation: Check the index and TDD.
     when: >-
-      not empty(nullif($header.TDD, $header.well.NULL)) and isUnit($unit.TDD)
+      not empty(nullif($header.TDD, $header.well.NULL)) and unitDimension($unit.TDD) = 'length'
       and unitDimension($unit.well.STRT) = 'length'
     check:
       kind: assert
       that: >-
-        convert($stat.$first.max, unitOf(`$first`), 'm')
+        $stat.$first.count = 0 or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
         <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance
 
   - id: las.extended.logger_td_within_driller_td
@@ -210,8 +225,8 @@ rules:
       data-quality rules of industry standards such as PPDM
     remediation: Check TDL and TDD; the two are easily swapped.
     when: >-
-      not empty(nullif($header.TDL, $header.well.NULL)) and isUnit($unit.TDL)
-      and not empty(nullif($header.TDD, $header.well.NULL)) and isUnit($unit.TDD)
+      not empty(nullif($header.TDL, $header.well.NULL)) and unitDimension($unit.TDL) = 'length'
+      and not empty(nullif($header.TDD, $header.well.NULL)) and unitDimension($unit.TDD) = 'length'
     check:
       kind: assert
       that: >-
@@ -235,10 +250,10 @@ rules:
     remediation: Check the TVD curve and the datum it is measured from.
     check:
       kind: row_assert
-      that: "convert(TVD, unitOf(TVD), 'm') <= convert(`$first`, unitOf(`$first`), 'm') + $param.td_tolerance"
+      that: "convert(TVD, unitOf(TVD), 'm') <= convert(`$first`, coalesce(unitOf(`$first`), $unit.well.STRT), 'm') + $param.td_tolerance"
       where: >-
-        not empty(TVD) and isUnit(unitOf(TVD)) and isUnit(unitOf(`$first`))
-        and unitDimension(unitOf(`$first`)) = 'length'
+        not empty(TVD) and unitDimension(unitOf(TVD)) = 'length'
+        and unitDimension(coalesce(unitOf(`$first`), $unit.well.STRT)) = 'length'
 
   - id: las.extended.inclination_in_range
     title: Every inclination is between 0 and 180 degrees
@@ -359,8 +374,8 @@ rules:
       CWLS LAS 3.0, ~Core section CORB and ~Parameter section TDD; inspired by
       the data-quality rules of industry standards such as PPDM
     remediation: Check the core depths and TDD.
-    when: not empty(nullif($header.TDD, $header.well.NULL)) and isUnit($unit.TDD)
+    when: not empty(nullif($header.TDD, $header.well.NULL)) and unitDimension($unit.TDD) = 'length'
     check:
       kind: assert
-      that: "convert($stat.CORB.max, unitOf(CORB), 'm') <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance"
+      that: "$stat.CORB.count = 0 or convert($stat.CORB.max, coalesce(unitOf(CORB), $unit.well.STRT), 'm') <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance"
       part: { section: core }
