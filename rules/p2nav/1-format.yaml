@@ -15,7 +15,7 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: IOGP P2/11, format identification record HC,0,0,0 field 7
+    reference: IOGP P2/11, File Identification Record (OGP) field 4
     check: { kind: version_declared }
 
   - id: p2nav.structure.version
@@ -23,7 +23,7 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    reference: IOGP P2/11, format identification record HC,0,0,0 field 7
+    reference: IOGP P2/11, File Identification Record (OGP) field 4
     check: { kind: version_in, versions: ['1.1'] }
 
   - id: p2nav.data.readable

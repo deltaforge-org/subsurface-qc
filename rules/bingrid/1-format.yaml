@@ -16,13 +16,16 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: IOGP P6/11, format identification record HC,0,0,0 field 7
+    reference: IOGP P6/11, File Identification Record (OGP) field 4
     check: { kind: version_declared }
 
   - id: bingrid.structure.version
-    title: The file is P6/11 version 1.0
+    title: The file is P6/11 version 1.0 or 1.1
     severity: warning
     category: structure
     dimension: conformity
-    reference: IOGP P6/11, format identification record HC,0,0,0 field 7
-    check: { kind: version_in, versions: ['1.0'] }
+    description: >
+      Version 1.1 (2017) keeps the records of 1.0 and adds the bin grid
+      attributes of H6,3,0,0; these rules are written for both.
+    reference: IOGP P6/11, File Identification Record (OGP) field 4
+    check: { kind: version_in, versions: ['1.0', '1.1'] }
