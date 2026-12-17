@@ -28,6 +28,38 @@ parameters:
       How far, in metres, a depth may pass a total depth or a measured depth
       before the extended rules count it: depths are shifted, rounded and
       tied in by a few decimetres between one service and the next.
+  elevation_tolerance:
+    default: 0.5
+    description: >
+      How far apart, in metres, the ground elevations the logs of one well
+      declare may be before the extended rules count it: an elevation is
+      surveyed once, and rounded in one file and not in another.
+# The logs of a run, by well: what the logs that share a UWI declare, for a
+# rule about one log to read of the others. A UWI is matched with case and
+# the space around it ignored.
+datasets:
+  las_wells_delivered:
+    description: >
+      The wells of the logs checked together, one row a UWI, with the ground
+      elevations and the driller's total depths their logs declare, in metres
+    delivery:
+      formats: [las]
+      by: { uwi: 'nullif($header.well.UWI, $header.well.NULL)' }
+      facts:
+        ground_min:
+          value: "convert(number(nullif($header.EGL, $header.well.NULL)), $unit.EGL, 'm')"
+          keep: min
+        ground_max:
+          value: "convert(number(nullif($header.EGL, $header.well.NULL)), $unit.EGL, 'm')"
+          keep: max
+        driller_td:
+          value: "convert(number(nullif($header.TDD, $header.well.NULL)), $unit.TDD, 'm')"
+          keep: max
+lookups:
+  las_same_well:
+    dataset: las_wells_delivered
+    find_by: uwi = nullif($header.well.UWI, $header.well.NULL)
+    description: The row of the log's own well among the logs checked with it
 status: active
 rules:
   - id: las.extended.rows_as_the_interval_declares
@@ -379,3 +411,49 @@ rules:
       kind: assert
       that: "$stat.CORB.count = 0 or convert($stat.CORB.max, coalesce(unitOf(CORB), $unit.well.STRT), 'm') <= convert(number($header.TDD), $unit.TDD, 'm') + $param.td_tolerance"
       part: { section: core }
+
+  - id: las.extended.well_ground_elevation_agrees
+    title: The logs of a well agree on its ground elevation
+    severity: warning
+    category: header
+    dimension: consistency
+    description: >
+      Of the logs checked together, those with the same UWI declare EGL, the
+      elevation of the ground at the well, within elevation_tolerance of each
+      other, each taken to metres from the unit it declares. A well has one
+      ground elevation; logs that differ were written against different
+      surveys, or one of them is of another well. A log whose EGL is in a
+      unit QC does not know is not counted.
+    reference: >
+      CWLS LAS 3.0, ~Parameter section EGL, across the logs of a delivery;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Find which log's EGL is wrong, or which log is of another well.
+    when: $lookup.las_same_well.files > 1 and not empty($lookup.las_same_well.ground_max)
+    check:
+      kind: assert
+      that: $lookup.las_same_well.ground_max - $lookup.las_same_well.ground_min <= $param.elevation_tolerance
+
+  - id: las.extended.readings_within_the_well_td
+    title: No reading is deeper than the driller's total depth another log of the well declares
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A depth-indexed log that declares no TDD of its own has its deepest
+      index at most the deepest TDD a log of the same UWI checked with it
+      declares, within td_tolerance, both taken to metres. It holds a log to
+      the depth of the hole when another log of the well says what that is;
+      a log that declares its own TDD is held to it by
+      readings_within_driller_td.
+    reference: >
+      CWLS LAS 3.0, ~Parameter section TDD, across the logs of a delivery;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the index, and which log's TDD is the well's.
+    when: >-
+      empty(nullif($header.TDD, $header.well.NULL)) and not empty($lookup.las_same_well.driller_td)
+      and unitDimension($unit.well.STRT) = 'length'
+    check:
+      kind: assert
+      that: >-
+        $stat.$first.count = 0 or convert($stat.$first.max, coalesce(unitOf(`$first`), $unit.well.STRT), 'm')
+        <= $lookup.las_same_well.driller_td + $param.td_tolerance
