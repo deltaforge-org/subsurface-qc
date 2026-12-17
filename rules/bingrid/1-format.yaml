@@ -25,7 +25,8 @@ rules:
     category: structure
     dimension: conformity
     description: >
-      Version 1.1 (2017) keeps the records of 1.0 and adds the bin grid
-      attributes of H6,3,0,0; these rules are written for both.
-    reference: IOGP P6/11, File Identification Record (OGP) field 4
+      These rules are written for P6/11 versions 1.0 and 1.1. A file of
+      another version, such as a later edition of the format, is reported so
+      that what the rules read of it is checked against that edition.
+    reference: IOGP P6/11 (Report 483-6, November 2012), File Identification Record (OGP) field 4
     check: { kind: version_in, versions: ['1.0', '1.1'] }
