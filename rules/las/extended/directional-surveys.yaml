@@ -574,7 +574,7 @@ rules:
     check:
       kind: header_field_present
       fields: [name: I_CO]
-      null_field: {section: well, name: null}
+      null_field: {section: well, name: 'NULL'}
 
   - id: las.extended.survey_date_given
     title: A file with a survey gives the survey date
@@ -597,7 +597,7 @@ rules:
     check:
       kind: header_field_present
       fields: [name: I_DT]
-      null_field: {section: well, name: null}
+      null_field: {section: well, name: 'NULL'}
 
   - id: las.extended.survey_date_not_before_earliest
     title: The survey date is not before the earliest day allowed
@@ -649,7 +649,7 @@ rules:
       kind: header_field_present
       require: any
       fields: [name: I_RF, name: DREF, name: EREF, name: DMF, name: LMF]
-      null_field: {section: well, name: null}
+      null_field: {section: well, name: 'NULL'}
 
   - id: las.extended.tie_point_inclination_with_azimuth
     title: A tie point with an azimuth also has an inclination

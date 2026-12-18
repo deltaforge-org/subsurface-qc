@@ -30,7 +30,7 @@ rules:
         - { section: well, name: STRT }
         - { section: well, name: STOP }
         - { section: well, name: STEP }
-        - { section: well, name: NULL }
+        - { section: well, name: 'NULL' }
 
   - id: las.well.identity
     title: The well section names the company, well, field, location, service company and date
@@ -61,7 +61,7 @@ rules:
       fields:
         - { section: well, name: UWI }
         - { section: well, name: API }
-      null_field: { section: well, name: NULL }
+      null_field: { section: well, name: 'NULL' }
 
   - id: las.well.region
     title: The well section names the province, county, state or country
@@ -78,7 +78,7 @@ rules:
         - { section: well, name: CNTY }
         - { section: well, name: STAT }
         - { section: well, name: CTRY }
-      null_field: { section: well, name: NULL }
+      null_field: { section: well, name: 'NULL' }
 
   - id: las.well.date
     title: The log date is a date
@@ -134,4 +134,4 @@ rules:
       field: { section: well }
       max: '${max_length}'
       unit: m
-      null_field: { section: well, name: NULL }
+      null_field: { section: well, name: 'NULL' }

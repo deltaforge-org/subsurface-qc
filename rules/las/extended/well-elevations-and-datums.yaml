@@ -244,7 +244,7 @@ rules:
         - {name: LMF}
         - {name: DMF}
         - {name: PDAT}
-      null_field: {section: well, name: null}
+      null_field: {section: well, name: 'NULL'}
 
   - id: las.extended.kelly_bushing_not_below_drill_floor
     title: The kelly bushing is not below the drill floor
