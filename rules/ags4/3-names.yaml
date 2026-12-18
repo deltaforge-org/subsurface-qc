@@ -3,29 +3,47 @@ pack: ags4
 formats: [ags4]
 group: 'AGS4'
 subgroup: 'Names and types'
-status: development
 rules:
   - id: ags4.names.group
-    title: Every group name is four upper case letters or digits
+    title: Every group name is up to four upper case letters or digits
     severity: error
     category: data
     dimension: conformity
-    reference: AGS4 rule 19
+    description: >
+      Every group name is one to four characters, each an upper case letter
+      or a digit. The groups of the AGS4 data dictionary all have four; a
+      user-defined group may have fewer.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 19 ("A GROUP name shall not be more than 4 characters long
+      and shall consist of uppercase letters and numbers only")
+    remediation: Name the group with up to four upper case letters or digits.
     check:
       kind: value_matches
       columns: [group]
-      pattern: '^[A-Z0-9]{4}$'
+      pattern: '^[A-Z0-9]{1,4}$'
 
   - id: ags4.names.heading
-    title: Every heading is a group name, an underscore and up to four upper case letters or digits
+    title: Every heading is a group name, an underscore and upper case letters, digits or underscores
     severity: error
     category: data
     dimension: conformity
-    reference: AGS4 rules 19a and 19b
+    description: >
+      Every heading is at most nine characters, upper case letters, digits
+      and underscores only, and starts with a group name of one to four
+      letters or digits followed by an underscore (LOCA_ID, GEOL_TOP). The
+      group named need not be the heading's own: a heading that refers to a
+      heading of another group bears that heading's name. Every heading of
+      the AGS4 data dictionaries 4.0.3 to 4.2 has this form.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 19a ("A HEADING name shall not be more than 9 characters
+      long and shall consist of uppercase letters, numbers or the underscore
+      character only") and Rule 19b (headings start with the GROUP name
+      followed by an underscore character)
+    remediation: Name the heading as its group, an underscore and up to nine characters in all.
     check:
       kind: value_matches
       columns: [heading]
-      pattern: '^[A-Z0-9]{4}_[A-Z0-9]{1,4}$'
+      pattern: '^([A-Z0-9]_[A-Z0-9_]{1,7}|[A-Z0-9]{2}_[A-Z0-9_]{1,6}|[A-Z0-9]{3}_[A-Z0-9_]{1,5}|[A-Z0-9]{4}_[A-Z0-9_]{1,4})$'
 
   - id: ags4.names.data_type
     title: Every heading's data type is one AGS4 defines
@@ -33,10 +51,15 @@ rules:
     category: data
     dimension: validity
     description: >
-      DT, DMS, ID, MC, PA, PT, PU, RL, T, U, X, XN and YN, and nDP, nSF and
+      The TYPE row gives every heading one of the data types AGS4 defines:
+      ID, PA, PT, PU, X, XN, T, DT, MC, U, DMS, YN and RL, and nDP, nSF and
       nSCI for a number given to n decimal places, significant figures or
-      scientific notation.
-    reference: AGS4 rule 8 and the TYPE list
+      scientific notation. The codes are case sensitive.
+    reference: >
+      AGS4 edition 4.2 (December 2025) section 3.3, Data Types (and the same
+      table in 4.1 and 4.1.1); section 4.1.1 Rule 8 (variables are in the
+      type the TYPE row gives) and Rule 17
+    remediation: Give the heading one of the data types AGS4 defines.
     check:
       kind: value_matches
       columns: [data_type]

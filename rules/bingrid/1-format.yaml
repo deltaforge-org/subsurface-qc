@@ -8,7 +8,6 @@ description: >
   The format identification record, and bin nodes and perimeter points that
   carry both their bin grid and their map coordinates.
 formats: [bingrid]
-status: development
 subgroup: 'Format'
 rules:
   - id: bingrid.structure.version_declared
@@ -16,7 +15,14 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: IOGP P6/11, File Identification Record (OGP) field 4
+    description: >
+      The file opens with the OGP file identification record, whose field 4
+      gives the version of the format the file is written in.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012) section 2.5 ("Each file shall
+      begin with the OGP file identification record") and section 3, File
+      Identification Record, field 4 (format version number)
+    remediation: Write the OGP file identification record first, with the format version in field 4.
     check: { kind: version_declared }
 
   - id: bingrid.structure.version
@@ -24,9 +30,18 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
+    status: development
     description: >
-      These rules are written for P6/11 versions 1.0 and 1.1. A file of
-      another version, such as a later edition of the format, is reported so
-      that what the rules read of it is checked against that edition.
-    reference: IOGP P6/11 (Report 483-6, November 2012), File Identification Record (OGP) field 4
+      The format version of the OGP record is 1.0 or 1.1. The P6/11 edition
+      in the reference library (November 2012) is version 1.0; 1.1 is the
+      version P6/11 files write alongside P1/11 and P2/11 version 1.1 (April
+      2015). Kept in development: IOGP has since published P6/11 version 2.0
+      (June 2024), behind a registration form, so a sound file of that
+      edition fails here; the rule says which edition the rules of this pack
+      were written for.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), Version Publication History
+      (1.0, November 2012) and section 3, File Identification Record, field 4
+      (format version number)
+    remediation: Check the file against the P6/11 edition it declares.
     check: { kind: version_in, versions: ['1.0', '1.1'] }

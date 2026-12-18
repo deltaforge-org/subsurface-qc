@@ -8,14 +8,25 @@ parameters:
     default: 0.001
     description: >
       How far the first and last index values may be from STRT and STOP, in
-      the index's own unit. Writers round the header a few ten-thousandths
-      away from the data; a business that wants an exact match sets 0.
+      the index's own unit. The standard asks for them to be identical in
+      value; the default passes a header written to fewer decimals than the
+      data (STRT 1670.0 for a first depth of 1670.0004), and a business that
+      wants the standard's exact match sets 0.
 rules:
   - id: las.data.readable
     title: The log data reads to its end
     severity: critical
     category: data
     dimension: integrity
+    description: >
+      The log table the reader reads by default, the ~A section (or the
+      ~Log_Data section of a LAS 3.0 file), reads from its first line to its
+      last.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.8 (~A, the data section,
+      is always the last section); LAS 3.0 File Structure (June 2000),
+      ~ASCII or ~Log_Data
+    remediation: Deliver the file again whole, or repair the data line the finding names.
     check: { kind: data_readable }
 
   - id: las.data.non_numeric
@@ -23,7 +34,18 @@ rules:
     severity: warning
     category: data
     dimension: validity
-    description: A reading that is not a number is read as no value.
+    description: >
+      A reading of a numeric curve that is neither a number nor a mark for
+      no reading is read as no value, so what it was is lost. LAS 1.2 and
+      2.0 allow numbers only in the data section; a LAS 3.0 column that
+      declares a text or date format is not a numeric curve and is not
+      judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 3.0 ("All values in the
+      ASCII log data section must be floating point or integer (long)
+      values"); LAS 1.2 (1990) appendix part 4 (VI); LAS 3.0 File Structure
+      (June 2000), Data Formats
+    remediation: Write every reading as a number, or the declared NULL.
     check: { kind: reader_note, note: las.non_numeric_readings }
 
   - id: las.data.rows_left_out
@@ -32,9 +54,17 @@ rules:
     category: data
     dimension: integrity
     description: >
-      A data line whose readings cannot be matched to the curves (too many, or
-      too few with nothing to place them by) is left out of the log when the
-      table reads with on_damage = 'skip' or 'stop'.
+      A data line whose readings cannot be matched to the curves (too many,
+      or too few with nothing to place them by) is left out of the log when
+      the table reads with on_damage = 'skip' or 'stop'. Every curve of the
+      ~Curve section has a reading on every line.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (the curves are
+      described in the order they appear in the data section, and must be
+      present in it); LAS 3.0 File Structure (June 2000), Column Data
+      sections (the number of delimiters on every line is one less than the
+      number of channels)
+    remediation: Write one reading for every curve on every data line.
     check: { kind: reader_note, note: las.rows_left_out }
 
   - id: las.data.short_rows
@@ -46,7 +76,10 @@ rules:
       A line with fewer readings than curves is read with the readings it
       lacks as null, each reading placed by where it ends in the line, so the
       log reads but what the missing readings were is not known.
-    reference: CWLS LAS 2.0, ~ASCII Log Data section (a value for every curve at every index)
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 (the curves described
+      must be present in the data section); LAS 3.0 File Structure (June
+      2000), Column Data sections
     remediation: Write a value, or the declared NULL, for every curve on every line.
     check: { kind: reader_note, note: las.short_rows }
 
@@ -59,7 +92,10 @@ rules:
       A reading written as a word or mark for none (N/A, NULL, dashes,
       asterisks, NaN) instead of the NULL value of the ~Well section is read
       as null.
-    reference: CWLS LAS 2.0, ~Well Information section, NULL
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (NULL, the null value)
+      and section 3.0 (the data section holds floating point or integer
+      values only)
     remediation: Write the declared NULL value for every missing reading.
     check: { kind: reader_note, note: las.absent_readings }
 
@@ -72,7 +108,12 @@ rules:
       Readings with nothing between them (45.0-999.25, 1.2.3) are parted by
       where a sign begins a number, so the log reads, but the file did not
       separate them.
-    reference: CWLS LAS 2.0, ~ASCII Log Data section (readings separated by spaces)
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.8 ("Each column of data
+      must be separated by at least one space"); LAS 3.0 File Structure (June
+      2000), ~Version section, DLM (with the space delimiter at least one
+      space must exist between each column)
+    remediation: Separate every reading from the next by at least one space, or the declared delimiter.
     check: { kind: reader_note, note: las.run_together_rows }
 
   - id: las.data.other_tables
@@ -81,8 +122,17 @@ rules:
     category: data
     dimension: completeness
     description: >
-      Of several log tables in one file the reader reads one by default; each
-      of the others is read with its own section option.
+      A LAS 1.2 or 2.0 file holds one ~A section, one continuous interval.
+      Of several log tables the reader reads the first by default, and each
+      of the others with its own section option. LAS 3.0 allows several
+      ~Log_Data sections, so a LAS 3.0 file is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 3.0 (each LAS 2.0 file
+      contains only one continuous interval in the data section; the
+      sections the standard defines occur once per file) and section 5.8
+      (only one ~A section can occur)
+    remediation: Deliver each log table, a repeat section for instance, as a file of its own.
+    versions: ['1.2', '2.0']
     check: { kind: reader_note, note: las.other_log_tables }
 
   - id: las.data.index_complete
@@ -90,6 +140,16 @@ rules:
     severity: error
     category: data
     dimension: completeness
+    description: >
+      The first curve, the index, has a value on every row of the log, other
+      than the declared NULL. A row without an index has no depth or time to
+      place its readings at.
+    reference: >
+      CWLS LAS 3.0 File Structure (June 2000), Column Data sections ("If a
+      Column Data line has an index (first) channel, then that channel cannot
+      be left empty"); LAS 2.0 (update February 2017) section 5.4 (STEP, the
+      difference between every successive index value)
+    remediation: Write the index value of every row.
     check: { kind: null_fraction, columns: [$first], max: 0 }
 
   - id: las.data.index_order
@@ -97,6 +157,18 @@ rules:
     severity: error
     category: data
     dimension: consistency
+    description: >
+      The index of the log rises row after row, or falls row after row, and
+      no value repeats. Only the log table is judged: a LAS 3.0 file whose
+      only data is another data set (a pressure test, a set of tops) is not.
+    reference: >
+      CWLS LAS 3.0 File Structure (June 2000), ~ASCII or ~Log_Data ("The
+      index channel must be continuously increasing or decreasing"); LAS 2.0
+      (update February 2017) section 3.0 (one continuous interval) and
+      section 5.4 (the sign of STEP is the direction of every successive
+      index value)
+    remediation: Sort the log by its index and remove repeated rows.
+    when: { part: log }
     check: { kind: monotonic, column: $first, direction: either, strict: true }
 
   - id: las.data.step
@@ -104,8 +176,19 @@ rules:
     severity: warning
     category: data
     dimension: consistency
-    description: A declared STEP of 0 says the step varies, and then the rule does not apply.
-    reference: CWLS LAS 2.0, ~Well Information section, STEP
+    description: >
+      Every difference between successive index values is STEP, within 1 %
+      of it. A declared STEP of 0 says the step varies, and then the rule
+      does not apply. Only the log table is judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("The step must be
+      identical in value between every index value throughout the file. If
+      the step increment is not exactly consistent ... the step must have a
+      value of 0"); LAS 1.2 (1990) appendix part 4 (II) (a step of zero
+      indicates a variable step); LAS 3.0 File Structure (June 2000), ~Well
+      section, STEP
+    remediation: Write the true step as STEP, or 0 when the step varies.
+    when: { part: log }
     check:
       kind: regular_step
       column: $first
@@ -116,7 +199,17 @@ rules:
     severity: warning
     category: data
     dimension: consistency
-    reference: CWLS LAS 2.0, ~Well Information section, STRT
+    description: >
+      The first index value of the log is STRT, within depth_tolerance (0.001
+      in the index's unit unless a run sets it). Only the log table is
+      judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STRT "must be
+      identical in value to the first depth (time, index) in the ~ASCII
+      section"); LAS 3.0 File Structure (June 2000), ~Well section ("The STRT
+      value must be exactly that of the FIRST index value")
+    remediation: Write the first index value of the log as STRT.
+    when: { part: log }
     check:
       kind: end_matches_header
       column: $first
@@ -129,10 +222,27 @@ rules:
     severity: warning
     category: data
     dimension: consistency
-    reference: CWLS LAS 2.0, ~Well Information section, STOP
+    description: >
+      The last index value of the log is STOP, within depth_tolerance (0.001
+      in the index's unit unless a run sets it). LAS 3.0 also allows STOP to
+      hold the NULL value while a file is still being written in real time,
+      and such a file passes. A STOP that is not a number fails (LAS 2.0
+      supports no date or clock format for the index). Only the log table is
+      judged. A file without a STOP, or a log without rows, passes: they are
+      las.well.index_range's and core.data.rows's to report.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (STOP represents the
+      last data line in the ~ASCII section); LAS 3.0 File Structure (June
+      2000), ~Well section ("The STOP value must be exactly that of the LAST
+      index value"; it may be the NULL value) and Appendix V, Real Time Data
+      Acquisition
+    remediation: Write the last index value of the log as STOP.
+    when: { part: log }
     check:
-      kind: end_matches_header
-      column: $first
-      end: last
-      field: { section: well, name: STOP }
-      tolerance: '${depth_tolerance}'
+      kind: assert
+      that: >-
+        empty($header.well.STOP)
+        or $stat.rows = 0
+        or ($file.version = "3.0" and $header.well.STOP = $header.well.NULL)
+        or (matches(trim($header.well.STOP), '^[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?$')
+        and abs($stat.$first.last - number($header.well.STOP)) <= $param.depth_tolerance)

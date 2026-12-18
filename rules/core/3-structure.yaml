@@ -8,6 +8,15 @@ rules:
     severity: critical
     category: structure
     dimension: integrity
+    description: >
+      The format's reader reads the file's version and lists its parts. A
+      file cut short inside a record, a header the format does not define, or
+      bytes of another format are refused, and the reason is in the finding.
+    reference: >
+      Each format's standard, the structure of its headers and records (for
+      instance API RP66 V1 chapter 2, the visible records and logical record
+      segments of a DLIS file; SEG-Y rev 2.1 section 3.2, the file headers and
+      trace records)
     remediation: >
       Check that the file is of the format it was delivered as, and deliver it
       again if it was cut short.

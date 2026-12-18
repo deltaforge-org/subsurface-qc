@@ -67,3 +67,1862 @@ rules:
       empty_values: judge
       where: "matches(mnemonic, '(?i)^(TVDSS|SSTVD)$')"
       part: {log_data: 'true', long_form: 'true'}
+
+  - id: witsml.extended.well_water_depth_unit_stated
+    title: The water depth of every well states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      waterDepth, the water depth of a well, is a measure, and the schema requires its
+      uom attribute: a value without its unit cannot be read. Every well that gives
+      waterDepth gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no waterDepth is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd waterDepth, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of waterDepth in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(water_depth_attr_uom)'
+      each: ['$match:^water_depth(_attr_uom)?$']
+      where: 'not empty(water_depth)'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_water_depth_unit_is_length
+    title: Every well's water depth is in a unit of length the standard lists
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      The unit of a well's water depth (waterDepth uom) is one of the 56 units of length
+      of the standard's LengthUom list (m, ft, ftUS, km, fathom and the rest), written
+      as the list writes them: the list is an enumeration of the schema, so case counts
+      (Mm is a megametre, mm a millimetre). Affirmed against the WITSML 1.4.1.1 schema;
+      its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd waterDepth (lengthMeasure)
+      and typ_quantityClass.xsd LengthUom; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the water depth in a unit of length the standard lists.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: value_in
+      columns: ['water_depth_attr_uom']
+      in: ['m', 'angstrom', 'chBnA', 'chBnB', 'chCla', 'chSe', 'chUS', 'cm', 'dm', 'fathom', 'fm', 'ft', 'ftBnA', 'ftBnB', 'ftBr(65)', 'ftCla', 'ftGC', 'ftInd', 'ftInd(37)', 'ftInd(62)', 'ftInd(75)', 'ftMA', 'ftSe', 'ftUS', 'in', 'in/10', 'in/16', 'in/32', 'in/64', 'inUS', 'km', 'lkBnA', 'lkBnB', 'lkCla', 'lkSe', 'lkUS', 'mGer', 'mi', 'mil', 'miUS', 'mm', 'Mm', 'nautmi', 'nm', 'pm', 'um', 'yd', 'ydBnA', 'ydBnB', 'ydCla', 'ydIm', 'ydInd', 'ydInd(37)', 'ydInd(62)', 'ydInd(75)', 'ydSe']
+      case_insensitive: false
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_water_depth_in_feet_or_metres
+    title: Every well's water depth is in metres or feet
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      A well's water depth is written in metres or in feet (waterDepth uom m, or one of
+      the feet of the standard's LengthUom list: ft, ftUS, ftBr(65), ftCla, ftInd and
+      the rest). Depths are commonly written in these units, which WITSML does not
+      require: it allows any unit of length. Affirmed against the WITSML 1.4.1.1 schema;
+      its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd waterDepth and
+      typ_quantityClass.xsd LengthUom; a convention of the industry for depths; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Write the water depth in metres or feet.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: value_in
+      columns: ['water_depth_attr_uom']
+      in: ['m', 'ft', 'ftBnA', 'ftBnB', 'ftBr(65)', 'ftCla', 'ftGC', 'ftInd', 'ftInd(37)', 'ftInd(62)', 'ftInd(75)', 'ftMA', 'ftSe', 'ftUS']
+      case_insensitive: false
+      part: {object: 'well'}
+
+  - id: witsml.extended.wellbore_kickoff_unit_stated
+    title: The kickoff depth of every wellbore states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdKickoff, the kickoff depth of a wellbore, is a measure, and the schema requires
+      its uom attribute: a value without its unit cannot be read. Every wellbore that
+      gives mdKickoff gives its uom with it; a finding says how many give it without
+      one, or that none gives one. A document that gives no mdKickoff is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd mdKickoff, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdKickoff in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_kickoff_attr_uom)'
+      each: ['$match:^md_kickoff(_attr_uom)?$']
+      where: 'not empty(md_kickoff)'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.trajectory_mag_decl_used_unit_stated
+    title: The magnetic declination of every trajectory states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      magDeclUsed, the magnetic declination of a trajectory, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      trajectory that gives magDeclUsed gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no magDeclUsed
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_trajectory.xsd magDeclUsed, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of magDeclUsed in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(mag_decl_used_attr_uom)'
+      each: ['$match:^mag_decl_used(_attr_uom)?$']
+      where: 'not empty(mag_decl_used)'
+      part: {object: 'trajectory'}
+
+  - id: witsml.extended.trajectory_grid_con_used_unit_stated
+    title: The grid convergence of every trajectory states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      gridConUsed, the grid convergence of a trajectory, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every
+      trajectory that gives gridConUsed gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no gridConUsed
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_trajectory.xsd gridConUsed, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of gridConUsed in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(grid_con_used_attr_uom)'
+      each: ['$match:^grid_con_used(_attr_uom)?$']
+      where: 'not empty(grid_con_used)'
+      part: {object: 'trajectory'}
+
+  - id: witsml.extended.trajectory_grid_cor_used_unit_stated
+    title: The grid correction of every trajectory states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      gridCorUsed, the grid correction of a trajectory, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every
+      trajectory that gives gridCorUsed gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no gridCorUsed
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_trajectory.xsd gridCorUsed, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of gridCorUsed in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(grid_cor_used_attr_uom)'
+      each: ['$match:^grid_cor_used(_attr_uom)?$']
+      where: 'not empty(grid_cor_used)'
+      part: {object: 'trajectory'}
+
+  - id: witsml.extended.trajectory_azi_vert_sect_unit_stated
+    title: The vertical section azimuth of every trajectory states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      aziVertSect, the vertical section azimuth of a trajectory, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      trajectory that gives aziVertSect gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no aziVertSect
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_trajectory.xsd aziVertSect, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of aziVertSect in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(azi_vert_sect_attr_uom)'
+      each: ['$match:^azi_vert_sect(_attr_uom)?$']
+      where: 'not empty(azi_vert_sect)'
+      part: {object: 'trajectory'}
+
+  - id: witsml.extended.rig_air_gap_unit_stated
+    title: The air gap of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      airGap, the air gap of a rig, is a measure, and the schema requires its uom
+      attribute: a value without its unit cannot be read. Every rig that gives airGap
+      gives its uom with it; a finding says how many give it without one, or that none
+      gives one. A document that gives no airGap is not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd airGap, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of airGap in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(air_gap_attr_uom)'
+      each: ['$match:^air_gap(_attr_uom)?$']
+      where: 'not empty(air_gap)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_ht_derrick_unit_stated
+    title: The derrick height of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      htDerrick, the derrick height of a rig, is a measure, and the schema requires its
+      uom attribute: a value without its unit cannot be read. Every rig that gives
+      htDerrick gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no htDerrick is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd htDerrick, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of htDerrick in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(ht_derrick_attr_uom)'
+      each: ['$match:^ht_derrick(_attr_uom)?$']
+      where: 'not empty(ht_derrick)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_drill_depth_unit_stated
+    title: The drilling depth rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingDrillDepth, the drilling depth rating of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives ratingDrillDepth gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no ratingDrillDepth is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingDrillDepth, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingDrillDepth in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_drill_depth_attr_uom)'
+      each: ['$match:^rating_drill_depth(_attr_uom)?$']
+      where: 'not empty(rating_drill_depth)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_water_depth_unit_stated
+    title: The water depth rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingWaterDepth, the water depth rating of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives ratingWaterDepth gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no ratingWaterDepth is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingWaterDepth, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingWaterDepth in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_water_depth_attr_uom)'
+      each: ['$match:^rating_water_depth(_attr_uom)?$']
+      where: 'not empty(rating_water_depth)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_rot_system_unit_stated
+    title: The rotating system rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingRotSystem, the rotating system rating of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives ratingRotSystem gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no ratingRotSystem is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingRotSystem, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingRotSystem in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_rot_system_attr_uom)'
+      each: ['$match:^rating_rot_system(_attr_uom)?$']
+      where: 'not empty(rating_rot_system)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_tq_rot_sys_unit_stated
+    title: The rotating system torque rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingTqRotSys, the rotating system torque rating of a rig, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      rig that gives ratingTqRotSys gives its uom with it; a finding says how many give
+      it without one, or that none gives one. A document that gives no ratingTqRotSys is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingTqRotSys, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingTqRotSys in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_tq_rot_sys_attr_uom)'
+      each: ['$match:^rating_tq_rot_sys(_attr_uom)?$']
+      where: 'not empty(rating_tq_rot_sys)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rot_size_opening_unit_stated
+    title: The rotary opening size of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      rotSizeOpening, the rotary opening size of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives rotSizeOpening gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no rotSizeOpening is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd rotSizeOpening, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of rotSizeOpening in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rot_size_opening_attr_uom)'
+      each: ['$match:^rot_size_opening(_attr_uom)?$']
+      where: 'not empty(rot_size_opening)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_swivel_unit_stated
+    title: The swivel rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingSwivel, the swivel rating of a rig, is a measure, and the schema requires
+      its uom attribute: a value without its unit cannot be read. Every rig that gives
+      ratingSwivel gives its uom with it; a finding says how many give it without one,
+      or that none gives one. A document that gives no ratingSwivel is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingSwivel, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingSwivel in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_swivel_attr_uom)'
+      each: ['$match:^rating_swivel(_attr_uom)?$']
+      where: 'not empty(rating_swivel)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_block_unit_stated
+    title: The travelling block rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingBlock, the travelling block rating of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives ratingBlock gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no ratingBlock is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingBlock, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingBlock in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_block_attr_uom)'
+      each: ['$match:^rating_block(_attr_uom)?$']
+      where: 'not empty(rating_block)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_rating_hook_unit_stated
+    title: The hook rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      ratingHook, the hook rating of a rig, is a measure, and the schema requires its
+      uom attribute: a value without its unit cannot be read. Every rig that gives
+      ratingHook gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no ratingHook is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd ratingHook, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of ratingHook in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rating_hook_attr_uom)'
+      each: ['$match:^rating_hook(_attr_uom)?$']
+      where: 'not empty(rating_hook)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_bop_pres_choke_manifold_unit_stated
+    title: The choke manifold pressure of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      bop presChokeManifold, the choke manifold pressure of a rig, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      rig that gives bop presChokeManifold gives its uom with it; a finding says how
+      many give it without one, or that none gives one. A document that gives no bop
+      presChokeManifold is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_bop.xsd (the rig's bop) bop
+      presChokeManifold, a measure whose uom attribute is use="required"
+      (typ_dataTypes.xsd abstractMeasure, typ_quantityClass.xsd); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of bop presChokeManifold in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(bop_pres_choke_manifold_attr_uom)'
+      each: ['$match:^bop_pres_choke_manifold(_attr_uom)?$']
+      where: 'not empty(bop_pres_choke_manifold)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_bop_size_bop_sys_unit_stated
+    title: The blow out preventer bore of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      bop sizeBopSys, the blow out preventer bore of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every rig
+      that gives bop sizeBopSys gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no bop sizeBopSys is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_bop.xsd (the rig's bop) bop sizeBopSys,
+      a measure whose uom attribute is use="required" (typ_dataTypes.xsd
+      abstractMeasure, typ_quantityClass.xsd); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of bop sizeBopSys in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(bop_size_bop_sys_attr_uom)'
+      each: ['$match:^bop_size_bop_sys(_attr_uom)?$']
+      where: 'not empty(bop_size_bop_sys)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_bop_pres_bop_rating_unit_stated
+    title: The blow out preventer pressure rating of every rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      bop presBopRating, the blow out preventer pressure rating of a rig, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every rig that gives bop presBopRating gives its uom with it; a finding says
+      how many give it without one, or that none gives one. A document that gives no bop
+      presBopRating is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_bop.xsd (the rig's bop) bop
+      presBopRating, a measure whose uom attribute is use="required" (typ_dataTypes.xsd
+      abstractMeasure, typ_quantityClass.xsd); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of bop presBopRating in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(bop_pres_bop_rating_attr_uom)'
+      each: ['$match:^bop_pres_bop_rating(_attr_uom)?$']
+      where: 'not empty(bop_pres_bop_rating)'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_pit_cap_mx_unit_stated
+    title: The capacity of every pit of a rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      capMx, the capacity of a pit of a rig, is a measure, and the schema requires its
+      uom attribute: a value without its unit cannot be read. Every pit of a rig that
+      gives capMx gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no capMx is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pit.xsd capMx, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of capMx in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(cap_mx_attr_uom)'
+      each: ['$match:^cap_mx(_attr_uom)?$']
+      where: 'not empty(cap_mx)'
+      part: {object: 'rig/pit'}
+
+  - id: witsml.extended.rig_pump_pow_hyd_mx_unit_stated
+    title: The hydraulic power of every pump of a rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      powHydMx, the hydraulic power of a pump of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every pump of
+      a rig that gives powHydMx gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no powHydMx is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pump.xsd powHydMx, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of powHydMx in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(pow_hyd_mx_attr_uom)'
+      each: ['$match:^pow_hyd_mx(_attr_uom)?$']
+      where: 'not empty(pow_hyd_mx)'
+      part: {object: 'rig/pump'}
+
+  - id: witsml.extended.rig_pump_pres_mx_unit_stated
+    title: The pressure rating of every pump of a rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      presMx, the pressure rating of a pump of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every pump of
+      a rig that gives presMx gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no presMx is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pump.xsd presMx, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of presMx in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(pres_mx_attr_uom)'
+      each: ['$match:^pres_mx(_attr_uom)?$']
+      where: 'not empty(pres_mx)'
+      part: {object: 'rig/pump'}
+
+  - id: witsml.extended.rig_shaker_cap_flow_unit_stated
+    title: The flow capacity of every shaker of a rig states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      capFlow, the flow capacity of a shaker of a rig, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every shaker
+      of a rig that gives capFlow gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no capFlow is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_shaker.xsd capFlow, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of capFlow in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(cap_flow_attr_uom)'
+      each: ['$match:^cap_flow(_attr_uom)?$']
+      where: 'not empty(cap_flow)'
+      part: {object: 'rig/shaker'}
+
+  - id: witsml.extended.wb_geometry_section_md_top_unit_stated
+    title: The measured top of every section of a wellbore geometry states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdTop, the measured top of a section of a wellbore geometry, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      section of a wellbore geometry that gives mdTop gives its uom with it; a finding
+      says how many give it without one, or that none gives one. A document that gives
+      no mdTop is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd mdTop, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_top_attr_uom)'
+      each: ['$match:^md_top(_attr_uom)?$']
+      where: 'not empty(md_top)'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_tvd_top_unit_stated
+    title: The true vertical top of every section of a wellbore geometry states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvdTop, the true vertical top of a section of a wellbore geometry, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every section of a wellbore geometry that gives tvdTop gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no tvdTop is not judged. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd tvdTop, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvdTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_top_attr_uom)'
+      each: ['$match:^tvd_top(_attr_uom)?$']
+      where: 'not empty(tvd_top)'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_tvd_bottom_unit_stated
+    title: The true vertical bottom of every section of a wellbore geometry states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvdBottom, the true vertical bottom of a section of a wellbore geometry, is a
+      measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every section of a wellbore geometry that gives tvdBottom gives
+      its uom with it; a finding says how many give it without one, or that none gives
+      one. A document that gives no tvdBottom is not judged. Affirmed against the WITSML
+      1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0
+      has it, so a document of either version is judged, and one of another version is
+      not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd tvdBottom, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvdBottom in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_bottom_attr_uom)'
+      each: ['$match:^tvd_bottom(_attr_uom)?$']
+      where: 'not empty(tvd_bottom)'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_id_section_unit_stated
+    title: The inside diameter of every section of a wellbore geometry states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      idSection, the inside diameter of a section of a wellbore geometry, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every section of a wellbore geometry that gives idSection gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no idSection is not judged. Affirmed against the WITSML
+      1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0
+      has it, so a document of either version is judged, and one of another version is
+      not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd idSection, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of idSection in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(id_section_attr_uom)'
+      each: ['$match:^id_section(_attr_uom)?$']
+      where: 'not empty(id_section)'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.tubular_component_len_unit_stated
+    title: The length of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      len, the length of a component of a tubular, is a measure, and the schema requires
+      its uom attribute: a value without its unit cannot be read. Every component of a
+      tubular that gives len gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no len is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd len, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of len in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(len_attr_uom)'
+      each: ['$match:^len(_attr_uom)?$']
+      where: 'not empty(len)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_wt_per_len_unit_stated
+    title: The weight per length of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      wtPerLen, the weight per length of a component of a tubular, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      component of a tubular that gives wtPerLen gives its uom with it; a finding says
+      how many give it without one, or that none gives one. A document that gives no
+      wtPerLen is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd wtPerLen, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of wtPerLen in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(wt_per_len_attr_uom)'
+      each: ['$match:^wt_per_len(_attr_uom)?$']
+      where: 'not empty(wt_per_len)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_id_unit_stated
+    title: The inside diameter of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      id, the inside diameter of a component of a tubular, is a measure, and the schema
+      requires its uom attribute: a value without its unit cannot be read. Every
+      component of a tubular that gives id gives its uom with it; a finding says how
+      many give it without one, or that none gives one. A document that gives no id is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd id, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of id in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(id_attr_uom)'
+      each: ['$match:^id(_attr_uom)?$']
+      where: 'not empty(id)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_od_mx_unit_stated
+    title: The widest outside diameter of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      odMx, the widest outside diameter of a component of a tubular, is a measure, and
+      the schema requires its uom attribute: a value without its unit cannot be read.
+      Every component of a tubular that gives odMx gives its uom with it; a finding says
+      how many give it without one, or that none gives one. A document that gives no
+      odMx is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd odMx, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of odMx in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(od_mx_attr_uom)'
+      each: ['$match:^od_mx(_attr_uom)?$']
+      where: 'not empty(od_mx)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_od_unit_stated
+    title: The body outside diameter of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      od, the body outside diameter of a component of a tubular, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      component of a tubular that gives od gives its uom with it; a finding says how
+      many give it without one, or that none gives one. A document that gives no od is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd od, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of od in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(od_attr_uom)'
+      each: ['$match:^od(_attr_uom)?$']
+      where: 'not empty(od)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_len_joint_av_unit_stated
+    title: The average joint length of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      lenJointAv, the average joint length of a component of a tubular, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every component of a tubular that gives lenJointAv gives its uom with it; a
+      finding says how many give it without one, or that none gives one. A document that
+      gives no lenJointAv is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd lenJointAv, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of lenJointAv in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(len_joint_av_attr_uom)'
+      each: ['$match:^len_joint_av(_attr_uom)?$']
+      where: 'not empty(len_joint_av)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_area_nozzle_flow_unit_stated
+    title: The total nozzle area of every component of a tubular states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      areaNozzleFlow, the total nozzle area of a component of a tubular, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every component of a tubular that gives areaNozzleFlow gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no areaNozzleFlow is not judged. Affirmed against the WITSML
+      1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0
+      has it, so a document of either version is judged, and one of another version is
+      not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd areaNozzleFlow, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of areaNozzleFlow in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(area_nozzle_flow_attr_uom)'
+      each: ['$match:^area_nozzle_flow(_attr_uom)?$']
+      where: 'not empty(area_nozzle_flow)'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_nozzle_diameter_unit_stated
+    title: The diameter of every nozzle of a tubular component states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      diaNozzle, the diameter of a nozzle of a tubular component, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      nozzle of a tubular component that gives diaNozzle gives its uom with it; a
+      finding says how many give it without one, or that none gives one. A document that
+      gives no diaNozzle is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_nozzle.xsd diaNozzle, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of diaNozzle in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(dia_nozzle_attr_uom)'
+      each: ['$match:^dia_nozzle(_attr_uom)?$']
+      where: 'not empty(dia_nozzle)'
+      part: {object: 'tubular/tubularComponent/nozzle'}
+
+  - id: witsml.extended.bha_run_md_hole_start_unit_stated
+    title: The measured depth at start of every set of drilling parameters of a drill string run states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdHoleStart, the measured depth at start of a set of drilling parameters of a
+      drill string run, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every set of drilling parameters of a drill
+      string run that gives mdHoleStart gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no mdHoleStart
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillingParams.xsd mdHoleStart, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdHoleStart in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_hole_start_attr_uom)'
+      each: ['$match:^md_hole_start(_attr_uom)?$']
+      where: 'not empty(md_hole_start)'
+      part: {object: 'bhaRun/drillingParams'}
+
+  - id: witsml.extended.bha_run_md_hole_stop_unit_stated
+    title: The measured depth at stop of every set of drilling parameters of a drill string run states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdHoleStop, the measured depth at stop of a set of drilling parameters of a drill
+      string run, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every set of drilling parameters of a drill
+      string run that gives mdHoleStop gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no mdHoleStop
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillingParams.xsd mdHoleStop, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdHoleStop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_hole_stop_attr_uom)'
+      each: ['$match:^md_hole_stop(_attr_uom)?$']
+      where: 'not empty(md_hole_stop)'
+      part: {object: 'bhaRun/drillingParams'}
+
+  - id: witsml.extended.mud_log_interval_md_top_unit_stated
+    title: The measured top of every geology interval of a mud log states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdTop, the measured top of a geology interval of a mud log, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      geology interval of a mud log that gives mdTop gives its uom with it; a finding
+      says how many give it without one, or that none gives one. A show is described on
+      its interval, so the depths of every show are held. A document that gives no mdTop
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd mdTop, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_top_attr_uom)'
+      each: ['$match:^md_top(_attr_uom)?$']
+      where: 'not empty(md_top)'
+      part: {object: 'mudLog/geologyInterval'}
+
+  - id: witsml.extended.mud_log_interval_md_bottom_unit_stated
+    title: The measured bottom of every geology interval of a mud log states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdBottom, the measured bottom of a geology interval of a mud log, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every geology interval of a mud log that gives mdBottom gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A show is
+      described on its interval, so the depths of every show are held. A document that
+      gives no mdBottom is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd mdBottom, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdBottom in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_bottom_attr_uom)'
+      each: ['$match:^md_bottom(_attr_uom)?$']
+      where: 'not empty(md_bottom)'
+      part: {object: 'mudLog/geologyInterval'}
+
+  - id: witsml.extended.mud_log_interval_tvd_top_unit_stated
+    title: The true vertical top of every geology interval of a mud log states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvdTop, the true vertical top of a geology interval of a mud log, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every geology interval of a mud log that gives tvdTop gives its uom with it;
+      a finding says how many give it without one, or that none gives one. A document
+      that gives no tvdTop is not judged. Affirmed against the WITSML 1.4.1.1 schema;
+      its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd tvdTop, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvdTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_top_attr_uom)'
+      each: ['$match:^tvd_top(_attr_uom)?$']
+      where: 'not empty(tvd_top)'
+      part: {object: 'mudLog/geologyInterval'}
+
+  - id: witsml.extended.mud_log_interval_tvd_base_unit_stated
+    title: The true vertical base of every geology interval of a mud log states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvdBase, the true vertical base of a geology interval of a mud log, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every geology interval of a mud log that gives tvdBase gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no tvdBase is not judged. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd tvdBase, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvdBase in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_base_attr_uom)'
+      each: ['$match:^tvd_base(_attr_uom)?$']
+      where: 'not empty(tvd_base)'
+      part: {object: 'mudLog/geologyInterval'}
+
+  - id: witsml.extended.stim_perforations_md_perforations_top_unit_stated
+    title: The measured top of every set of perforations a stimulation treats states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdPerforationsTop, the measured top of a set of perforations a stimulation treats,
+      is a measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every set of perforations a stimulation treats that gives
+      mdPerforationsTop gives its uom with it; a finding says how many give it without
+      one, or that none gives one. A document that gives no mdPerforationsTop is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsTop, a measure whose uom attribute is use="required"
+      (typ_dataTypes.xsd abstractMeasure, typ_quantityClass.xsd); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of mdPerforationsTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_perforations_top_attr_uom)'
+      each: ['$match:^md_perforations_top(_attr_uom)?$']
+      where: 'not empty(md_perforations_top)'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_perforations_md_perforations_bottom_unit_stated
+    title: The measured bottom of every set of perforations a stimulation treats states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdPerforationsBottom, the measured bottom of a set of perforations a stimulation
+      treats, is a measure, and the schema requires its uom attribute: a value without
+      its unit cannot be read. Every set of perforations a stimulation treats that gives
+      mdPerforationsBottom gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no mdPerforationsBottom
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsBottom, a measure whose uom attribute is use="required"
+      (typ_dataTypes.xsd abstractMeasure, typ_quantityClass.xsd); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of mdPerforationsBottom in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_perforations_bottom_attr_uom)'
+      each: ['$match:^md_perforations_bottom(_attr_uom)?$']
+      where: 'not empty(md_perforations_bottom)'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_interval_md_open_hole_top_unit_stated
+    title: The measured top of the open hole of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdOpenHoleTop, the measured top of the open hole of a treatment interval of a
+      stimulation job, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every treatment interval of a stimulation job
+      that gives mdOpenHoleTop gives its uom with it; a finding says how many give it
+      without one, or that none gives one. A document that gives no mdOpenHoleTop is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleTop, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdOpenHoleTop in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_open_hole_top_attr_uom)'
+      each: ['$match:^md_open_hole_top(_attr_uom)?$']
+      where: 'not empty(md_open_hole_top)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_md_open_hole_bottom_unit_stated
+    title: The measured bottom of the open hole of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdOpenHoleBottom, the measured bottom of the open hole of a treatment interval of
+      a stimulation job, is a measure, and the schema requires its uom attribute: a
+      value without its unit cannot be read. Every treatment interval of a stimulation
+      job that gives mdOpenHoleBottom gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no
+      mdOpenHoleBottom is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleBottom, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdOpenHoleBottom in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_open_hole_bottom_attr_uom)'
+      each: ['$match:^md_open_hole_bottom(_attr_uom)?$']
+      where: 'not empty(md_open_hole_bottom)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_break_down_pres_unit_stated
+    title: The breakdown pressure of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      breakDownPres, the breakdown pressure of a treatment interval of a stimulation
+      job, is a measure, and the schema requires its uom attribute: a value without its
+      unit cannot be read. Every treatment interval of a stimulation job that gives
+      breakDownPres gives its uom with it; a finding says how many give it without one,
+      or that none gives one. A document that gives no breakDownPres is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd breakDownPres, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of breakDownPres in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(break_down_pres_attr_uom)'
+      each: ['$match:^break_down_pres(_attr_uom)?$']
+      where: 'not empty(break_down_pres)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_average_pres_unit_stated
+    title: The average pressure of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      averagePres, the average pressure of a treatment interval of a stimulation job, is
+      a measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every treatment interval of a stimulation job that gives
+      averagePres gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no averagePres is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd averagePres, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of averagePres in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(average_pres_attr_uom)'
+      each: ['$match:^average_pres(_attr_uom)?$']
+      where: 'not empty(average_pres)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_initial_shutin_pres_unit_stated
+    title: The initial shut-in pressure of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      initialShutinPres, the initial shut-in pressure of a treatment interval of a
+      stimulation job, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every treatment interval of a stimulation job
+      that gives initialShutinPres gives its uom with it; a finding says how many give
+      it without one, or that none gives one. A document that gives no initialShutinPres
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd initialShutinPres,
+      a measure whose uom attribute is use="required" (typ_dataTypes.xsd
+      abstractMeasure, typ_quantityClass.xsd); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of initialShutinPres in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(initial_shutin_pres_attr_uom)'
+      each: ['$match:^initial_shutin_pres(_attr_uom)?$']
+      where: 'not empty(initial_shutin_pres)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_avg_bottomhole_rate_unit_stated
+    title: The average bottomhole rate of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      avgBottomholeRate, the average bottomhole rate of a treatment interval of a
+      stimulation job, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every treatment interval of a stimulation job
+      that gives avgBottomholeRate gives its uom with it; a finding says how many give
+      it without one, or that none gives one. A document that gives no avgBottomholeRate
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd avgBottomholeRate,
+      a measure whose uom attribute is use="required" (typ_dataTypes.xsd
+      abstractMeasure, typ_quantityClass.xsd); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of avgBottomholeRate in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(avg_bottomhole_rate_attr_uom)'
+      each: ['$match:^avg_bottomhole_rate(_attr_uom)?$']
+      where: 'not empty(avg_bottomhole_rate)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_total_volume_unit_stated
+    title: The total volume pumped of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      totalVolume, the total volume pumped of a treatment interval of a stimulation job,
+      is a measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every treatment interval of a stimulation job that gives
+      totalVolume gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no totalVolume is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd totalVolume, a
+      measure whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of totalVolume in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(total_volume_attr_uom)'
+      each: ['$match:^total_volume(_attr_uom)?$']
+      where: 'not empty(total_volume)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_total_proppant_mass_unit_stated
+    title: The total proppant mass of every treatment interval of a stimulation job states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      totalProppantMass, the total proppant mass of a treatment interval of a
+      stimulation job, is a measure, and the schema requires its uom attribute: a value
+      without its unit cannot be read. Every treatment interval of a stimulation job
+      that gives totalProppantMass gives its uom with it; a finding says how many give
+      it without one, or that none gives one. A document that gives no totalProppantMass
+      is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd totalProppantMass,
+      a measure whose uom attribute is use="required" (typ_dataTypes.xsd
+      abstractMeasure, typ_quantityClass.xsd); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the unit of totalProppantMass in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(total_proppant_mass_attr_uom)'
+      each: ['$match:^total_proppant_mass(_attr_uom)?$']
+      where: 'not empty(total_proppant_mass)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.ops_report_pump_op_id_liner_unit_stated
+    title: The liner inside diameter of every pump operation of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      idLiner, the liner inside diameter of a pump operation of an operations report, is
+      a measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every pump operation of an operations report that gives idLiner
+      gives its uom with it; a finding says how many give it without one, or that none
+      gives one. A document that gives no idLiner is not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pumpOp.xsd idLiner, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of idLiner in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(id_liner_attr_uom)'
+      each: ['$match:^id_liner(_attr_uom)?$']
+      where: 'not empty(id_liner)'
+      part: {object: 'opsReport/pumpOp'}
+
+  - id: witsml.extended.ops_report_pump_op_len_stroke_unit_stated
+    title: The stroke length of every pump operation of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      lenStroke, the stroke length of a pump operation of an operations report, is a
+      measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every pump operation of an operations report that gives lenStroke
+      gives its uom with it; a finding says how many give it without one, or that none
+      gives one. A document that gives no lenStroke is not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pumpOp.xsd lenStroke, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of lenStroke in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(len_stroke_attr_uom)'
+      each: ['$match:^len_stroke(_attr_uom)?$']
+      where: 'not empty(len_stroke)'
+      part: {object: 'opsReport/pumpOp'}
+
+  - id: witsml.extended.ops_report_scr_md_bit_unit_stated
+    title: The bit depth of every slow circulation rate of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      mdBit, the bit depth of a slow circulation rate of an operations report, is a
+      measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every slow circulation rate of an operations report that gives
+      mdBit gives its uom with it; a finding says how many give it without one, or that
+      none gives one. A document that gives no mdBit is not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_scr.xsd mdBit, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of mdBit in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_bit_attr_uom)'
+      each: ['$match:^md_bit(_attr_uom)?$']
+      where: 'not empty(md_bit)'
+      part: {object: 'opsReport/scr'}
+
+  - id: witsml.extended.ops_report_scr_pres_recorded_unit_stated
+    title: The recorded pressure of every slow circulation rate of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      presRecorded, the recorded pressure of a slow circulation rate of an operations
+      report, is a measure, and the schema requires its uom attribute: a value without
+      its unit cannot be read. Every slow circulation rate of an operations report that
+      gives presRecorded gives its uom with it; a finding says how many give it without
+      one, or that none gives one. A document that gives no presRecorded is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_scr.xsd presRecorded, a measure whose
+      uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of presRecorded in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(pres_recorded_attr_uom)'
+      each: ['$match:^pres_recorded(_attr_uom)?$']
+      where: 'not empty(pres_recorded)'
+      part: {object: 'opsReport/scr'}
+
+  - id: witsml.extended.ops_report_scr_rate_stroke_unit_stated
+    title: The stroke rate of every slow circulation rate of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      rateStroke, the stroke rate of a slow circulation rate of an operations report, is
+      a measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every slow circulation rate of an operations report that gives
+      rateStroke gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no rateStroke is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_scr.xsd rateStroke, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of rateStroke in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rate_stroke_attr_uom)'
+      each: ['$match:^rate_stroke(_attr_uom)?$']
+      where: 'not empty(rate_stroke)'
+      part: {object: 'opsReport/scr'}
+
+  - id: witsml.extended.ops_report_riser_tension_unit_stated
+    title: The riser tension of every operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      rigResponse riserTension, the riser tension of a operations report, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every operations report that gives rigResponse riserTension gives its uom
+      with it; a finding says how many give it without one, or that none gives one. A
+      document that gives no rigResponse riserTension is not judged. Affirmed against
+      the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this
+      as 1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_rigResponse.xsd (the report's
+      rigResponse) rigResponse riserTension, a measure whose uom attribute is
+      use="required" (typ_dataTypes.xsd abstractMeasure, typ_quantityClass.xsd);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the unit of rigResponse riserTension in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(rig_response_riser_tension_attr_uom)'
+      each: ['$match:^rig_response_riser_tension(_attr_uom)?$']
+      where: 'not empty(rig_response_riser_tension)'
+      part: {object: 'opsReport'}
+
+  - id: witsml.extended.ops_report_weather_temp_surface_mn_unit_stated
+    title: The lowest surface temperature of every weather reading of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tempSurfaceMn, the lowest surface temperature of a weather reading of an
+      operations report, is a measure, and the schema requires its uom attribute: a
+      value without its unit cannot be read. Every weather reading of an operations
+      report that gives tempSurfaceMn gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no
+      tempSurfaceMn is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_weather.xsd tempSurfaceMn, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tempSurfaceMn in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(temp_surface_mn_attr_uom)'
+      each: ['$match:^temp_surface_mn(_attr_uom)?$']
+      where: 'not empty(temp_surface_mn)'
+      part: {object: 'opsReport/weather'}
+
+  - id: witsml.extended.ops_report_weather_temp_surface_mx_unit_stated
+    title: The highest surface temperature of every weather reading of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tempSurfaceMx, the highest surface temperature of a weather reading of an
+      operations report, is a measure, and the schema requires its uom attribute: a
+      value without its unit cannot be read. Every weather reading of an operations
+      report that gives tempSurfaceMx gives its uom with it; a finding says how many
+      give it without one, or that none gives one. A document that gives no
+      tempSurfaceMx is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_weather.xsd tempSurfaceMx, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tempSurfaceMx in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(temp_surface_mx_attr_uom)'
+      each: ['$match:^temp_surface_mx(_attr_uom)?$']
+      where: 'not empty(temp_surface_mx)'
+      part: {object: 'opsReport/weather'}
+
+  - id: witsml.extended.ops_report_personnel_total_time_unit_stated
+    title: The time worked of every personnel record of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      totalTime, the time worked of a personnel record of an operations report, is a
+      measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every personnel record of an operations report that gives
+      totalTime gives its uom with it; a finding says how many give it without one, or
+      that none gives one. A document that gives no totalTime is not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_personnel.xsd totalTime, a measure
+      whose uom attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of totalTime in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(total_time_attr_uom)'
+      each: ['$match:^total_time(_attr_uom)?$']
+      where: 'not empty(total_time)'
+      part: {object: 'opsReport/personnel'}
+
+  - id: witsml.extended.fluids_report_fluid_md_unit_stated
+    title: The measured depth of every fluid record of a fluids report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      md, the measured depth of a fluid record of a fluids report, is a measure, and the
+      schema requires its uom attribute: a value without its unit cannot be read. Every
+      fluid record of a fluids report that gives md gives its uom with it; a finding
+      says how many give it without one, or that none gives one. A document that gives
+      no md is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd md, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of md in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_attr_uom)'
+      each: ['$match:^md(_attr_uom)?$']
+      where: 'not empty(md)'
+      part: {object: 'fluidsReport/fluid'}
+
+  - id: witsml.extended.fluids_report_fluid_tvd_unit_stated
+    title: The true vertical depth of every fluid record of a fluids report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvd, the true vertical depth of a fluid record of a fluids report, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every fluid record of a fluids report that gives tvd gives its uom with it;
+      a finding says how many give it without one, or that none gives one. A document
+      that gives no tvd is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd tvd, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvd in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_attr_uom)'
+      each: ['$match:^tvd(_attr_uom)?$']
+      where: 'not empty(tvd)'
+      part: {object: 'fluidsReport/fluid'}
+
+  - id: witsml.extended.drill_report_fluid_md_unit_stated
+    title: The measured depth of every fluid record of a drilling report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      md, the measured depth of a fluid record of a drilling report, is a measure, and
+      the schema requires its uom attribute: a value without its unit cannot be read.
+      Every fluid record of a drilling report that gives md gives its uom with it; a
+      finding says how many give it without one, or that none gives one. A document that
+      gives no md is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd md, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of md in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_attr_uom)'
+      each: ['$match:^md(_attr_uom)?$']
+      where: 'not empty(md)'
+      part: {object: 'drillReport/fluid'}
+
+  - id: witsml.extended.drill_report_fluid_tvd_unit_stated
+    title: The true vertical depth of every fluid record of a drilling report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvd, the true vertical depth of a fluid record of a drilling report, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every fluid record of a drilling report that gives tvd gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no tvd is not judged. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd tvd, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvd in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_attr_uom)'
+      each: ['$match:^tvd(_attr_uom)?$']
+      where: 'not empty(tvd)'
+      part: {object: 'drillReport/fluid'}
+
+  - id: witsml.extended.ops_report_fluid_md_unit_stated
+    title: The measured depth of every fluid record of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      md, the measured depth of a fluid record of an operations report, is a measure,
+      and the schema requires its uom attribute: a value without its unit cannot be
+      read. Every fluid record of an operations report that gives md gives its uom with
+      it; a finding says how many give it without one, or that none gives one. A
+      document that gives no md is not judged. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd md, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of md in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(md_attr_uom)'
+      each: ['$match:^md(_attr_uom)?$']
+      where: 'not empty(md)'
+      part: {object: 'opsReport/fluid'}
+
+  - id: witsml.extended.ops_report_fluid_tvd_unit_stated
+    title: The true vertical depth of every fluid record of an operations report states its unit of measure
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      tvd, the true vertical depth of a fluid record of an operations report, is a
+      measure, and the schema requires its uom attribute: a value without its unit
+      cannot be read. Every fluid record of an operations report that gives tvd gives
+      its uom with it; a finding says how many give it without one, or that none gives
+      one. A document that gives no tvd is not judged. Affirmed against the WITSML
+      1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0
+      has it, so a document of either version is judged, and one of another version is
+      not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_fluid.xsd tvd, a measure whose uom
+      attribute is use="required" (typ_dataTypes.xsd abstractMeasure,
+      typ_quantityClass.xsd); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the unit of tvd in its uom attribute.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.$each.count = $stat.rows and hasColumn(tvd_attr_uom)'
+      each: ['$match:^tvd(_attr_uom)?$']
+      where: 'not empty(tvd)'
+      part: {object: 'opsReport/fluid'}

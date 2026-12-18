@@ -47,3 +47,145 @@ rules:
       that: "matches(trim(index_text), 'T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)?([Zz]|[+-][0-9]{2}(:?[0-9]{2})?)$')"
       where: 'index_type = "date time" and not empty(index_text)'
       part: {log_data: 'true', long_form: 'true'}
+
+  - id: witsml.extended.drill_report_log_after_spud
+    title: Every log a drilling report records is completed after the well was spudded
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A log a drilling report records was completed (logInfo dTim) no earlier than the
+      spud the same report gives for its well (wellboreInfo dTimSpud): a hole is logged
+      once it is drilled. A report that gives no spud is not judged. Each date and time
+      is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset from
+      UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_drillReport.xsd wellboreInfo
+      (cs_drillReportWellboreInfo.xsd dTimSpud) and logInfo (cs_drillReportLogInfo.xsd
+      dTim, "The date and time that the log was completed"); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the log's date and the spud date of the report.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(drill_report_wellbore_info_d_tim_spud, "T24:00:00", "T00:00:00")), date(replace(d_tim, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim, "T24:00:00"), 1, 0) - iif(contains(drill_report_wellbore_info_d_tim_spud, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(drill_report_wellbore_info_d_tim_spud, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'drillReport/logInfo'}
+
+  - id: witsml.extended.time_log_start_stated
+    title: Every log indexed by date and time states the start of its index
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A log indexed by date and time (indexType date time) gives the date and time its
+      data starts (startDateTimeIndex): the schema asks of every log either the quantity
+      or the date and time set of its index range, and a log indexed by date and time
+      has only the latter. Logs indexed otherwise are not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_log.xsd indexType (LogIndexType "date
+      time") and startDateTimeIndex ("Either a quantity index set (start and end) or a
+      date time index set must be given"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the start date and time of the log's index in startDateTimeIndex.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(start_date_time_index) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(index_type|start_date_time_index)$']
+      where: 'index_type = "date time"'
+      part: {object: 'log'}
+
+  - id: witsml.extended.time_log_end_stated
+    title: Every log indexed by date and time states the end of its index
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A log indexed by date and time (indexType date time) gives the date and time its
+      data ends (endDateTimeIndex): the schema asks of every log either the quantity or
+      the date and time set of its index range, and a log indexed by date and time has
+      only the latter. Logs indexed otherwise are not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_log.xsd indexType (LogIndexType "date
+      time") and endDateTimeIndex ("Either a quantity index set (start and end) or a
+      date time index set must be given"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the end date and time of the log's index in endDateTimeIndex.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(end_date_time_index) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(index_type|end_date_time_index)$']
+      where: 'index_type = "date time"'
+      part: {object: 'log'}
+
+  - id: witsml.extended.time_log_range_in_index_order
+    title: Every time log's start and end follow the direction of its index
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A log that gives both its startDateTimeIndex and its endDateTimeIndex has them in
+      the order of its index: the start no later than the end for a log whose direction
+      is increasing or not given (increasing is the standard's default), and no earlier
+      for one whose direction is decreasing. A log of direction unknown is not judged.
+      This rule judges documents that give a direction for a log;
+      time_log_range_increasing judges those that give none. Each date and time is read
+      as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset from UTC,
+      24:00:00 for the end of a day included; a value written otherwise is not judged
+      here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_log.xsd direction (LogIndexDirection:
+      "The default direction is Increasing"), startDateTimeIndex and endDateTimeIndex
+      ("When the log header defines the direction as Decreasing, the startIndex is the
+      starting (maximum) index value"); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the start and end of the log's index and its direction.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'hasColumn(direction)'
+    check:
+      kind: row_assert
+      that: '(direction = "decreasing" and daysBetween(date(replace(end_date_time_index, "T24:00:00", "T00:00:00")), date(replace(start_date_time_index, "T24:00:00", "T00:00:00"))) + iif(contains(start_date_time_index, "T24:00:00"), 1, 0) - iif(contains(end_date_time_index, "T24:00:00"), 1, 0) >= 0) or (direction != "decreasing" and daysBetween(date(replace(start_date_time_index, "T24:00:00", "T00:00:00")), date(replace(end_date_time_index, "T24:00:00", "T00:00:00"))) + iif(contains(end_date_time_index, "T24:00:00"), 1, 0) - iif(contains(start_date_time_index, "T24:00:00"), 1, 0) >= 0)'
+      empty_values: 'judge'
+      where: 'matches(start_date_time_index, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(end_date_time_index, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and direction != "unknown"'
+      part: {object: 'log'}
+
+  - id: witsml.extended.time_log_range_increasing
+    title: Every time log that states no direction starts before it ends
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      In a document whose logs give no direction, every log that gives both its
+      startDateTimeIndex and its endDateTimeIndex starts no later than it ends:
+      increasing is the direction the standard gives a log that states none. Documents
+      that give a direction are time_log_range_in_index_order's to judge. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_log.xsd direction ("The default
+      direction is Increasing"), startDateTimeIndex and endDateTimeIndex; inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the start and end of the log's index.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(direction)'
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(start_date_time_index, "T24:00:00", "T00:00:00")), date(replace(end_date_time_index, "T24:00:00", "T00:00:00"))) + iif(contains(end_date_time_index, "T24:00:00"), 1, 0) - iif(contains(start_date_time_index, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(start_date_time_index, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(end_date_time_index, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'log'}

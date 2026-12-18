@@ -109,7 +109,9 @@ rules:
     description: >
       A log is indexed by depth or by time, so a first curve that declares a
       unit QC knows declares a unit of length or of time. An index with no
-      unit is las.curve.index_unit's to report, and a unit QC does not know
+      unit in a LAS 1.2 or 2.0 file is las.curve.index_unit's to report (LAS
+      3.0 asks a curve for a unit only where its data has one), and a unit
+      QC does not know
       (a clock format such as HHMMSS) is not judged. A log indexed by an
       index number (an INDEX curve), whose unit LAS 2.0 leaves free, is not
       judged.
@@ -232,8 +234,9 @@ rules:
       when they are written as a number, since LAS 2.0 has the units of
       STRT, STOP, STEP and the index channel match: an interval without a
       unit could be metres, feet or seconds. An index curve that declares no
-      unit (a count of samples, or a unit left out) is
-      las.curve.index_unit's to report, and an interval written as a date
+      unit (a count of samples, or a unit left out) is, in a LAS 1.2 or 2.0
+      file, las.curve.index_unit's to report, and an interval written as a
+      date
       and time (01-JAN-2020 00:00:00), or the declared NULL, is not judged
       here.
     reference: >

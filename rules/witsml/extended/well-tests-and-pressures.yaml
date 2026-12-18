@@ -1,0 +1,44 @@
+# Pack witsml, group Extended, subgroup Well tests and pressures. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.drill_report_well_test_not_in_future, severity: error }
+#     - { rule: witsml.extended.drill_report_well_test_not_in_future, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Well tests and pressures'
+status: active
+rules:
+  - id: witsml.extended.drill_report_well_test_not_in_future
+    title: No well test a drilling report records is completed in the future
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The date and time a well test a drilling report records was completed
+      (wellTestInfo dTim) is not after the moment the document is checked, with a day
+      allowed for clocks and zones. Each date and time is read as WITSML 1.4 writes it,
+      an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a day
+      included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillReportWellTestInfo.xsd dTim ("Date
+      and time that the well test was completed"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the date and time of the well test and its offset from UTC.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(now(), date(replace(d_tim, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim, "T24:00:00"), 1, 0) <= 1'
+      where: 'matches(d_tim, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'drillReport/wellTestInfo'}

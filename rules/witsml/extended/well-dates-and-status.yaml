@@ -1,0 +1,256 @@
+# Pack witsml, group Extended, subgroup Well dates and status. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.well_status_stated, severity: error }
+#     - { rule: witsml.extended.well_status_stated, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Well dates and status'
+status: active
+parameters:
+  earliest_date:
+    default: '1900-01-01'
+    description: >
+      The first day a date of the file may be, written YYYY-MM-DD. An earlier date is
+      most often a date format misread or a typing slip; a business that keeps older
+      records sets an earlier day.
+rules:
+  - id: witsml.extended.well_status_stated
+    title: Every well states its status
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every well of the document gives its status (statusWell, one of the POSC well
+      statuses such as drilling, active, suspended or plugged and abandoned), so the
+      stage of its life is known. The schema leaves statusWell optional (minOccurs 0),
+      so a well without it is not plainly wrong, and the rule is in development. A
+      finding counts the wells that give no status, or says that none gives one.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd statusWell (WellStatus,
+      typ_catalog.xsd), minOccurs 0; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the well's current status in statusWell.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(status_well) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|status_well)$']
+      where: 'not empty(name)'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_spud_stated_when_drilling
+    title: Every well whose status is drilling states its spud date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A well whose statusWell is drilling has been spudded, so it gives the date and
+      time of its spud (dTimSpud). The schema leaves dTimSpud optional, so its absence
+      is not plainly a defect of the document, and the rule is in development. Wells of
+      any other status are not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd statusWell (WellStatus
+      "drilling", typ_catalog.xsd) and dTimSpud ("Date and time at which well was
+      spudded"); inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the spud date and time of the drilling well in dTimSpud.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(d_tim_spud) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(status_well|d_tim_spud)$']
+      where: 'status_well = "drilling"'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_license_not_in_future
+    title: No well's license date is in the future
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The date and time a well's license was issued (dTimLicense) is not after the
+      moment the document is checked, with a day allowed for clocks and zones: a license
+      is issued before it is reported. Each date and time is read as WITSML 1.4 writes
+      it, an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a
+      day included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimLicense ("Date and time
+      license was issued", timestamp); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the license date and time, and its offset from UTC.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(now(), date(replace(d_tim_license, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_license, "T24:00:00"), 1, 0) <= 1'
+      where: 'matches(d_tim_license, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_license_not_before_earliest_date
+    title: No well's license date is before the earliest date
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The date a well's license was issued (dTimLicense) is not before earliest_date
+      (1900-01-01 unless a run sets it): an earlier date is most often a date misread or
+      a typing slip. Each date and time is read as WITSML 1.4 writes it, an xsd:dateTime
+      with its mandatory offset from UTC, 24:00:00 for the end of a day included; a
+      value written otherwise is not judged here. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimLicense (timestamp);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the license date.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date($param.earliest_date), date(replace(d_tim_license, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_license, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_license, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_license_before_spud
+    title: Every well is licensed before it is spudded
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      A well that gives both was licensed (dTimLicense) no later than it was spudded
+      (dTimSpud): drilling starts under a license. A well re-entered under a new license
+      keeps the spud of its first drilling, so the rule is in development. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimLicense and dTimSpud
+      (timestamp); inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the license and spud dates of the well.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_license, "T24:00:00", "T00:00:00")), date(replace(d_tim_spud, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_spud, "T24:00:00"), 1, 0) - iif(contains(d_tim_license, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_license, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_spud, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_spud_before_abandonment
+    title: Every well is spudded before it is plugged and abandoned
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A well that gives both was spudded (dTimSpud) no later than it was plugged and
+      abandoned (dTimPa): a well is plugged once it has been drilled. Each date and time
+      is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset from
+      UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimSpud ("Date and time at
+      which well was spudded") and dTimPa ("Date and time at which well was plugged and
+      abandoned"); inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the spud and the plug and abandonment dates of the well.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_spud, "T24:00:00", "T00:00:00")), date(replace(d_tim_pa, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_pa, "T24:00:00"), 1, 0) - iif(contains(d_tim_spud, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_spud, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_pa, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_spud_stated_when_abandoned
+    title: Every plugged and abandoned well states its spud date
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A well that gives the date it was plugged and abandoned (dTimPa) was drilled, so
+      it gives the date and time of its spud (dTimSpud) too. The schema leaves dTimSpud
+      optional, so the rule is in development. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimPa and dTimSpud, both
+      minOccurs 0; inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the spud date and time of the abandoned well in dTimSpud.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(d_tim_spud) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(d_tim_pa|d_tim_spud)$']
+      where: 'not empty(d_tim_pa)'
+      part: {object: 'well'}
+
+  - id: witsml.extended.well_license_stated_when_spudded
+    title: Every spudded well states its license number
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A well that gives its spud date (dTimSpud) was drilled under a license, so it
+      gives the license number (numLicense) too. The schema leaves numLicense optional,
+      and some countries license a well by no number of its own, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd dTimSpud and numLicense
+      ("License number of the well"), both minOccurs 0; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the well's license number in numLicense.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(num_license) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(d_tim_spud|num_license)$']
+      where: 'not empty(d_tim_spud)'
+      part: {object: 'well'}
+
+  - id: witsml.extended.rig_operations_start_before_end
+    title: Every rig's operations start before they end
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A rig that gives both started its operations (dTimStartOp) no later than it ended
+      them (dTimEndOp, which the schema leaves empty for a rig still at work). Each date
+      and time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory
+      offset from UTC, 24:00:00 for the end of a day included; a value written otherwise
+      is not judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_rig.xsd dTimStartOp ("Date and time
+      rig operations started") and dTimEndOp ("Date and time rig operations ended (May
+      be NULL for active rig)"); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the start and end dates of the rig's operations.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_start_op, "T24:00:00", "T00:00:00")), date(replace(d_tim_end_op, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_end_op, "T24:00:00"), 1, 0) - iif(contains(d_tim_start_op, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_start_op, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_end_op, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig'}

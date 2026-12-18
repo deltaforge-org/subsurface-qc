@@ -1,11 +1,11 @@
 # Pack las, subgroup ~Parameter section. The pack's title and description are in 1-version.yaml.
 #
 # The elevations of a well agree with one another, and its lengths are ones a
-# well can have. They are inspired by the data-quality rules of industry
-# standards such as PPDM. EGL, EKB and EDF are the mnemonics LAS files commonly
-# write for the ground level, kelly bushing and drill floor elevations; the
-# CWLS LAS standard does not define them, so the rules apply to the files that
-# write them. EREF and DREF are LAS 3.0's own.
+# well can have. EKB and EGL are the mnemonics the CWLS LAS 1.2 and 2.0
+# examples give for the kelly bushing and ground level elevations; EDF, the
+# drill floor elevation, is a mnemonic LAS files commonly write that the
+# standard does not define, so the rule on it applies to the files that
+# write it. DREF and EREF are LAS 3.0's own.
 pack: las
 formats: [las]
 group: 'LAS'
@@ -18,14 +18,19 @@ rules:
     dimension: validity
     status: development
     description: >
-      Every parameter section field with a unit of length (a total depth, an
-      elevation, a casing depth), converted to metres from the unit it
-      declares, is at most max_length (15,240 m, 50,000 ft). A field in
-      another unit, or none, is not judged; a value equal to the declared
-      NULL is no value.
+      Every parameter section field that declares a unit of length (a total
+      depth, an elevation, a casing depth) is a number of at most max_length
+      (15,240 m) once taken to metres from its unit. A field in another unit,
+      or none, is not judged; a value equal to the declared NULL is no value.
+      Kept in development because it judges every field with a unit of
+      length: a grid easting or northing a file writes in this section
+      rightly exceeds 15,240 m, and a value that is not a number (a word, or
+      the two values of a LAS 3.0 array parameter such as NMAT_Depth
+      500,1500) fails as out of range.
     reference: >
-      CWLS LAS 2.0 (2017 update) section 5.6 and CWLS LAS 3.0 File Structure,
-      ~Parameter section, a value with its unit; inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 2.0 (update February 2017) section 5.6 and CWLS LAS 3.0 File
+      Structure (June 2000), ~Parameter section, a value with its unit;
+      inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check that each length is written in the unit the field declares.
     check:
       kind: header_field_range
@@ -39,15 +44,21 @@ rules:
     severity: warning
     category: header
     dimension: consistency
-    status: development
     description: >
-      EGL is less than EKB, each in the unit it declares. A ground level
-      above the kelly bushing is most often the two swapped, or an offshore
-      water depth written as a positive elevation. A file that writes only one
-      of them, or the declared NULL for either, is not judged.
+      EGL is less than EKB, each taken to metres from the unit it declares.
+      The kelly bushing stands on the rig floor above the ground, so a ground
+      level at or above it is most often the two swapped, a height above the
+      ground written as the kelly bushing elevation, an offshore water depth
+      written as a positive elevation, or zeros written where the elevations
+      were not known (write the declared NULL instead). A file that writes
+      only one of them, the declared NULL or no number for either, or a unit
+      for one and none for the other, is not judged; two written without a
+      unit are compared as written.
     reference: >
-      CWLS LAS 2.0 (2017 update) section 5.6, ~Parameter section, EKB and EGL
-      as its examples write them; inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 1.2 (1990) appendix part 4 (IV) and LAS 2.0 (update February
+      2017) section 5.6, the ~Parameter examples (EKB Elevation Kelly
+      Bushing 566.97 M, EGL Elevation Ground Level 563.68 M); inspired by the
+      data-quality rules of industry standards such as PPDM
     remediation: Check EGL and EKB; an offshore seabed is written as a negative elevation.
     check:
       kind: header_fields_compare
@@ -61,14 +72,19 @@ rules:
     severity: warning
     category: header
     dimension: consistency
-    status: development
     description: >
-      EGL is less than EDF, each in the unit it declares. A file that writes
-      only one of them, or the declared NULL for either, is not judged.
+      EGL is less than EDF, each taken to metres from the unit it declares.
+      EDF, the drill (derrick) floor elevation, is a mnemonic LAS files
+      commonly write that the standard does not define; the drill floor
+      stands on the rig above the ground, as the kelly bushing does. A file
+      that writes only one of them, the declared NULL or no number for
+      either, or a unit for one and none for the other, is not judged; two
+      written without a unit are compared as written.
     reference: >
-      CWLS LAS 2.0 (2017 update) section 5.6, ~Parameter section, EGL as its
-      examples write it, with EDF, the drill floor, which stands on the rig as
-      the kelly bushing does; inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 1.2 (1990) appendix part 4 (IV) and LAS 2.0 (update February
+      2017) section 5.6, the ~Parameter examples (EGL Elevation Ground
+      Level); EDF as LAS files commonly write it; inspired by the
+      data-quality rules of industry standards such as PPDM
     remediation: Check EGL and EDF; an offshore seabed is written as a negative elevation.
     check:
       kind: header_fields_compare
@@ -82,15 +98,19 @@ rules:
     severity: warning
     category: header
     dimension: consistency
-    status: development
     description: >
-      Where DREF says the depths are measured from the kelly bushing, the
-      drill floor or the rotary table, EGL is less than EREF, the elevation of
-      that reference. A casing bowl may sit below the ground in a cellar, so a
-      file measured from one is not judged.
+      Where DREF says the depths are measured from the kelly bushing (KB),
+      the drill floor (DF) or the rotary table (RT), EGL is less than EREF,
+      the elevation of that reference, each taken to metres from the unit it
+      declares. A casing bowl (CB, the third value LAS 3.0 gives) may sit
+      below the ground in a cellar, so a file measured from one is not
+      judged, nor a file without EGL or EREF, with the declared NULL or no
+      number in either, or with a unit for one and none for the other.
     reference: >
-      CWLS LAS 3.0, ~Parameter section, DREF (Depth Reference) and EREF
-      (Elevation of Depth Reference); inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 3.0 File Structure (June 2000), ~Parameter section, DREF
+      (Depth Reference (KB,DF,CB)) and EREF (Elevation of Depth Reference);
+      EGL as in the LAS 2.0 (update February 2017) section 5.6 example;
+      inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check EGL, DREF and EREF.
     when:
       header: { name: DREF }

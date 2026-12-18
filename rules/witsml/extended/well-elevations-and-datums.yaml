@@ -1,0 +1,104 @@
+# Pack witsml, group Extended, subgroup Well elevations and datums. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.well_datum_code_listed, severity: error }
+#     - { rule: witsml.extended.well_datum_code_listed, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Well elevations and datums'
+status: active
+parameters:
+  max_water_depth:
+    default: 11000
+    description: >
+      The deepest water a well may stand in, in metres whatever unit the file writes it
+      in. The deepest point of the oceans, the Challenger Deep, lies about 10,935 m
+      below the sea surface, so a deeper value is a depth in the wrong unit or a typing
+      slip. A business that knows its waters sets less.
+rules:
+  - id: witsml.extended.well_datum_code_listed
+    title: Every well datum's code is one the standard lists
+    severity: warning
+    category: data
+    dimension: conformity
+    description: >
+      The code of every well datum (wellDatum code) is one of the codes of the
+      standard's list, written as the list writes them: CF (casing flange), CV (crown
+      valve), DF (derrick floor), GL (ground level), KB (kelly bushing), RB (rotary
+      bushing), RT (rotary table), SF (sea floor), LAT, SL, MHHW, MHW, MLLW, MLW, MTL
+      (tidal and sea levels), KO (kickoff point) or unknown. The list is an enumeration
+      of the schema, so case counts: kb is not KB. A datum without a code is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wellDatum.xsd code (ElevCodeEnum,
+      typ_catalog.xsd); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the datum's code as the standard lists it.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: value_in
+      columns: ['code']
+      in: ['CF', 'CV', 'DF', 'GL', 'KB', 'RB', 'RT', 'SF', 'LAT', 'SL', 'MHHW', 'MHW', 'MLLW', 'MLW', 'MTL', 'KO', 'unknown']
+      case_insensitive: false
+      part: {object: 'well/wellDatum'}
+
+  - id: witsml.extended.well_datum_code_stated
+    title: Every well datum states its code
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every datum a well defines (wellDatum, named by its name) says what kind of point
+      it is with its code: a kelly bushing, a ground level, a sea level. The schema
+      leaves the code optional, so the rule is in development. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wellDatum.xsd name (minOccurs 1) and
+      code (ElevCodeEnum, minOccurs 0); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the datum's code.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(code) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|code)$']
+      where: 'not empty(name)'
+      part: {object: 'well/wellDatum'}
+
+  - id: witsml.extended.well_water_depth_in_range
+    title: Every well's water depth is more than 0 and no deeper than the oceans
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The water depth a well gives (waterDepth, given for a well drilled from the water)
+      is more than 0 and, taken to metres from its uom, at most max_water_depth (11,000
+      m unless a run sets it). A value in a unit QC does not know as a length is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_well.xsd waterDepth ("Depth of water
+      (not land rigs)", lengthMeasure); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the water depth and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'water_depth > 0 and convert(water_depth, water_depth_attr_uom, "m") <= $param.max_water_depth'
+      where: 'unitDimension(water_depth_attr_uom) = "length"'
+      part: {object: 'well'}

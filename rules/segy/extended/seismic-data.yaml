@@ -32,8 +32,9 @@ rules:
       header sets the fixed length trace flag (bytes 3503-3504, from rev 1),
       which guarantees every trace that length. A file without the flag set,
       a rev 0 file among them, may vary the length of its traces, and is not
-      judged. A binary header that declares no count (0) is
-      segy.header.samples_per_trace's to report.
+      judged. A rev 1.0 binary header that declares no count (0) is
+      segy.header.samples_per_trace's to report; rev 0 only recommends the
+      count, and rev 2.1 no longer makes it mandatory.
     reference: >
       SEG-Y rev 1 (2002), section 3.4 (varying trace lengths) and binary file header bytes 3221-3222 and
       3503-3504 (fixed length trace flag), trace header bytes 115-116; SEG-Y
@@ -61,8 +62,9 @@ rules:
       whose binary header sets the fixed length trace flag (bytes 3503-3504,
       from rev 1), which guarantees every trace that interval. A file without
       the flag set, a rev 0 file among them, may vary the interval of its
-      traces, and is not judged. A binary header that declares no interval
-      (0) is segy.header.sample_interval's to report.
+      traces, and is not judged. A rev 1.0 binary header that declares no
+      interval (0) is segy.header.sample_interval's to report; rev 0 only
+      recommends the interval, and rev 2.1 no longer makes it mandatory.
     reference: >
       SEG-Y rev 1 (2002), section 3.4 (varying trace lengths) and binary file header bytes 3217-3218 and
       3503-3504 (fixed length trace flag), trace header bytes 117-118; SEG-Y

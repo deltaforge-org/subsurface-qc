@@ -1,4 +1,7 @@
-# What an RMS well file asks of its head and its samples.
+# What an RMS well file asks of its head and its samples. No public
+# specification of the format exists; these rules rest on the public
+# reference implementation, equinor/xtgeo
+# (src/xtgeo/io/_welldata/_fformats/_rms_ascii.py).
 pack: rmswell
 group: 'RMS well'
 version: '1'
@@ -7,7 +10,6 @@ description: >
   The format version, a well head that names the well and places it, and
   samples that read to their end.
 formats: [rmswell]
-status: development
 subgroup: 'Well'
 rules:
   - id: rmswell.structure.version
@@ -15,7 +17,17 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    reference: RMS well format, line 1
+    status: development
+    description: >
+      The first line of the file, the format version, is 1.0, the version
+      xtgeo writes. Kept in development: no specification lists the
+      versions of the format, and xtgeo reads past the first two lines
+      without looking at them, so another version is not known to be wrong.
+    reference: >
+      RMS well format, line 1, as equinor/xtgeo writes it (_rms_ascii.py
+      writes 1.0) and reads it (the first two lines, version and description,
+      skipped); no public specification exists
+    remediation: Check the version the file is written in.
     check: { kind: version_in, versions: ['1.0'] }
 
   - id: rmswell.header.well
@@ -23,7 +35,16 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    reference: RMS well format, line 3 (well name, X, Y and an optional RKB)
+    description: >
+      The third line, the well head, gives the well's name and its X and Y,
+      each with a value (an RKB may follow). xtgeo refuses a head of fewer
+      than three fields.
+    reference: >
+      RMS well format, line 3 (well name, X, Y and an optional RKB), as
+      equinor/xtgeo reads it (_rms_ascii.py, _read_rms_ascii_header: "Invalid
+      well header format" for fewer than 3 fields); no public specification
+      exists
+    remediation: Write the well's name, X and Y on the third line.
     check:
       kind: header_field_present
       non_empty: true
@@ -38,5 +59,9 @@ rules:
     category: data
     dimension: integrity
     description: Every sample line has X, Y, Z and a value for every log the head defines.
-    reference: RMS well format, sample lines
+    reference: >
+      RMS well format, sample lines after the log definitions, as
+      equinor/xtgeo reads them (_rms_ascii.py); no public specification
+      exists
+    remediation: Deliver the well file again whole, or repair the line the finding names.
     check: { kind: data_readable }

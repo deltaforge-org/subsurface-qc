@@ -9,7 +9,15 @@ rules:
     severity: warning
     category: file
     dimension: uniqueness
-    description: Only files of the same size are read to compare them.
+    description: >
+      No two LAS files of the delivery hold the same bytes, compared by their
+      SHA-256; only files of the same size are read to compare them. Two
+      such files, whatever their names, are one log delivered twice, and
+      loading both counts its data twice.
+    reference: >
+      A fact of the delivery, not a requirement of the LAS standard: the
+      files are byte for byte the same
+    remediation: Keep one of the files.
     check: { kind: unique_in_folder, by: content }
 
   - id: las.file.line_end
@@ -17,5 +25,14 @@ rules:
     severity: info
     category: file
     dimension: integrity
-    description: A file whose last line has no line end may have been cut short.
+    status: development
+    description: >
+      The file's last byte is a line end. A file whose last line has no line
+      end may have been cut short. Kept in development: LAS 2.0 asks for each
+      line to end with CR LF except the last, so a whole file may end without
+      one.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 3.0 ("Line termination will
+      consist of ASCII 13 ASCII 10 (CR LF) except for the last line")
+    remediation: Check that the file is whole; end its last line with a line end.
     check: { kind: ends_with_line_end }

@@ -14,5 +14,16 @@ rules:
     severity: error
     category: structure
     dimension: conformity
-    reference: API RP66 V1, storage unit label
+    description: >
+      The file says which edition of RP66 it is written in: the DLIS Version
+      of its storage unit label (V1.00, bytes 5 to 9), or, where the file has
+      no label, the format version of its visible records (FF 01 for V1).
+      Since the reader decides V1 or V2 from one or the other whenever it can
+      read the file, a file it reads passes; a file without its storage unit
+      label is not reported here.
+    reference: >
+      API RP66 V1 (POSC edition) section 2.3.2 (Storage Unit Label, DLIS
+      Version, "a Storage Unit must have exactly one Storage Unit Label") and
+      section 2.3.6.2 (Format Version, FF hex then the major version)
+    remediation: Write the storage unit label, with the DLIS version, at the start of the file.
     check: { kind: version_declared }

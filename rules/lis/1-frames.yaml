@@ -12,7 +12,6 @@ title: LIS-79 well logs
 description: >
   The frames of the data format specification a file reads by default.
 formats: [lis]
-status: development
 subgroup: 'Frames'
 rules:
   - id: lis.frames.readable
@@ -20,7 +19,16 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    reference: LIS-79, data records and the data format specification record
+    description: >
+      The frames of the data format specification the reader reads by
+      default read from the first data record to the last, each frame of the
+      size its datum specification blocks give.
+    reference: >
+      LIS-79 Description Reference Manual (Schlumberger, 1986) section 2.2.2
+      (a logical file opens with its file header record and closes with its
+      file trailer record) and section 4.1.6 (Data Format Specification
+      record: entry blocks and datum specification blocks)
+    remediation: Deliver the file again whole, or repair the record the finding names.
     check: { kind: data_readable }
 
   - id: lis.frames.depth_in_order
@@ -29,10 +37,20 @@ rules:
     category: data
     dimension: consistency
     description: >
-      The direction flag of the data format specification says whether a log
-      was recorded going down or coming up; either way the depth does not turn
-      back.
-    reference: LIS-79 data format specification record, up/down flag (1 up, 255 down)
+      Where the UP/DOWN flag of the data format specification says the log
+      was recorded going up or going down (1 or 255, or no flag, which means
+      up), the depth curve, DEPT, rises frame after frame or falls frame
+      after frame and never repeats: the frame spacing is the depth
+      difference between frames. A log recorded standing still (flag 0,
+      neither) is not judged, nor a file without a DEPT curve.
+    reference: >
+      LIS-79 Description Reference Manual (Schlumberger, 1986) section 4.1.6,
+      Data Format Specification record, entry block type 4 (UP/DOWN flag: 1
+      up, 255 down, 0 neither; up by default) and type 8 (frame spacing, the
+      depth difference between frames); DEPT, the depth curve, by the
+      logging industry's convention
+    remediation: Check the depth of each frame and the UP/DOWN flag.
+    when: '$header.`Data Format Specification`.`UP/DOWN FLAG` != 0'
     check: { kind: monotonic, column: dept, direction: either, strict: true }
 
   - id: lis.frames.units_declared
@@ -40,7 +58,6 @@ rules:
     severity: warning
     category: data
     dimension: completeness
-    status: active
     description: >
       A curve whose mnemonic QC's mnemonic vocabulary knows as a physical
       quantity (a depth, a resistivity, a density, a slowness, a gamma ray, a
@@ -56,9 +73,11 @@ rules:
       count, a code), are not judged, since LIS-79 does not say a blank units
       field is wrong for them.
     reference: >
-      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
-      Block, Units (4 characters, comment 3(d): the units of measurement for
-      the datum); the curve mnemonics are the logging industry's
+      LIS-79 Description Reference Manual (Schlumberger, 1986) section 4.1.6,
+      Data Format Specification record: Datum Specification Block, Units (4
+      characters, comment 3(d): the units of measurement for the datum); the
+      curve mnemonics are the logging industry's
+    remediation: Write the unit of the curve in the units field of its datum specification block.
     check:
       kind: column_unit_declared
       columns:

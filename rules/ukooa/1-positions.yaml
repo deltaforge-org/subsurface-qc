@@ -9,7 +9,6 @@ description: >
   The fields every position record carries, within the ranges the formats
   define.
 formats: [ukooa]
-status: development
 subgroup: 'Positions'
 rules:
   - id: ukooa.positions.line_named
@@ -17,7 +16,6 @@ rules:
     severity: error
     category: data
     dimension: completeness
-    status: active
     description: >
       Every position record names the seismic line it is on, which with the
       point is how navigation is joined to the traces of the line. Each
@@ -32,6 +30,7 @@ rules:
       (columns 2 to 17); SEG P1 (1983) line name, columns 2 to 17; IOGP P1/11
       (report 483-1, version 1.1) P1, S1 and R1 records field 3 (acquisition
       line name), N1,0 field 5, and M1 field 3 (perimeter number)
+    remediation: Write the name of the line of every position record.
     check:
       kind: null_fraction
       columns: [line_name]
@@ -43,15 +42,42 @@ rules:
     severity: warning
     category: data
     dimension: completeness
-    reference: UKOOA P1/90 position record, point number
-    check: { kind: null_fraction, columns: [point_number], max: 0 }
+    description: >
+      Every position record gives its point, as written (a shot point,
+      receiver point or midpoint; it may hold a letter or a fraction, as
+      101A or 2075.5, which the formats allow). Of a P1/11 preplot line, a
+      row without a position (the line record N1,0, which names the line and
+      its first and last points) and the centre of an arc segment record
+      (N1,3), which has coordinates but is no point of the line, are not
+      judged.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 7 (point number,
+      columns 20-25, A6); UKOOA P1/84 point records item 3 (columns 18-25,
+      2A4); IOGP P1/11 (report 483-1, version 1.1) section 10.1, P1/S1
+      record field 5 (acquisition point number), and the N1,0 and N1,3
+      preplot records (N1,3 fields 22-24, the centre point, with no point
+      number)
+    remediation: Write the point of every position record.
+    check:
+      kind: null_fraction
+      columns: [point_name]
+      max: 0
+      where: 'record_type != "N1" or (segment_point != "centre" and (not empty(latitude) or not empty(easting)))'
 
   - id: ukooa.positions.latitude
     title: Every latitude is from -90 to 90 degrees
     severity: error
     category: data
     dimension: validity
-    reference: UKOOA P1/90 position record, latitude (degrees, minutes, seconds and N or S)
+    description: >
+      Every latitude, read into decimal degrees from the degrees, minutes,
+      seconds and hemisphere (or grads) the record writes, is from -90 to
+      90: no point on the earth lies outside.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 8 (latitude,
+      d.m.s. N/S or grads N/S); UKOOA P1/84 point records item 4; IOGP P1/11
+      section 10.1, P1/S1 record CRS coordinates of a geographic CRS
+    remediation: Check the latitude of the position, its hemisphere and its unit.
     check: { kind: value_range, columns: [latitude], min: -90, max: 90 }
 
   - id: ukooa.positions.longitude
@@ -59,7 +85,15 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: UKOOA P1/90 position record, longitude (degrees, minutes, seconds and E or W)
+    description: >
+      Every longitude, read into decimal degrees from the degrees, minutes,
+      seconds and hemisphere (or grads) the record writes, is from -180 to
+      180: no point on the earth lies outside.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 9 (longitude,
+      d.m.s. E/W or grads E/W); UKOOA P1/84 point records item 5; IOGP P1/11
+      section 10.1, P1/S1 record CRS coordinates of a geographic CRS
+    remediation: Check the longitude of the position, its hemisphere and its unit.
     check: { kind: value_range, columns: [longitude], min: -180, max: 180 }
 
   - id: ukooa.positions.day_of_year
@@ -67,7 +101,15 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: UKOOA P1/90 position record, day of year
+    description: >
+      The Julian day of the year of every position record that gives one is
+      from 1 to 366. A record without a day is passed over.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 13 (Julian day of
+      year, columns 71-73); UKOOA P1/84 point records item 9 (day of year,
+      columns 71-73); IOGP P1/11 section 10.1, P1/S1 record field 8 (time,
+      with its day of year, as HC,1,2,0 defines it)
+    remediation: Write the day of the year the position was recorded.
     check: { kind: value_range, columns: [day_of_year], min: 1, max: 366 }
 
   - id: ukooa.positions.time_of_day
@@ -75,8 +117,16 @@ rules:
     severity: error
     category: data
     dimension: validity
-    description: Hours 00 to 23, minutes 00 to 59 and seconds 00 to 60, with a fraction of a second where one is given.
-    reference: UKOOA P1/90 position record, time of day; IOGP P1/11 position record field 8
+    description: >
+      The time of every position record that gives one, as hhmmss: hours 00
+      to 23, minutes 00 to 59 and seconds 00 to 60, with a fraction of a
+      second where one is given. P1/11 writes hh:mm:ss.s, which the reader
+      brings to the same form. A record without a time is passed over.
+    reference: >
+      UKOOA P1/90 (28 June 1990) type 1 data records item 14 (time h.m.s.,
+      columns 74-79); UKOOA P1/84 point records item 10 (time hhmmss); IOGP
+      P1/11 section 10.1, P1/S1 record field 8 (time)
+    remediation: Write the time the position was recorded as hhmmss.
     check:
       kind: value_matches
       columns: [time_of_day]

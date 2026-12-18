@@ -1,0 +1,76 @@
+# Pack witsml, group Extended, subgroup Formation tops and zones. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.mud_log_interval_top_above_bottom, severity: error }
+#     - { rule: witsml.extended.mud_log_interval_top_above_bottom, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Formation tops and zones'
+status: active
+rules:
+  - id: witsml.extended.mud_log_interval_top_above_bottom
+    title: The top of every geology interval of a mud log is not below its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdTop of every geology interval of a mud log is not deeper than its mdBottom:
+      a top is above, or at, the bottom of its own interval. Both are taken to metres
+      from their own uom, so one written in feet and the other in metres are compared
+      rightly. The schema writes a point interval with mdTop equal to mdBottom, which
+      passes. Both are measured from the same datum, the document's default, so a
+      document that names a datum for either (a datum attribute) is not judged, and
+      neither is a geology interval of a mud log that lacks one of them or writes a unit
+      QC does not know as a length. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd mdTop and mdBottom;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the mdTop and mdBottom of the geology interval of a mud log, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_top_attr_datum) and not hasColumn(md_bottom_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_top, md_top_attr_uom, "m") <= convert(md_bottom, md_bottom_attr_uom, "m")'
+      where: 'unitDimension(md_top_attr_uom) = "length" and unitDimension(md_bottom_attr_uom) = "length"'
+      part: {object: 'mudLog/geologyInterval'}
+
+  - id: witsml.extended.mud_log_interval_tvd_top_above_base
+    title: The true vertical top of every geology interval of a mud log is not below its base
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      The tvdTop of every geology interval of a mud log is not deeper than its tvdBase:
+      a top is above, or at, the bottom of its own interval. Both are taken to metres
+      from their own uom, so one written in feet and the other in metres are compared
+      rightly. An interval drilled while the hole climbs, as in some horizontal wells,
+      has its base shallower than its top, so the rule is in development. Both are
+      measured from the same datum, the document's default, so a document that names a
+      datum for either (a datum attribute) is not judged, and neither is a geology
+      interval of a mud log that lacks one of them or writes a unit QC does not know as
+      a length. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_geologyInterval.xsd tvdTop and tvdBase;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the tvdTop and tvdBase of the geology interval of a mud log, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(tvd_top_attr_datum) and not hasColumn(tvd_base_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(tvd_top, tvd_top_attr_uom, "m") <= convert(tvd_base, tvd_base_attr_uom, "m")'
+      where: 'unitDimension(tvd_top_attr_uom) = "length" and unitDimension(tvd_base_attr_uom) = "length"'
+      part: {object: 'mudLog/geologyInterval'}

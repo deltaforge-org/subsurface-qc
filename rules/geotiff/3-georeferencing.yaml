@@ -6,15 +6,20 @@ pack: geotiff
 formats: [geotiff]
 group: 'GeoTIFF'
 subgroup: 'Georeferencing'
-status: development
 rules:
   - id: geotiff.georeferencing.key_directory
     title: The file holds a GeoKeyDirectory tag
     severity: error
     category: header
     dimension: completeness
-    description: Without it the file is a TIFF, not a GeoTIFF.
-    reference: OGC GeoTIFF 1.1, requirement /req/DataGeoTags, GeoKeyDirectoryTag (34735)
+    description: >
+      The file holds the GeoKeyDirectoryTag (34735), mandatory in a
+      GeoTIFF. Without it the file is a TIFF, not a GeoTIFF: its pixels have
+      no coordinate reference system.
+    reference: >
+      OGC GeoTIFF 1.1 (OGC 19-008r4) Requirement 1.2,
+      /req/DataGeoTags (34735 GeoKeyDirectoryTag, mandatory)
+    remediation: Deliver the raster as a GeoTIFF, with its GeoKeyDirectoryTag.
     check:
       kind: row_count
       min: 1
@@ -26,8 +31,15 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    description: A ModelTiepointTag or a ModelTransformationTag.
-    reference: OGC GeoTIFF 1.1, requirement /req/DataGeoTags, ModelTiepointTag (33922) and ModelTransformationTag (34264)
+    description: >
+      The file holds a ModelTiepointTag (33922) or a ModelTransformationTag
+      (34264), one of which a GeoTIFF must include to place its raster in
+      model space.
+    reference: >
+      OGC GeoTIFF 1.1 (OGC 19-008r4) Requirement 1.2, /req/DataGeoTags ("One
+      of ModelTiepointTag or ModelTransformationTag SHALL be included in an
+      Image File Directory")
+    remediation: Write a ModelTiepointTag, with a ModelPixelScaleTag, or a ModelTransformationTag.
     check:
       kind: row_count
       min: 1

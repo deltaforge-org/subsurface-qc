@@ -9,8 +9,23 @@ rules:
     category: data
     dimension: completeness
     description: >
-      The part of the file its format reads by default has at least one row.
-      A file that states how many rows it holds (a SEG-Y file its traces) is
-      not read to count them.
+      The part of the file its format reads by default has at least one row:
+      the log of a LAS file, the traces of a SEG-Y file, the positions of a
+      P1 file, the nodes of a P6/11 bin grid. A file that states how many
+      rows it holds (a SEG-Y file its traces) is not read to count them.
+      Formats whose standard lets a sound file hold no data are not judged:
+      a DLIS logical file needs only its file header and origin (RP66 V1
+      section 5.2.1), a LIS logical file its file header and trailer (LIS-79
+      section 2.2.2), a shapefile may have no records (ESRI 1998, main file
+      header), and a GRDECL include file may hold fault or other record
+      keywords and no cells.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 3.0 (~A is a required
+      section) and section 5.4 (STRT and STOP are the first and last index of
+      the ~A section); IOGP P1/11, P2/11 and P6/11 section 2.1 ("Files
+      without mandatory header and data records are considered invalid");
+      SEG-Y rev 2.1 (October 2023) section 3.2 (the data trace records follow
+      the file headers)
     remediation: Deliver the file with its data, or say why it has none.
+    when: "$file.format not in ['dlis', 'lis', 'shapefile', 'grdecl']"
     check: { kind: row_count, min: 1 }

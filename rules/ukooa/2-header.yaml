@@ -3,14 +3,12 @@
 # UKOOA P1/90 makes header record types 0100 to 0800 and 1200 to 2000
 # mandatory for every survey, "even if a N/A entry is required" (P1/90, 28 June
 # 1990, header records). The client (H0300) and the geophysical contractor
-# (H0400) are two of them; these rules are also inspired by the data-quality
-# rules of industry standards such as PPDM. The header is read through the
-# reader's records view, a row for each record that is not a position, its
-# record type in `record` and the details (columns 33 to 80) in `value`.
+# (H0400) are two of them. The header is read through the reader's records
+# view, a row for each record that is not a position, its record type in
+# `record` and the details (columns 33 to 80) in `value`.
 pack: ukooa
 formats: [ukooa]
 group: 'P1 navigation'
-status: development
 subgroup: 'Header'
 rules:
   - id: ukooa.header.present
@@ -20,25 +18,33 @@ rules:
     dimension: completeness
     versions: [p190]
     description: >
-      A P1/90 file with no records besides its positions has no header to say
-      what survey, datum and projection the positions are of.
+      A P1/90 file holds header records besides its positions. A file with
+      none has no header to say what survey, datum and projection the
+      positions are of.
     reference: >
-      UKOOA P1/90 (1990), header record types 0100 to 0800 and 1200 to 2000
-      are mandatory for all surveys
+      UKOOA P1/90 (28 June 1990), header record specification (record types
+      0100 to 0800 and 1200 to 2000 are mandatory for all surveys)
     remediation: Deliver the file with its header records.
     check: { kind: part_present, part: records }
 
   - id: ukooa.header.client
-    title: The header names the client
+    title: The header gives the client record, H0300
     severity: warning
     category: header
     dimension: completeness
     versions: [p190]
     description: >
-      An H0300 record whose details name the client: not blank, and not N/A.
+      A P1/90 file has an H0300 record, details of the client, whose details
+      (columns 33 to 80) are not blank. H0300 is one of the record types
+      P1/90 makes mandatory for all surveys "even if a N/A entry is
+      required", so an entry of N/A passes. A record of another type that
+      names the client (H0500 is the positioning contractor's) does not
+      stand in for it.
     reference: >
-      UKOOA P1/90 (1990), header record H0300, Details of client, mandatory
-      for all surveys; inspired by the data-quality rules of industry standards such as PPDM
+      UKOOA P1/90 (28 June 1990), header record H0300 (Details of client,
+      columns 33-80, A48) and the header record specification (types 0100 to
+      0800 mandatory for all surveys even if a N/A entry is required);
+      inspired by the data-quality rules of industry standards such as PPDM
     remediation: Name the client in an H0300 record.
     check:
       kind: row_count
@@ -47,20 +53,25 @@ rules:
       where:
         - { column: record, in: [H0300] }
         - { column: value, pattern: '\S' }
-        - { column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN'] }
 
   - id: ukooa.header.contractor
-    title: The header names the geophysical contractor
+    title: The header gives the geophysical contractor record, H0400
     severity: warning
     category: header
     dimension: completeness
     versions: [p190]
     description: >
-      An H0400 record whose details name the geophysical contractor that
-      acquired the survey: not blank, and not N/A.
+      A P1/90 file has an H0400 record, details of the geophysical
+      contractor, whose details (columns 33 to 80) are not blank. H0400 is
+      one of the record types P1/90 makes mandatory for all surveys "even if
+      a N/A entry is required", so an entry of N/A passes. A record of
+      another type that names the contractor does not stand in for it.
     reference: >
-      UKOOA P1/90 (1990), header record H0400, Details of geophysical
-      contractor, mandatory for all surveys; inspired by the data-quality rules of industry standards such as PPDM
+      UKOOA P1/90 (28 June 1990), header record H0400 (Details of geophysical
+      contractor, columns 33-80, A48) and the header record specification
+      (types 0100 to 0800 mandatory for all surveys even if a N/A entry is
+      required); inspired by the data-quality rules of industry standards
+      such as PPDM
     remediation: Name the geophysical contractor in an H0400 record.
     check:
       kind: row_count
@@ -69,4 +80,3 @@ rules:
       where:
         - { column: record, in: [H0400] }
         - { column: value, pattern: '\S' }
-        - { column: value, not_in: ['N/A', 'NA', 'NONE', 'UNKNOWN'] }

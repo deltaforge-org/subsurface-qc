@@ -439,3 +439,77 @@ rules:
         - {column: record, in: [H1700]}
         - {column: value, pattern: '\S'}
         - {column: value, not_in: ['UNKNOWN', 'UNK']}
+
+  - id: ukooa.extended.latitude_longitude_given_in_geographic_crs
+    title: Every P1/11 position in a geographic reference system gives its latitude and longitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A fired source (S1), another positioned object (P1) and the first
+      receiver group of a receiver record (R1) of a P1/11 file give their
+      position in CRS B, which P1/11 requires to be the base geographic CRS
+      of CRS A, as the record type definition names it (H1,1,0,0, H1,2,0,0).
+      Where the header declares that CRS geographic (HC,1,4,0 type 2 or 3, or
+      a compound whose horizontal part is one), its first two coordinates are
+      the latitude and the longitude, and the position gives at least one of
+      them. Later receiver groups of a record, which P1/11 gives in CRS A
+      alone, are not judged; nor are preplot (N1) and perimeter (M1) points,
+      whose CRS B tuple P1/11 makes optional after the first position of a
+      record, which the reader does not tell apart from the first; nor a
+      position whose CRS B type the header does not declare, nor P1/90,
+      P1/84 and SEG-P1 files, which declare no CRS numbers. A latitude given
+      without its longitude, or the reverse, is
+      position_latitude_with_longitude's to report.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), section 5.3 Table 9 (the
+      coordinate fields of each CRS type: geographic 2D and 3D, latitude and
+      longitude) and Table 10 (CRSTYPEREF), record HC,1,4,0 (CRS type),
+      section 9.2 (H1,1,0,0: it is a requirement of the format that CRS B is
+      the base geographic CRS of CRS A), section 9.3 (H1,2,0,0) and sections
+      10.1 and 10.2 (P1/S1 fields 16 and 17; R1 fields 16 and 17, the CRS B
+      tuple not repeated for later receivers); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each position its latitude and longitude in CRS B, as its record type definition names it.
+    check:
+      kind: row_assert
+      that: not empty(latitude) or not empty(longitude)
+      empty_values: judge
+      where: crs_b_geographic = true and record_type in ['S1', 'P1', 'R1']
+
+  - id: ukooa.extended.height_given_in_crs_with_vertical_axis
+    title: Every P1/11 position in a reference system with a vertical axis gives its height or depth
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A position of a P1/11 file (S1, P1, each receiver group of R1, each
+      preplot point of N1, each perimeter point of M1) whose CRS A, as its
+      record type definition names it, has a vertical axis (a compound CRS
+      encompassing the projected one, HC,1,4,0 type 7, or one whose declared
+      axes point up or down) gives CRS A's third coordinate, the height or
+      depth of the object positioned: the tuple of such a system is three
+      coordinates, and P1/11 leaves the third blank only for a system that
+      has none (blank if n/a). The CRS A tuple is written for every
+      position of a record. The centre of a preplot arc's circle, a
+      position whose CRS A type the header does not declare, and P1/90,
+      P1/84 and SEG-P1 files, which declare no CRS numbers, are not judged.
+      The height CRS B carries when it is geographic 3D is in a view of the
+      file rules do not read, and is not judged either.
+    reference: >
+      IOGP P1/11 (report 483-1, version 1.1), section 5.3 Table 9 (the
+      coordinate fields of each CRS type: coordinate field 3 is the
+      vertical CRS's coordinate of a compound CRS and the height of a
+      geographic 3D CRS, and is left blank for a projected or geographic 2D
+      CRS) and Table 10 (CRSTYPEREF), records HC,1,4,0, HC,1,4,1, HC,1,4,2,
+      HC,1,6,0 and HC,1,6,1, sections 9.2, 9.3, 9.5 and 9.6 (CRS A of each
+      record type) and sections 10.1 to 10.5 (CRS A coordinate 3: P1/S1 and
+      R1 field 15 and R1 field 31 of each later receiver, N1 and M1 blank if
+      n/a); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Give each position its height or depth in CRS A, or name a two-dimensional CRS A for its record type.
+    check:
+      kind: row_assert
+      that: not empty(vertical_coordinate)
+      empty_values: judge
+      where: crs_a_vertical = true and (empty(segment_point) or segment_point != 'centre')

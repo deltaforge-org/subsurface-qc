@@ -1,0 +1,77 @@
+# Pack witsml, group Extended, subgroup Cores and samples. The pack's title and
+# description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM, which are written for a database of well records;
+# here they are written anew, in our own words, over the fields a WITSML file
+# carries. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. A business that wants one to
+# count raises it in its own pack, or turns it off:
+#
+#   overrides:
+#     - { rule: witsml.extended.drill_report_core_after_spud, severity: error }
+#     - { rule: witsml.extended.drill_report_core_after_spud, enabled: false }
+pack: witsml
+formats: [witsml]
+group: Extended
+subgroup: 'Cores and samples'
+status: active
+rules:
+  - id: witsml.extended.drill_report_core_after_spud
+    title: Every core a drilling report records is cut after the well was spudded
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A core a drilling report records was completed (coreInfo dTim) no earlier than the
+      spud the same report gives for its well (wellboreInfo dTimSpud): a core is cut as
+      the hole is drilled. A report that gives no spud is not judged. Each date and time
+      is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset from
+      UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_drillReport.xsd wellboreInfo
+      (cs_drillReportWellboreInfo.xsd dTimSpud) and coreInfo (cs_drillReportCoreInfo.xsd
+      dTim, "Date and time that the core was completed"); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Check the core's date and the spud date of the report.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(drill_report_wellbore_info_d_tim_spud, "T24:00:00", "T00:00:00")), date(replace(d_tim, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim, "T24:00:00"), 1, 0) - iif(contains(drill_report_wellbore_info_d_tim_spud, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(drill_report_wellbore_info_d_tim_spud, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'drillReport/coreInfo'}
+
+  - id: witsml.extended.drill_report_core_before_drilling_complete
+    title: Every core a drilling report records is cut by the day drilling completed
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      A core a drilling report records (coreInfo dTim) was completed no later than the
+      day the same report says drilling completed (wellboreInfo dateDrillComplete): a
+      core is cut while the hole is drilled. The drilling completion is a calendar day
+      written without a zone, so a core taken on that day is allowed up to a day and a
+      half after its midnight, the widest a day reaches in any zone. A sidewall core may
+      be taken after drilling, so the rule is in development. A report that gives no
+      completion day is not judged. Each date and time is read as WITSML 1.4 writes it,
+      an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a day
+      included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillReportWellboreInfo.xsd
+      dateDrillComplete ("The date when the drilling activity is completed", date) and
+      cs_drillReportCoreInfo.xsd dTim; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the core's date and the drilling completion date of the report.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(drill_report_wellbore_info_date_drill_complete), date(replace(d_tim, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim, "T24:00:00"), 1, 0) <= 1.5'
+      where: 'matches(d_tim, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(drill_report_wellbore_info_date_drill_complete, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")'
+      part: {object: 'drillReport/coreInfo'}

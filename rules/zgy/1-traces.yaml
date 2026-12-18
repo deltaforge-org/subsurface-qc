@@ -1,4 +1,7 @@
-# What a ZGY volume asks of its bricks and its traces.
+# What a ZGY volume asks of its bricks and its traces. No public
+# specification of ZGY exists beyond the OpenZGY documentation (doc/
+# openzgy.html, "The ZGY file format") and its reference implementation,
+# which these rules rest on.
 #
 # A file of ZGY version 1, or of the old compressed variant, is refused by the
 # reader itself, and so fails core.structure.readable.
@@ -10,7 +13,6 @@ description: >
   Bricks that are all inside the file and decode, and one trace for each
   inline and crossline.
 formats: [zgy]
-status: development
 subgroup: 'Traces'
 rules:
   - id: zgy.traces.readable
@@ -19,7 +21,10 @@ rules:
     category: data
     dimension: integrity
     description: Every brick the lookup table points to lies inside the file and decodes.
-    reference: ZGY lookup table and bricks
+    reference: >
+      OpenZGY doc/openzgy.html, "The ZGY file format" (bricks of 64x64x64
+      samples, the brick lookup table); OpenZGY native/src/impl/meta.h
+    remediation: Deliver the volume again whole.
     check: { kind: data_readable }
 
   - id: zgy.traces.unique
@@ -27,5 +32,14 @@ rules:
     severity: warning
     category: data
     dimension: uniqueness
-    reference: ZGY header, the inline and crossline annotation (start and increment)
+    description: >
+      No two traces have the same inline and crossline annotation. Each
+      trace's annotation is the first inline and crossline plus its index
+      times the increment, so two traces share one only where an increment
+      is zero, which collapses the survey grid.
+    reference: >
+      OpenZGY doc/openzgy.html, file header orig[3], inc[3] and size[3]
+      (first inline, crossline and sample, their increments and the cube's
+      size), and the grid definition (the annotation points do not overlap)
+    remediation: Write the inline and crossline increments of the volume.
     check: { kind: unique, columns: [inline, crossline] }

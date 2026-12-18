@@ -221,8 +221,9 @@ rules:
       WELL, the well's name, is not UNKNOWN, UNKN, UNK, N/A, NONE, TBD, TBA,
       NULL, a dash, a question mark or the declared NULL value. Those are
       written where the name was not known, and a log under one of them
-      cannot be matched to its well. A blank WELL is las.well.identity's to
-      report.
+      cannot be matched to its well. A blank WELL in a LAS 1.2 or 2.0 file is
+      las.well.identity's to report; LAS 3.0 does not require the field to
+      hold a value.
     reference: >
       CWLS LAS 1.2 Appendix Part 4 (II) and LAS 2.0 (update February 2017)
       section 5.4 (WELL, the well name; NULL); inspired by the data-quality

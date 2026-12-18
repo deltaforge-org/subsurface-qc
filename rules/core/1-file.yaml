@@ -10,8 +10,8 @@ version: '1'
 title: Every subsurface file
 description: >
   What any incoming file is before its format is looked at: not empty, named
-  with the extension of its format, unique by name in its delivery, readable
-  by its format's reader, and holding data.
+  with the extension of its format and with portable characters, readable by
+  its format's reader, and holding data.
 subgroup: 'File'
 rules:
   - id: core.file.not_empty
@@ -19,5 +19,17 @@ rules:
     severity: critical
     category: file
     dimension: completeness
+    description: >
+      The file holds at least one byte. Every format QC reads begins with a
+      header or a record its standard requires (a LAS ~Version section, a
+      SEG-Y textual header, a DLIS storage unit label or visible record, a
+      P1/11 or P6/11 file identification record), so a file of no bytes is
+      none of them.
+    reference: >
+      Each format's standard, the record it opens with; for instance CWLS LAS
+      2.0 (update February 2017) section 5.3 (the ~V section is mandatory and
+      first) and SEG-Y rev 2.1 (October 2023) section 3.2 (after an optional
+      tape label, a file opens with the 3200-byte textual and 400-byte binary
+      file headers)
     remediation: Deliver the file again; an empty file is a transfer that did not finish.
     check: { kind: file_size, min_bytes: 1 }

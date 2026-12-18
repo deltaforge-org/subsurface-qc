@@ -7,7 +7,6 @@ title: IOGP P2/11 raw positioning
 description: >
   The format identification record and the records of the file.
 formats: [p2nav]
-status: development
 subgroup: 'Format'
 rules:
   - id: p2nav.structure.version_declared
@@ -15,21 +14,46 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: IOGP P2/11, File Identification Record (OGP) field 4
+    description: >
+      The file opens with the OGP file identification record, whose field 4
+      gives the version of the format the file is written in.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1, April 2015) section 2.5 ("Each
+      file shall begin with the OGP file identification record") and section
+      3, File Identification Record, field 4 (format version number)
+    remediation: Write the OGP file identification record first, with the format version in field 4.
     check: { kind: version_declared }
 
   - id: p2nav.structure.version
-    title: The file is P2/11 version 1.1
+    title: The file is P2/11 version 1.0 or 1.1
     severity: warning
     category: structure
     dimension: conformity
-    reference: IOGP P2/11, File Identification Record (OGP) field 4
-    check: { kind: version_in, versions: ['1.1'] }
+    status: development
+    description: >
+      The format version of the OGP record is 1.0 (November 2012) or 1.1
+      (April 2015), the versions of the P2/11 edition in the reference
+      library. Kept in development: IOGP lists a later version, 2.01, behind
+      a registration form, so a sound file of that edition fails here.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1, April 2015), P2/11 changes
+      between version 1.0 (November 2012) and version 1.1 (April 2015), and
+      section 3, File Identification Record, field 4
+    remediation: Check the file against the P2/11 edition it declares.
+    check: { kind: version_in, versions: ['1.0', '1.1'] }
 
   - id: p2nav.data.readable
     title: Every record reads to its end
     severity: critical
     category: data
     dimension: integrity
-    reference: IOGP P2/11 record layout
+    description: >
+      Every record of the file reads, with the fields its record definition
+      and the header's record extension definitions give it, to the last line.
+    reference: >
+      IOGP P2/11 (report 483-2, version 1.1, April 2015) section 2.1 (logical
+      file structure: comma-separated records, each terminated by a carriage
+      return and/or a line feed) and the record definitions of sections 3 to
+      10 (common header, P2 header and P2 data records)
+    remediation: Deliver the file again whole, or repair the record the finding names.
     check: { kind: data_readable }

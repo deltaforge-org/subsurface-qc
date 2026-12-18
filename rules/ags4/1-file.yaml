@@ -9,7 +9,6 @@ description: >
   The edition a file declares, the PROJ, TRAN, UNIT and TYPE groups, names of
   the form AGS4 fixes, data types from its list, and ASCII text.
 formats: [ags4]
-status: development
 subgroup: 'File'
 rules:
   - id: ags4.structure.edition
@@ -17,16 +16,34 @@ rules:
     severity: error
     category: structure
     dimension: conformity
-    description: An AGS3 file is not an AGS4 file.
-    reference: AGS4, TRAN_AGS
-    check: { kind: version_in, versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2'] }
+    description: >
+      TRAN_AGS, the AGS edition reference of the TRAN group, is one of the
+      AGS4 editions published: 4.0, 4.0.1, 4.0.2, 4.0.3, 4.0.4, 4.1, 4.1.1
+      or 4.2 (4.2.0 as the 4.2 edition writes it). An AGS3 file is not an
+      AGS4 file and fails. A file whose TRAN group gives no edition is read
+      as edition 4 and passes here; ags4.groups.tran reports a missing TRAN
+      group.
+    reference: >
+      AGS4 edition 4.2 (December 2025), Publication History (4.0 May 2010,
+      4.0.1 to 4.0.4, 4.1, 4.1.1, 4.2) and the TRAN group, TRAN_AGS (AGS
+      Edition Reference, REQUIRED)
+    remediation: Write the AGS4 edition the file follows as TRAN_AGS.
+    check: { kind: version_in, versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2'] }
 
   - id: ags4.structure.ascii
     title: The file's text is ASCII
     severity: warning
     category: data
     dimension: conformity
-    reference: AGS4 rule 1
+    description: >
+      Every data value of the file is written in ASCII characters only. A
+      degree sign, an accented letter or a byte order mark is not ASCII. The
+      rule reads the values of the DATA rows; the group, heading, unit and
+      type rows are judged by the rules on names, units and types.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 1 ("The data file shall be entirely composed of ASCII
+      characters")
+    remediation: Write the file in ASCII; spell a degree as deg and an accented letter without its accent.
     check:
       kind: value_matches
       columns: [text]

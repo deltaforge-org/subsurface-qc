@@ -6,14 +6,25 @@ pack: roff
 formats: [roff]
 group: 'ROFF'
 subgroup: 'Tags'
-status: development
 rules:
   - id: roff.tags.file_type
     title: The file says which kind of RMS file it is
     severity: warning
     category: header
     dimension: validity
-    reference: ROFF filedata tag, filetype key
+    status: development
+    description: >
+      The filetype key of the filedata tag is grid, parameter, surface,
+      points, polygons or well. Kept in development: the reference
+      implementations document grid and parameter only (xtgeo reads a grid
+      only from a file of filetype grid, a parameter from grid or parameter);
+      the other values are the kinds of object RMS exports and are not
+      documented publicly.
+    reference: >
+      ROFF filedata tag, filetype key, as equinor/roffio (README) and
+      equinor/xtgeo (_roff_grid.py, _roff_parameter.py) describe and read it;
+      no public specification exists
+    remediation: Write the kind of the file as the filetype of the filedata tag.
     check:
       kind: value_in
       columns: [text]
@@ -26,7 +37,16 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ROFF zvalues tag, splitEnz key
+    description: >
+      Every splitEnz value of the zvalues tag is 1, 2, 4 or 8: how many z
+      values a corner of the grid has (1 the same for all eight cells around
+      it, 2 split above and below, 4 split north-south and east-west, 8 split
+      in all directions).
+    reference: >
+      ROFF zvalues tag, splitEnz key, as equinor/xtgeo documents and reads it
+      (_roff_grid.py: "split_enz values which for any given corner can be
+      1,2,4 or 8"); no public specification exists
+    remediation: Write the grid again from RMS or xtgeo.
     check:
       kind: value_in
       columns: [value]

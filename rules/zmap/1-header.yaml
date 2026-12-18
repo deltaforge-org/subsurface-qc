@@ -1,4 +1,8 @@
-# What a ZMAP+ grid asks of its header and its nodes.
+# What a ZMAP+ grid asks of its header and its nodes. No public Landmark
+# specification of the format exists; these rules rest on the informal
+# description the GDAL ZMap driver cites (gdal-dev, June 2011) and on the
+# public reference implementations, GDAL (frmts/zmap/zmapdataset.cpp) and
+# equinor/xtgeo (_zmap_parser.py).
 pack: zmap
 group: 'ZMAP+'
 version: '1'
@@ -7,7 +11,6 @@ description: >
   The grid geometry the header declares, and a node block that reads to its
   end.
 formats: [zmap]
-status: development
 subgroup: 'Header'
 rules:
   - id: zmap.header.rows
@@ -15,7 +18,16 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: ZMAP+ header, third line (rows)
+    description: >
+      The number of rows of the header's third line is 2 or more. Node
+      spacing is the extent over one less than the number of nodes, so a
+      grid of one row has none: GDAL refuses it and xtgeo divides by zero.
+    reference: >
+      ZMAP+ header, third line, field 1 (number of rows), per the informal
+      description cited by GDAL (gdal-dev, June 2011); GDAL zmapdataset.cpp
+      (refuses nRows == 1); xtgeo _regsurf_import.py (yinc = (ymax - ymin)
+      / (nrow - 1)); no public specification exists
+    remediation: Write the number of rows of the grid, 2 or more.
     check:
       kind: header_field_range
       field: { section: grid, name: rows }
@@ -26,7 +38,15 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: ZMAP+ header, third line (columns)
+    description: >
+      The number of columns of the header's third line is 2 or more, for the
+      same reason as the rows: GDAL refuses one column and xtgeo divides by
+      zero.
+    reference: >
+      ZMAP+ header, third line, field 2 (number of columns), per the informal
+      description cited by GDAL (gdal-dev, June 2011); GDAL zmapdataset.cpp
+      (refuses nCols == 1); no public specification exists
+    remediation: Write the number of columns of the grid, 2 or more.
     check:
       kind: header_field_range
       field: { section: grid, name: columns }
@@ -37,7 +57,19 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: ZMAP+ header, second line (field width)
+    status: development
+    description: >
+      The field width of a node, the second header line's first field, is
+      from 1 to 39 characters. A width of 0 or less holds no node. Kept in
+      development: the upper bound is GDAL's alone (it refuses 40 and more);
+      the informal description sets no bound, and xtgeo reads the nodes by
+      the space between them and ignores the width.
+    reference: >
+      ZMAP+ header, second line, field 1 (field width of each grid node), per
+      the informal description cited by GDAL (gdal-dev, June 2011); GDAL
+      zmapdataset.cpp (refuses nFieldSize <= 0 or >= 40); xtgeo
+      _zmap_parser.py (node width not applied)
+    remediation: Write the width of each node's field.
     check:
       kind: header_field_range
       field: { section: grid, name: field_width }
@@ -49,7 +81,18 @@ rules:
     severity: warning
     category: header
     dimension: conformity
-    reference: ZMAP+ header, second line (start column)
+    status: development
+    description: >
+      The starting column of the first node on each data line, the second
+      header line's fifth field, is 1. Kept in development: the informal
+      description lets it be another column, and only GDAL refuses a value
+      other than 1; xtgeo ignores it.
+    reference: >
+      ZMAP+ header, second line, field 5 (starting column of the first grid
+      node on each line), per the informal description cited by GDAL
+      (gdal-dev, June 2011); GDAL zmapdataset.cpp (refuses nColumnNumber !=
+      1)
+    remediation: Write the nodes from the first column of each line, and 1 in the header.
     check:
       kind: header_field_in
       field: { section: grid, name: start_column }
@@ -60,7 +103,16 @@ rules:
     severity: error
     category: header
     dimension: consistency
-    reference: ZMAP+ header, third line (x min, x max)
+    description: >
+      The minimum X node value of the header's third line is less than the
+      maximum. With two or more columns, an equal or greater minimum gives a
+      node spacing of zero or less.
+    reference: >
+      ZMAP+ header, third line, fields 3 and 4 (minimum and maximum grid X
+      node values), per the informal description cited by GDAL (gdal-dev,
+      June 2011); GDAL zmapdataset.cpp and xtgeo _regsurf_import.py (spacing
+      (max - min) / (n - 1))
+    remediation: Write the least and the greatest X of the grid's nodes in that order.
     check:
       kind: header_fields_compare
       left: { section: grid, name: x_min }
@@ -72,7 +124,16 @@ rules:
     severity: error
     category: header
     dimension: consistency
-    reference: ZMAP+ header, third line (y min, y max)
+    description: >
+      The minimum Y node value of the header's third line is less than the
+      maximum. With two or more rows, an equal or greater minimum gives a
+      node spacing of zero or less.
+    reference: >
+      ZMAP+ header, third line, fields 5 and 6 (minimum and maximum grid Y
+      node values), per the informal description cited by GDAL (gdal-dev,
+      June 2011); GDAL zmapdataset.cpp and xtgeo _regsurf_import.py (spacing
+      (max - min) / (n - 1))
+    remediation: Write the least and the greatest Y of the grid's nodes in that order.
     check:
       kind: header_fields_compare
       left: { section: grid, name: y_min }

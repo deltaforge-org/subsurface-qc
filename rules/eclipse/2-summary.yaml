@@ -3,14 +3,20 @@ pack: eclipse
 formats: [eclipse]
 group: 'ECLIPSE output'
 subgroup: 'Summary specification'
-status: development
 rules:
   - id: eclipse.smspec.dimens
     title: A summary specification has its DIMENS
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE SMSPEC keywords
+    description: >
+      A summary specification (SMSPEC) file holds the DIMENS keyword: the
+      number of vectors stored at each time step and the grid dimensions.
+      equinor/resdata refuses a summary specification without it.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), Appendix F.10.2, Table F.42 (SUMMARY Index File Keywords
+      (Global): DIMENS, Required); equinor/resdata rd_smspec.cpp
+    remediation: Write the summary specification again from the simulator.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [SMSPEC, FSMSPEC]
@@ -21,7 +27,10 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE SMSPEC keywords
+    description: A summary specification holds the KEYWORDS keyword, the mnemonic of each vector.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), Appendix F.10.2, Table F.42 (KEYWORDS, Required)
+    remediation: Write the summary specification again from the simulator.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [SMSPEC, FSMSPEC]
@@ -32,7 +41,10 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE SMSPEC keywords
+    description: A summary specification holds the UNITS keyword, the unit of each vector.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), Appendix F.10.2, Table F.42 (UNITS, Required)
+    remediation: Write the summary specification again from the simulator.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [SMSPEC, FSMSPEC]
@@ -43,7 +55,14 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE SMSPEC keywords
+    description: >
+      A summary specification holds the STARTDAT keyword, the start date of
+      the simulation the vectors' times count from. equinor/resdata refuses a
+      summary specification without it.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), Appendix F.10.2, Table F.42 (STARTDAT, Required);
+      equinor/resdata rd_smspec.cpp
+    remediation: Write the summary specification again from the simulator.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [SMSPEC, FSMSPEC]

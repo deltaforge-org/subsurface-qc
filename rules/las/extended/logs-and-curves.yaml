@@ -26,10 +26,12 @@ parameters:
   flat_tail_rows:
     default: 75
     description: >
-      The longest run of one value no_flat_tail_at_top and
-      no_flat_tail_at_base accept for a formation curve at the top or the
-      base of a log. At a step of 0.1524 m, 75 rows are 11.4 m of one
-      reading.
+      The most readings of one value a formation curve may hold:
+      no_flat_tail_at_top and no_flat_tail_at_base accept a run of at most
+      this many at the top or the base of a log, and formation_curves_vary
+      a curve whose readings over the whole log are all one value only when
+      it has at most this many. At a step of 0.1524 m, 75 rows are 11.4 m
+      of one reading.
 rules:
   - id: las.extended.rows_as_the_interval_declares
     title: The log holds the rows its header's interval and step declare
@@ -188,20 +190,33 @@ rules:
       A curve whose mnemonic QC's mnemonic vocabulary knows as a measured
       quantity (a vertical depth, a resistivity, a density, a slowness, a
       gamma ray, a caliper, a bit size, an inclination or azimuth, a
-      potential, a temperature, a tension, a permeability, a cement bond
-      amplitude, or the rate of penetration, weight on bit, rotary speed and
-      torque of drilling) declares the unit it is in: its readings mean
-      nothing without it. A curve QC does not know by its mnemonic is not
-      judged, and neither is one that files commonly write without a unit:
-      a fraction such as a porosity or a saturation, or the photoelectric
-      factor. The index curve is las.curve.index_unit's to report.
+      potential, a temperature, a pressure, a tension, a permeability, a
+      cement bond amplitude, or the rate of penetration, weight on bit,
+      rotary speed and torque of drilling) declares the unit it is in: its
+      readings mean nothing without it. The temperatures and pressures
+      include the gauge curves of a formation tester, as its published logs
+      name them (the pressures BSG1, AQAP, FSAP and ASAP, the temperatures
+      AQAT, FSAT and ASAT), so the highest and the lowest temperature a
+      gauge recorded, the greatest and the least of its readings, have a
+      unit too. A curve QC does not know by its
+      mnemonic is not judged, and neither is one that files commonly write
+      without a unit: a fraction such as a porosity or a saturation, or the
+      photoelectric factor. The curves judged are those of the log the
+      reader takes by default; the index curve of a LAS 1.2 or 2.0 file is
+      las.curve.index_unit's to report (LAS 3.0 asks a curve for a unit only
+      where its data has one), and a tester's elapsed time (ETIM) is
+      elapsed_time_unit_declared's.
     reference: >
       CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS, the units of
       the mnemonic if applicable) and 5.5; CWLS LAS 3.0 File Structure
       Specifications (June 2000), Parameter Data Lines (UNIT) and Drilling
-      Data Sections (TQ); inspired by the data-quality rules of industry
-      standards such as PPDM
-    remediation: Write each curve's unit after the period of its mnemonic, as GR.GAPI or RHOB.G/C3.
+      Data Sections (TQ); the gauge mnemonics as a LAS 3.0
+      formation-pressure-while-drilling log (~Phase_Definition_RMDATA:
+      AQAP.psi, FSAP.psi, ASAP.psi, AQAT.degF, FSAT.degF, ASAT.degF) and a
+      LAS 2.0 log indexed by time (BSG1.PSIG) published with the lasio
+      library's test examples write them; inspired by the data-quality rules
+      of industry standards such as PPDM
+    remediation: Write each curve's unit after the period of its mnemonic, as GR.GAPI, RHOB.G/C3 or AQAP.PSI.
     check:
       kind: column_unit_declared
       columns:
@@ -212,6 +227,7 @@ rules:
         - '$quantity:geometry'
         - '$quantity:potential'
         - '$quantity:temperature'
+        - '$quantity:pressure'
         - '$quantity:force'
         - '$quantity:permeability'
         - '$quantity:casing_integrity'
@@ -221,6 +237,88 @@ rules:
         - '$mnemonic:WOB'
         - '$mnemonic:RPM'
         - '$match:^(ROPA|TQ)$'
+
+  - id: las.extended.elapsed_time_unit_declared
+    title: A formation tester's elapsed time curve declares its unit
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      ETIM, the time elapsed since a formation tester began recording at a
+      station, declares the unit it is in (S, seconds, as its published logs
+      write it), in whichever curve definition section it is defined: the
+      ~Curve section, or a LAS 3.0 definition section such as
+      ~Phase_Definition_RMDATA. An ETIM that is the first curve of its
+      section is the index of that data and is not judged: the index curve
+      of a LAS 1.2 or 2.0 file is las.curve.index_unit's to report. A file
+      that defines no ETIM
+      has nothing to judge and passes.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.2 (UNITS, the units of
+      the mnemonic if applicable) and 5.5 (the first channel is the index);
+      CWLS LAS 3.0 File Structure Specifications (June 2000), Column
+      Definition Sections (~Section_Definition); ETIM as a LAS 3.0
+      formation-pressure-while-drilling log (~Phase_Definition_RMDATA:
+      ETIM.S Elapsed Logging Time) and a LAS 2.0 log indexed by time (ETIM.S
+      ELAPSED TIME) published with the lasio library's test examples write
+      it; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write the unit of the elapsed time after the period of its mnemonic, as ETIM.S.
+    check:
+      kind: row_assert
+      that: >-
+        upper(trim(mnemonic)) != 'ETIM' or not empty(unit)
+        or previous(table_name) != table_name
+      empty_values: judge
+      where: section_kind = 'curve' and not empty(mnemonic) and not startsWith(trim(text), '#')
+      part: {header_lines: 'true'}
+
+  - id: las.extended.formation_curves_vary
+    title: No formation curve reads one value over the whole log
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      In a log indexed by depth (STRT and the index curve in a unit of
+      length, and the index not one depth from top to bottom), a gamma ray
+      (GR, SGR, CGR), resistivity, bulk density (RHOB), neutron porosity
+      (NPHI), sonic or photoelectric curve with more than flat_tail_rows
+      readings (75 unless a run sets it) does not read one value at all of
+      them. The rock changes along a hole and these tools read it with the
+      scatter of every measurement, so such a curve recorded nothing: a
+      constant written in place of readings, a tool that did not work, or a
+      load that failed. Each such curve is named. A reading equal to the
+      declared NULL is no value. A log whose STRT is not in a unit of length
+      (one indexed by time, where a tool standing still rightly reads one
+      value) does not apply; a curve with flat_tail_rows readings or fewer,
+      an index that declares no unit or holds one depth, and a curve QC does
+      not know by its mnemonic are passed over. A run of one value at the
+      top or the base of a log is no_flat_tail_at_top's and
+      no_flat_tail_at_base's.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) sections 5.5 (~Curve, the first
+      channel is the index) and 5.8 (~ASCII log data); the curves as QC's
+      mnemonic vocabulary knows them; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check that each named curve was recorded and loaded; deliver its readings, or write
+      the declared NULL where the tool read nothing.
+    when: unitDimension($unit.well.STRT) = 'length'
+    check:
+      kind: assert
+      that: >-
+        unitDimension(unitOf(`$first`)) != 'length'
+        or $stat.$first.min = $stat.$first.max
+        or $stat.$each.count <= $param.flat_tail_rows
+        or $stat.$each.min < $stat.$each.max
+      each:
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:CGR'
+        - '$quantity:resistivity'
+        - '$mnemonic:RHOB'
+        - '$quantity:acoustic'
+        - '$quantity:photoelectric'
+        - '$mnemonic:NPHI'
 
   - id: las.extended.null_stated_as_number
     title: The NULL of the well section is a number

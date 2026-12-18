@@ -9,4 +9,13 @@ rules:
     severity: critical
     category: data
     dimension: integrity
+    description: >
+      The frame data the reader reads by default reads from the first frame
+      to the last, each frame holding every channel its FRAME object lists.
+      A file of static data alone has no frame data to read.
+    reference: >
+      API RP66 V1 (POSC edition) section 3.3 (Indirectly Formatted Logical
+      Record), section 5.6 (Frame Data Logical Records) and section 5.7
+      (FRAME objects, the channels of a frame type)
+    remediation: Deliver the file again whole, or repair the frame data the finding names.
     check: { kind: data_readable }

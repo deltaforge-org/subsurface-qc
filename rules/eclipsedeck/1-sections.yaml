@@ -1,4 +1,6 @@
-# What an ECLIPSE input deck asks of its sections.
+# What an ECLIPSE input deck asks of its sections. Schlumberger's ECLIPSE
+# reference manual is not public; these rules rest on the OPM Flow Reference
+# Manual, whose input decks are ECLIPSE's.
 #
 # Only a whole deck, a .DATA file, has to hold every section a model is built
 # from; a file it includes holds a part of one. Each section rule therefore
@@ -11,7 +13,6 @@ description: >
   Keywords that read to their end, and the RUNSPEC, GRID, PROPS, SOLUTION and
   SCHEDULE sections a simulation model is built from.
 formats: [eclipsedeck]
-status: development
 subgroup: 'Sections'
 rules:
   - id: eclipsedeck.items.readable
@@ -19,7 +20,13 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    reference: ECLIPSE keyword syntax (records closed by /, n*value repeats)
+    description: >
+      Every keyword of the deck reads: its records end with a slash, and
+      n*value repeats expand to the values they stand for.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.4 Keyword Formats (records terminated by a slash;
+      repeat counts such as 3000*0.15)
+    remediation: Close every record of the keyword the finding names with a slash.
     check: { kind: data_readable }
 
   - id: eclipsedeck.sections.runspec
@@ -27,7 +34,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE data file sections
+    description: >
+      A whole input deck, a .DATA file, has a RUNSPEC section; it is the first section and sets the dimensions, phases and options of the run. A file a
+      deck includes holds a part of one and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.5 Input File Structure, Table 3.4 (RUNSPEC, Required)
+    remediation: Write the RUNSPEC section of the deck.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
@@ -38,7 +50,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE data file sections
+    description: >
+      A whole input deck, a .DATA file, has a GRID section; it gives the grid and its static rock properties. A file a
+      deck includes holds a part of one and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.5 Input File Structure, Table 3.4 (GRID, Required)
+    remediation: Write the GRID section of the deck.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
@@ -49,7 +66,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE data file sections
+    description: >
+      A whole input deck, a .DATA file, has a PROPS section; it gives the fluid and rock flow properties. A file a
+      deck includes holds a part of one and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.5 Input File Structure, Table 3.4 (PROPS, Required)
+    remediation: Write the PROPS section of the deck.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
@@ -60,7 +82,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE data file sections
+    description: >
+      A whole input deck, a .DATA file, has a SOLUTION section; it gives the initial state of the model. A file a
+      deck includes holds a part of one and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.5 Input File Structure, Table 3.4 (SOLUTION, Required)
+    remediation: Write the SOLUTION section of the deck.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
@@ -71,7 +98,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: ECLIPSE data file sections
+    description: >
+      A whole input deck, a .DATA file, has a SCHEDULE section; it gives the wells, their controls and the times of the run. A file a
+      deck includes holds a part of one and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.5 Input File Structure, Table 3.4 (SCHEDULE, Required)
+    remediation: Write the SCHEDULE section of the deck.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [DATA]
@@ -82,8 +114,19 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    description: A longer keyword is read by its first eight characters, which may be another keyword.
-    reference: ECLIPSE keyword syntax (keywords of up to eight characters)
+    status: development
+    description: >
+      Every keyword of the deck is at most eight characters long. Kept in
+      development: the eight-character limit on input keywords is stated in
+      Schlumberger's ECLIPSE manual, which is not public; the OPM Flow manual
+      names keyword arrays of up to eight characters and OPM/opm-common
+      refuses an output array name past eight (EclOutput.cpp), but neither
+      says how a longer input keyword is read.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), keyword arrays "a character string of up to eight characters";
+      OPM/opm-common opm/io/eclipse/EclOutput.cpp ("Array name exceeds 8
+      characters")
+    remediation: Write the keyword as its name of at most eight characters.
     check:
       kind: value_matches
       columns: [keyword]
@@ -94,7 +137,16 @@ rules:
     severity: error
     category: structure
     dimension: conformity
-    reference: ECLIPSE RUNSPEC section, METRIC, FIELD, LAB and PVT-M
+    description: >
+      A keyword that sets the unit system of the run, METRIC, FIELD, LAB or
+      PVT-M, is in the RUNSPEC section, the only section that reads it. A
+      deck without one runs in the default units and is not judged.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), chapter 5 RUNSPEC section,
+      sections 5.3.43 FIELD, 5.3.68 LAB and 5.3.79 METRIC (RUNSPEC keywords
+      that activate the unit system of the model); PVT-M as
+      OPM/opm-common opm/input/eclipse/Units/UnitSystem.cpp defines it
+    remediation: Move the unit system keyword into the RUNSPEC section.
     check:
       kind: value_in
       columns: [section]

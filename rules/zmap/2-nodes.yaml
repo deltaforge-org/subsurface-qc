@@ -3,13 +3,20 @@ pack: zmap
 formats: [zmap]
 group: 'ZMAP+'
 subgroup: 'Nodes'
-status: development
 rules:
   - id: zmap.nodes.readable
     title: The node block reads to its end
     severity: critical
     category: data
     dimension: integrity
-    description: Every line of nodes is whole fields of the declared width, and the grid gets the nodes its rows and columns call for.
-    reference: ZMAP+ node block
+    description: >
+      After the line holding @, the data lines hold whole fields of the
+      declared width, no more nodes on a line than the header allows, and
+      the rows times columns nodes the grid calls for.
+    reference: >
+      ZMAP+ data section, per the informal description cited by GDAL
+      (gdal-dev, June 2011: fixed field widths, no more nodes on a line than
+      the first header line allows, column major order); GDAL
+      zmapdataset.cpp; no public specification exists
+    remediation: Deliver the grid again whole.
     check: { kind: data_readable }

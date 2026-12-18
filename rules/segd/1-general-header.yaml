@@ -12,7 +12,6 @@ description: >
   The revision a record declares, the general header fields the standard
   fixes the range of, the channel sets, and traces that are told apart.
 formats: [segd]
-status: development
 subgroup: 'General header'
 rules:
   - id: segd.structure.revision
@@ -20,7 +19,16 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    reference: SEG-D rev 2.1 and rev 3.0, general header block 2 bytes 11-12
+    description: >
+      The SEG-D revision of General Header Block #2 (bytes 11-12, major and
+      minor) is 1.0, 2.0, 2.1, 3.0 or 3.1, the revisions the SEG has
+      published since the revision number was introduced. A revision such as
+      1.6 names no published standard.
+    reference: >
+      SEG-D rev 2.1 (January 2006) section 8.2, General Header Block #2 bytes
+      11-12 (SEG-D revision number); SEG-D rev 3.1 (October 2015) section 8.2
+      bytes 11 (major revision) and 12 (minor revision)
+    remediation: Write the revision the record follows in General Header Block #2 bytes 11-12.
     check: { kind: version_in, versions: ['1.0', '2.0', '2.1', '3.0', '3.1'] }
 
   - id: segd.header.year
@@ -28,7 +36,14 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D general header block 1 byte 11
+    description: >
+      The year of General Header Block #1 byte 11, its last two digits, is
+      from 0 to 99.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters, and rev 2.1 (January 2006)
+      and rev 3.1 (October 2015) section 8.1, General Header Block #1 byte 11 (last two digits of year,
+      0-99)
+    remediation: Write the year of the record in General Header Block #1 byte 11.
     check:
       kind: header_field_range
       field: { section: general header, name: year }
@@ -40,7 +55,15 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D general header block 1 bytes 12-13
+    description: >
+      The Julian day of General Header Block #1 (byte 13 in revisions 1 to
+      2.1; the low nibble of byte 12 and byte 13 in revision 3) is from 1 to
+      366. A day of 0 is no day: the record does not say when it was shot.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters and rev 2.1 (January 2006)
+      section 8.1, byte 13, and rev 3.1 (October 2015) section 8.1, bytes 12-13 (Julian day, 3 digits,
+      1-366)
+    remediation: Write the day of the year the record was shot in General Header Block #1.
     check:
       kind: header_field_range
       field: { section: general header, name: day_of_year }
@@ -52,7 +75,11 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D general header block 1 byte 14
+    description: The hour of day of General Header Block #1 byte 14 is from 0 to 23.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters, and rev 2.1 (January 2006)
+      and rev 3.1 (October 2015) section 8.1, General Header Block #1 byte 14 (hour of day, 0-23)
+    remediation: Write the hour of the record in General Header Block #1 byte 14.
     check:
       kind: header_field_range
       field: { section: general header, name: hour }
@@ -64,7 +91,11 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D general header block 1 byte 15
+    description: The minute of hour of General Header Block #1 byte 15 is from 0 to 59.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters, and rev 2.1 (January 2006)
+      and rev 3.1 (October 2015) section 8.1, General Header Block #1 byte 15 (minute of hour, 0-59)
+    remediation: Write the minute of the record in General Header Block #1 byte 15.
     check:
       kind: header_field_range
       field: { section: general header, name: minute }
@@ -72,24 +103,39 @@ rules:
       max: 59
 
   - id: segd.header.second
-    title: The second of the first scan is from 0 to 60
+    title: The second of the first scan is from 0 to 59, or 60 in revision 3
     severity: error
     category: header
     dimension: validity
-    description: 60 is a leap second.
-    reference: SEG-D general header block 1 byte 16
+    description: >
+      The second of minute of General Header Block #1 byte 16 is from 0 to
+      59; revision 3 also allows 60, during a UTC leap second.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters and rev 2.1 (January 2006)
+      section 8.1, byte 16
+      (second of minute, 0-59); SEG-D rev 3.0 (2009) and rev 3.1 (October
+      2015) section 8.1 byte 16 (0-60, 60 only during UTC leap seconds)
+    remediation: Write the second of the record in General Header Block #1 byte 16.
+    when: 'not empty($header.`general header`.second)'
     check:
-      kind: header_field_range
-      field: { section: general header, name: second }
-      min: 0
-      max: 60
+      kind: assert
+      that: >-
+        $header.`general header`.second >= 0
+        and $header.`general header`.second <= iif($file.version >= 3, 60, 59)
 
   - id: segd.header.general_blocks_rev3
     title: A revision 3 record has general header blocks 1 to 3
     severity: error
     category: header
     dimension: completeness
-    reference: SEG-D rev 3.0, general header block 1 byte 12 (additional blocks)
+    description: >
+      A revision 3 record has General Header Blocks #1, #2 and #3: the count
+      of additional blocks in Block #1 byte 12 is 2 or more.
+    reference: >
+      SEG-D rev 3.0 (2009) and rev 3.1 (October 2015) section 5.1 (General
+      Header Blocks #1, #2 and #3 are required) and section 8.1, General
+      Header Block #1 byte 12 (this number will be 2 or greater for Rev 3)
+    remediation: Write General Header Blocks #2 and #3, and count them in Block #1 byte 12.
     versions: ['3.0', '3.1']
     check:
       kind: header_field_range
@@ -101,8 +147,15 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    description: Revision 3 allows a record without scan types; the earlier revisions do not.
-    reference: SEG-D general header block 1 byte 28
+    description: >
+      The scan types per record of General Header Block #1 byte 28 is from 1
+      to 99 in revisions 1, 2 and 2.1, where 0 is invalid. Revision 3 from
+      its 2011 edition, and 3.1, allow 0, so revision 3 is not judged.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters and rev 2.1 (January 2006)
+      section 8.1, General Header Block #1 byte 28 (scan types per record, 1-99, zero is
+      invalid); SEG-D rev 3.1 (October 2015) section 8.1 byte 28 (0-99)
+    remediation: Write the number of scan types in General Header Block #1 byte 28.
     versions: ['1.0', '2.0', '2.1']
     check:
       kind: header_field_range
@@ -116,9 +169,17 @@ rules:
     category: header
     dimension: validity
     description: >
-      From 1/16 ms to 8 ms, in powers of two: 62.5, 125, 250, 500, 1000,
-      2000, 4000 or 8000 microseconds.
-    reference: SEG-D general header block 1 byte 23
+      The base scan interval of General Header Block #1 byte 23 is one of the
+      allowable values, from 1/16 ms to 8 ms in powers of two: 62.5, 125,
+      250, 500, 1000, 2000, 4000 or 8000 microseconds. Revision 3 may write
+      FF there and give another interval in General Header Block #2, so it is
+      not judged.
+    reference: >
+      SEG-D rev 1 (1994) header block parameters and rev 2.1 (January 2006)
+      section 8.1, General Header Block #1 byte 23 ("the allowable base scan intervals are 1/16,
+      1/8, 1/4, 1/2, 1, 2, 4, and 8 msec"); SEG-D rev 3.1 (October 2015)
+      section 8.1 byte 23 (FF, then General Header Block #2 bytes 25-27)
+    remediation: Write the base scan interval as one of the allowable values.
     versions: ['1.0', '2.0', '2.1']
     check:
       kind: header_field_in
@@ -126,14 +187,24 @@ rules:
       in: [62.5, 125, 250, 500, 1000, 2000, 4000, 8000]
 
   - id: segd.header.demultiplexed_rev3
-    title: A revision 3 record is written in a demultiplexed format
+    title: A revision 3 record is written in a format code revision 3 defines
     severity: error
     category: header
     dimension: conformity
-    description: Revision 3 defines only the demultiplexed format codes, 8015 to 8080.
-    reference: SEG-D rev 3.0, general header block 1 bytes 3-4
+    description: >
+      Revision 3 records only demultiplexed data. The format code of General
+      Header Block #1 bytes 3-4 is one of 8015, 8022, 8024, 8036, 8038,
+      8042, 8044, 8048, 8058 or 8080, and in a revision 3.1 record also one
+      of the little-endian codes 9036, 9038, 9058 or 9080.
+    reference: >
+      SEG-D rev 3.0 (2009) and rev 3.1 (October 2015) section 8.1, General
+      Header Block #1 bytes 3-4 (format code), and section 3.0, Format
+      Overview (each record is recorded in demultiplexed format; multiplexed
+      data records are not supported)
+    remediation: Write the record in one of the format codes revision 3 defines.
     versions: ['3.0', '3.1']
     check:
-      kind: header_field_in
-      field: { section: general header, name: format_code }
-      in: [8015, 8022, 8024, 8036, 8038, 8042, 8044, 8048, 8058, 8080]
+      kind: assert
+      that: >-
+        $header.`general header`.format_code in [8015, 8022, 8024, 8036, 8038, 8042, 8044, 8048, 8058, 8080]
+        or ($file.version = "3.1" and $header.`general header`.format_code in [9036, 9038, 9058, 9080])

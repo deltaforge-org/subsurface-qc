@@ -16,6 +16,13 @@ formats: [witsml]
 group: Extended
 subgroup: 'Drilling and completion'
 status: active
+parameters:
+  duration_tolerance:
+    default: 0.05
+    description: >
+      How far, in hours, the duration an activity gives may pass the time from its start
+      to its end before the extended rules count it: durations are commonly written to a
+      tenth of an hour.
 rules:
   - id: witsml.extended.drilling_curves_declare_units
     title: Every value of a drilling curve comes with its curve's unit
@@ -47,3 +54,1015 @@ rules:
       empty_values: judge
       where: "matches(mnemonic, '(?i)^(ROP|ROP5|ROPA|WOB|WOBA|WOBX|RPM|BS|BIT|BDIA|TQ|TQA|TQX|TORQ|TORQUE|HKLD|HKLA|HKLX|SPPA|MFIA|MFOA|MDIA|MDOA|BDTI|BDDI)$')"
       part: {log_data: 'true', long_form: 'true'}
+
+  - id: witsml.extended.rig_bop_installed_before_removed
+    title: Every blow out preventer of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A blow out preventer of a rig that gives both is installed (dTimInstall) no later
+      than it is removed (dTimRemove): equipment leaves the rig after it arrives. Each
+      date and time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory
+      offset from UTC, 24:00:00 for the end of a day included; a value written otherwise
+      is not judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_bop.xsd (the rig's bop) dTimInstall and
+      dTimRemove; typ_dataTypes.xsd timestamp; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the installation and removal dates and times of the blow out preventer.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(bop_d_tim_install, "T24:00:00", "T00:00:00")), date(replace(bop_d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(bop_d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(bop_d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(bop_d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(bop_d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig'}
+
+  - id: witsml.extended.rig_pit_installed_before_removed
+    title: Every pit of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A pit of a rig that gives both is installed (dTimInstall) no later than it is
+      removed (dTimRemove): equipment leaves the rig after it arrives. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pit.xsd dTimInstall and dTimRemove;
+      typ_dataTypes.xsd timestamp; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the installation and removal dates and times of the pit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/pit'}
+
+  - id: witsml.extended.rig_pump_installed_before_removed
+    title: Every pump of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A pump of a rig that gives both is installed (dTimInstall) no later than it is
+      removed (dTimRemove): equipment leaves the rig after it arrives. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_pump.xsd dTimInstall and dTimRemove;
+      typ_dataTypes.xsd timestamp; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the installation and removal dates and times of the pump.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/pump'}
+
+  - id: witsml.extended.rig_shaker_installed_before_removed
+    title: Every shaker of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A shaker of a rig that gives both is installed (dTimInstall) no later than it is
+      removed (dTimRemove): equipment leaves the rig after it arrives. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_shaker.xsd dTimInstall and dTimRemove;
+      typ_dataTypes.xsd timestamp; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the installation and removal dates and times of the shaker.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/shaker'}
+
+  - id: witsml.extended.rig_centrifuge_installed_before_removed
+    title: Every centrifuge of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A centrifuge of a rig that gives both is installed (dTimInstall) no later than it
+      is removed (dTimRemove): equipment leaves the rig after it arrives. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_centrifuge.xsd dTimInstall and
+      dTimRemove; typ_dataTypes.xsd timestamp; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the installation and removal dates and times of the centrifuge.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/centrifuge'}
+
+  - id: witsml.extended.rig_degasser_installed_before_removed
+    title: Every degasser of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A degasser of a rig that gives both is installed (dTimInstall) no later than it is
+      removed (dTimRemove): equipment leaves the rig after it arrives. Each date and
+      time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory offset
+      from UTC, 24:00:00 for the end of a day included; a value written otherwise is not
+      judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_degasser.xsd dTimInstall and
+      dTimRemove; typ_dataTypes.xsd timestamp; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the installation and removal dates and times of the degasser.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/degasser'}
+
+  - id: witsml.extended.rig_hydrocyclone_installed_before_removed
+    title: Every hydrocyclone of a rig is installed before it is removed
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A hydrocyclone of a rig that gives both is installed (dTimInstall) no later than
+      it is removed (dTimRemove): equipment leaves the rig after it arrives. Each date
+      and time is read as WITSML 1.4 writes it, an xsd:dateTime with its mandatory
+      offset from UTC, 24:00:00 for the end of a day included; a value written otherwise
+      is not judged here. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_hydrocyclone.xsd dTimInstall and
+      dTimRemove; typ_dataTypes.xsd timestamp; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the installation and removal dates and times of the hydrocyclone.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_install, "T24:00:00", "T00:00:00")), date(replace(d_tim_remove, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_remove, "T24:00:00"), 1, 0) - iif(contains(d_tim_install, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_install, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_remove, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'rig/hydrocyclone'}
+
+  - id: witsml.extended.bha_run_start_before_stop
+    title: Every drill string run starts before it stops
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A drill string run (bhaRun) that gives both started its activities (dTimStart) no
+      later than it stopped them (dTimStop). Each date and time is read as WITSML 1.4
+      writes it, an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the
+      end of a day included; a value written otherwise is not judged here. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_bhaRun.xsd dTimStart ("Date and time
+      that activities started") and dTimStop ("Date and time that activities stopped");
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the start and stop of the run.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(d_tim_start, "T24:00:00", "T00:00:00")), date(replace(d_tim_stop, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_stop, "T24:00:00"), 1, 0) - iif(contains(d_tim_start, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(d_tim_start, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_stop, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'bhaRun'}
+
+  - id: witsml.extended.bha_run_hole_start_above_stop
+    title: Every drill string run's hole depth at its start is not below its depth at its stop
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdHoleStart of every set of drilling parameters of a drill string run is not
+      deeper than its mdHoleStop: a top is above, or at, the bottom of its own interval.
+      Both are taken to metres from their own uom, so one written in feet and the other
+      in metres are compared rightly. The hole is drilled deeper over a run, never
+      shallower. Both are measured from the same datum, the document's default, so a
+      document that names a datum for either (a datum attribute) is not judged, and
+      neither is a set of drilling parameters of a drill string run that lacks one of
+      them or writes a unit QC does not know as a length. Affirmed against the WITSML
+      1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0
+      has it, so a document of either version is judged, and one of another version is
+      not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillingParams.xsd mdHoleStart and
+      mdHoleStop; inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the mdHoleStart and mdHoleStop of the set of drilling parameters of a drill string run, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_hole_start_attr_datum) and not hasColumn(md_hole_stop_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_hole_start, md_hole_start_attr_uom, "m") <= convert(md_hole_stop, md_hole_stop_attr_uom, "m")'
+      where: 'unitDimension(md_hole_start_attr_uom) = "length" and unitDimension(md_hole_stop_attr_uom) = "length"'
+      part: {object: 'bhaRun/drillingParams'}
+
+  - id: witsml.extended.tubular_component_id_below_od
+    title: Every tubular component's inside diameter is less than its outside diameter
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The inside diameter of every component of a tubular (id) is less than the outside
+      diameter of its body (od): a pipe has a wall. Both are taken to metres from their
+      own uom; one that lacks either, or writes a unit QC does not know as a length, is
+      not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd id and od;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check id and od and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'convert(id, id_attr_uom, "m") < convert(od, od_attr_uom, "m")'
+      where: 'unitDimension(id_attr_uom) = "length" and unitDimension(od_attr_uom) = "length"'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.tubular_component_od_within_od_mx
+    title: Every tubular component's body is not wider than its widest outside diameter
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The outside diameter of the body of a component of a tubular (od) is not larger
+      than its maximum outside diameter (odMx). Both are taken to metres from their own
+      uom; one that lacks either, or writes a unit QC does not know as a length, is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_tubularComponent.xsd od and odMx;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check od and odMx and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'convert(od, od_attr_uom, "m") <= convert(od_mx, od_mx_attr_uom, "m")'
+      where: 'unitDimension(od_attr_uom) = "length" and unitDimension(od_mx_attr_uom) = "length"'
+      part: {object: 'tubular/tubularComponent'}
+
+  - id: witsml.extended.wb_geometry_section_id_below_od
+    title: Every wellbore geometry section's inside diameter is less than its outside diameter
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The inside diameter of every section of a wellbore geometry (idSection) is less
+      than its outside diameter (odSection, given for casings and risers): a pipe has a
+      wall. Both are taken to metres from their own uom; one that lacks either, or
+      writes a unit QC does not know as a length, is not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd idSection and
+      odSection; inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check idSection and odSection and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'convert(id_section, id_section_attr_uom, "m") < convert(od_section, od_section_attr_uom, "m")'
+      where: 'unitDimension(id_section_attr_uom) = "length" and unitDimension(od_section_attr_uom) = "length"'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_type_stated
+    title: Every wellbore geometry section states its type
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every section of a wellbore geometry says what it is (typeHoleCasing): casing,
+      liner, tubing, riser, conductor or open hole. The schema leaves it optional, so
+      the rule is in development. A finding counts the sections that give no type, or
+      says that none gives one. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wbGeometry.xsd name (minOccurs 1,
+      before its sections) and cs_wbGeometrySection.xsd typeHoleCasing (HoleCasingType,
+      minOccurs 0); inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Write each section's type.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(type_hole_casing) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(wb_geometry_name|type_hole_casing)$']
+      where: 'not empty(wb_geometry_name)'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_liner_top_stated
+    title: Every liner of a wellbore geometry states the depth it hangs from
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every section of a wellbore geometry whose type is liner gives its measured top
+      (mdTop), the depth it is hung from. The schema leaves mdTop optional, so the rule
+      is in development. Sections of other types are not judged. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd typeHoleCasing
+      (HoleCasingType "liner") and mdTop ("Measured depth at Top of Interval", minOccurs
+      0); inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the measured depth of the top of the liner.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(md_top) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(type_hole_casing|md_top)$']
+      where: 'type_hole_casing = "liner"'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_bottom_within_reach
+    title: The measured bottom of every wellbore geometry section is below its datum and within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured bottom (mdBottom) of every wellbore geometry section is below its
+      datum (more than 0), and, taken to metres from its uom, at most max_md (15,240 m
+      unless a run sets it): a measured depth runs along the hole from the datum down,
+      and no well reaches further. A value in a unit QC does not know as a length is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd mdBottom
+      (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from the reference datum
+      toward the bottomhole"); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the mdBottom of the wellbore geometry section and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_bottom > 0 and convert(md_bottom, md_bottom_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_bottom_attr_uom) = "length"'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_top_above_bottom
+    title: The top of every wellbore geometry section is not below its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdTop of every wellbore geometry section is not deeper than its mdBottom: a
+      top is above, or at, the bottom of its own interval. Both are taken to metres from
+      their own uom, so one written in feet and the other in metres are compared
+      rightly. Both are measured from the same datum, the document's default, so a
+      document that names a datum for either (a datum attribute) is not judged, and
+      neither is a wellbore geometry section that lacks one of them or writes a unit QC
+      does not know as a length. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd mdTop and
+      mdBottom; inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the mdTop and mdBottom of the wellbore geometry section, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_top_attr_datum) and not hasColumn(md_bottom_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_top, md_top_attr_uom, "m") <= convert(md_bottom, md_bottom_attr_uom, "m")'
+      where: 'unitDimension(md_top_attr_uom) = "length" and unitDimension(md_bottom_attr_uom) = "length"'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.wb_geometry_section_tvd_top_above_bottom
+    title: The true vertical top of every wellbore geometry section is not below its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      The tvdTop of every wellbore geometry section is not deeper than its tvdBottom: a
+      top is above, or at, the bottom of its own interval. Both are taken to metres from
+      their own uom, so one written in feet and the other in metres are compared
+      rightly. A section set in a hole that climbs, as in some horizontal wells, ends
+      shallower than it starts, so the rule is in development. Both are measured from
+      the same datum, the document's default, so a document that names a datum for
+      either (a datum attribute) is not judged, and neither is a wellbore geometry
+      section that lacks one of them or writes a unit QC does not know as a length.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_wbGeometrySection.xsd tvdTop and
+      tvdBottom; inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the tvdTop and tvdBottom of the wellbore geometry section, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(tvd_top_attr_datum) and not hasColumn(tvd_bottom_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(tvd_top, tvd_top_attr_uom, "m") <= convert(tvd_bottom, tvd_bottom_attr_uom, "m")'
+      where: 'unitDimension(tvd_top_attr_uom) = "length" and unitDimension(tvd_bottom_attr_uom) = "length"'
+      part: {object: 'wbGeometry/wbGeometrySection'}
+
+  - id: witsml.extended.stim_job_kind_stated
+    title: Every stimulation job states its kind
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      Every stimulation job (stimJob) says what kind of job it is (kind), as the schema
+      requires. A finding counts the jobs without it, or says that none gives one.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_stimJob.xsd name and kind ("Type of
+      well stimulation job"), both minOccurs 1; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the kind of the stimulation job.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(kind) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|kind)$']
+      where: 'not empty(name)'
+      part: {object: 'stimJob'}
+
+  - id: witsml.extended.stim_perforations_top_above_bottom
+    title: The top of every set of perforations a stimulation treats is not below its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdPerforationsTop of every set of perforations a stimulation treats is not
+      deeper than its mdPerforationsBottom: a top is above, or at, the bottom of its own
+      interval. Both are taken to metres from their own uom, so one written in feet and
+      the other in metres are compared rightly. Both are measured from the same datum,
+      the document's default, so a document that names a datum for either (a datum
+      attribute) is not judged, and neither is a set of perforations a stimulation
+      treats that lacks one of them or writes a unit QC does not know as a length.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsTop and mdPerforationsBottom; inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the mdPerforationsTop and mdPerforationsBottom of the set of perforations a stimulation treats, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_perforations_top_attr_datum) and not hasColumn(md_perforations_bottom_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_perforations_top, md_perforations_top_attr_uom, "m") <= convert(md_perforations_bottom, md_perforations_bottom_attr_uom, "m")'
+      where: 'unitDimension(md_perforations_top_attr_uom) = "length" and unitDimension(md_perforations_bottom_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_perforations_top_within_reach
+    title: The measured top of every set of perforations a stimulation treats is below its datum and within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured top (mdPerforationsTop) of every set of perforations a stimulation
+      treats is below its datum (more than 0), and, taken to metres from its uom, at
+      most max_md (15,240 m unless a run sets it): a measured depth runs along the hole
+      from the datum down, and no well reaches further. A value in a unit QC does not
+      know as a length is not judged. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsTop (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from
+      the reference datum toward the bottomhole"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the mdPerforationsTop of the set of perforations a stimulation treats and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_perforations_top > 0 and convert(md_perforations_top, md_perforations_top_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_perforations_top_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_perforations_bottom_within_reach
+    title: The measured bottom of every set of perforations a stimulation treats is below its datum and within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured bottom (mdPerforationsBottom) of every set of perforations a
+      stimulation treats is below its datum (more than 0), and, taken to metres from its
+      uom, at most max_md (15,240 m unless a run sets it): a measured depth runs along
+      the hole from the datum down, and no well reaches further. A value in a unit QC
+      does not know as a length is not judged. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsBottom (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from
+      the reference datum toward the bottomhole"); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Check the mdPerforationsBottom of the set of perforations a stimulation treats and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_perforations_bottom > 0 and convert(md_perforations_bottom, md_perforations_bottom_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_perforations_bottom_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_perforations_bottom_stated_with_top
+    title: Every set of perforations a stimulation treats that gives its top gives its bottom
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A set of perforations a stimulation treats that gives the measured depth of its
+      top (mdPerforationsTop) gives that of its bottom (mdPerforationsBottom) too, so
+      the treated interval is known. The schema leaves both optional, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsTop and mdPerforationsBottom, both minOccurs 0; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the measured depth of the bottom (mdPerforationsBottom).
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(md_perforations_bottom) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(md_perforations_top|md_perforations_bottom)$']
+      where: 'not empty(md_perforations_top)'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_perforations_top_stated_with_bottom
+    title: Every set of perforations a stimulation treats that gives its bottom gives its top
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A set of perforations a stimulation treats that gives the measured depth of its
+      bottom (mdPerforationsBottom) gives that of its top (mdPerforationsTop) too, so
+      the treated interval is known. The schema leaves both optional, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimPerforationSet.xsd
+      mdPerforationsTop and mdPerforationsBottom, both minOccurs 0; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the measured depth of the top (mdPerforationsTop).
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(md_perforations_top) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(md_perforations_bottom|md_perforations_top)$']
+      where: 'not empty(md_perforations_bottom)'
+      part: {object: 'stimJob/jobInterval/perforationInterval'}
+
+  - id: witsml.extended.stim_open_hole_top_above_bottom
+    title: The top of every open hole a stimulation treats is not below its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdOpenHoleTop of every open hole a stimulation treats is not deeper than its
+      mdOpenHoleBottom: a top is above, or at, the bottom of its own interval. Both are
+      taken to metres from their own uom, so one written in feet and the other in metres
+      are compared rightly. Both are measured from the same datum, the document's
+      default, so a document that names a datum for either (a datum attribute) is not
+      judged, and neither is a open hole a stimulation treats that lacks one of them or
+      writes a unit QC does not know as a length. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleTop and
+      mdOpenHoleBottom; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Check the mdOpenHoleTop and mdOpenHoleBottom of the open hole a stimulation treats, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_open_hole_top_attr_datum) and not hasColumn(md_open_hole_bottom_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_open_hole_top, md_open_hole_top_attr_uom, "m") <= convert(md_open_hole_bottom, md_open_hole_bottom_attr_uom, "m")'
+      where: 'unitDimension(md_open_hole_top_attr_uom) = "length" and unitDimension(md_open_hole_bottom_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_open_hole_top_within_reach
+    title: The measured top of every open hole a stimulation treats is below its datum and within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured top (mdOpenHoleTop) of every open hole a stimulation treats is below
+      its datum (more than 0), and, taken to metres from its uom, at most max_md (15,240
+      m unless a run sets it): a measured depth runs along the hole from the datum down,
+      and no well reaches further. A value in a unit QC does not know as a length is not
+      judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleTop
+      (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from the reference datum
+      toward the bottomhole"); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the mdOpenHoleTop of the open hole a stimulation treats and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_open_hole_top > 0 and convert(md_open_hole_top, md_open_hole_top_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_open_hole_top_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_open_hole_bottom_within_reach
+    title: The measured bottom of every open hole a stimulation treats is below its datum and within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The measured bottom (mdOpenHoleBottom) of every open hole a stimulation treats is
+      below its datum (more than 0), and, taken to metres from its uom, at most max_md
+      (15,240 m unless a run sets it): a measured depth runs along the hole from the
+      datum down, and no well reaches further. A value in a unit QC does not know as a
+      length is not judged. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleBottom
+      (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from the reference datum
+      toward the bottomhole"); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the mdOpenHoleBottom of the open hole a stimulation treats and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_open_hole_bottom > 0 and convert(md_open_hole_bottom, md_open_hole_bottom_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_open_hole_bottom_attr_uom) = "length"'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_open_hole_bottom_stated_with_top
+    title: Every open hole a stimulation treats that gives its top gives its bottom
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A open hole a stimulation treats that gives the measured depth of its top
+      (mdOpenHoleTop) gives that of its bottom (mdOpenHoleBottom) too, so the treated
+      interval is known. The schema leaves both optional, so the rule is in development.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleTop and
+      mdOpenHoleBottom, both minOccurs 0; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the measured depth of the bottom (mdOpenHoleBottom).
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(md_open_hole_bottom) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(md_open_hole_top|md_open_hole_bottom)$']
+      where: 'not empty(md_open_hole_top)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_open_hole_top_stated_with_bottom
+    title: Every open hole a stimulation treats that gives its bottom gives its top
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      A open hole a stimulation treats that gives the measured depth of its bottom
+      (mdOpenHoleBottom) gives that of its top (mdOpenHoleTop) too, so the treated
+      interval is known. The schema leaves both optional, so the rule is in development.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd mdOpenHoleTop and
+      mdOpenHoleBottom, both minOccurs 0; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the measured depth of the top (mdOpenHoleTop).
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(md_open_hole_top) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(md_open_hole_bottom|md_open_hole_top)$']
+      where: 'not empty(md_open_hole_bottom)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_total_volume_stated
+    title: Every treatment interval of a stimulation job states the volume pumped
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every treatment interval of a stimulation job (jobInterval, named by its name)
+      gives the total volume pumped into it (totalVolume). The schema leaves it
+      optional, so the rule is in development. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd name (minOccurs 1)
+      and totalVolume ("Total volume pumped for the interval", minOccurs 0); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Write the total volume pumped into the interval.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(total_volume) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|total_volume)$']
+      where: 'not empty(name)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_proppant_mass_stated
+    title: Every treatment interval of a stimulation job states the mass of proppant used
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every treatment interval of a stimulation job gives the total mass of proppant
+      used in it (totalProppantMass, 0 for a treatment without proppant). The schema
+      leaves it optional, and an acid treatment carries no proppant, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd totalProppantMass
+      ("The total mass of proppant used in the interval", minOccurs 0); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the total mass of proppant used in the interval.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(total_proppant_mass) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|total_proppant_mass)$']
+      where: 'not empty(name)'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_total_volume_not_negative
+    title: No treatment interval of a stimulation job gives a negative volume pumped
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The volume pumped in every treatment interval of a stimulation job (totalVolume)
+      is 0 or more: a negative amount is a sign or a unit written wrong. The amount a
+      treatment should use depends on the well and the job, so no upper bound is held.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd totalVolume;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the volume pumped and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'total_volume >= 0'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_interval_proppant_mass_not_negative
+    title: No treatment interval of a stimulation job gives a negative mass of proppant used
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The mass of proppant used in every treatment interval of a stimulation job
+      (totalProppantMass) is 0 or more: a negative amount is a sign or a unit written
+      wrong. The amount a treatment should use depends on the well and the job, so no
+      upper bound is held. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobInterval.xsd totalProppantMass;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the mass of proppant used and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'total_proppant_mass >= 0'
+      part: {object: 'stimJob/jobInterval'}
+
+  - id: witsml.extended.stim_stage_fluid_type_stated
+    title: Every fluid a stimulation stage pumps states its type
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every stage of a stimulation job whose fluid gives its volume (stageFluid
+      fluidVol) says what type of fluid it is (stageFluid fluidType: acid-based, gas,
+      oil-based or water-based). The schema leaves fluidType optional, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema, which added this element
+      (change WCR-2012-0021); a document of another version is not judged.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimJobStage.xsd stageFluid;
+      cs_stimFluid.xsd fluidVol and fluidType (StimFluidType, typ_catalog.xsd, minOccurs
+      0, added by WCR-2012-0021); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the type of the stage's fluid.
+    versions: ['1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(stage_fluid_fluid_type) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(stage_fluid_fluid_vol|stage_fluid_fluid_type)$']
+      where: 'not empty(stage_fluid_fluid_vol)'
+      part: {object: 'stimJob/jobInterval/flowPath/jobStage'}
+
+  - id: witsml.extended.stim_stage_proppant_kind_stated
+    title: Every proppant a stimulation stage carries states its type
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every stage of a stimulation job whose fluid carries a proppant (stageFluid
+      proppant, named by its name) says what type of proppant it is (kind: sand or a
+      manmade proppant). The schema leaves the kind optional, so the rule is in
+      development. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimFluid.xsd proppant;
+      cs_stimProppant.xsd name (minOccurs 1) and kind (StimProppantType, minOccurs 0);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the type of the stage's proppant.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(stage_fluid_proppant_kind) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(stage_fluid_proppant_name|stage_fluid_proppant_kind)$']
+      where: 'not empty(stage_fluid_proppant_name)'
+      part: {object: 'stimJob/jobInterval/flowPath/jobStage'}
+
+  - id: witsml.extended.stim_stage_proppant_size_stated
+    title: Every proppant a stimulation stage pumps by weight states its sieve size
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every proppant of a stimulation stage that gives the weight used (stageFluid
+      proppant weight) gives its size, the size of the sieve it passes (sieveSize, such
+      as 20/40). The schema leaves it optional, so the rule is in development. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_stimProppant.xsd weight and sieveSize
+      ("The size of the sieve through which a proppant will pass", minOccurs 0);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Write the sieve size of the stage's proppant.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(stage_fluid_proppant_sieve_size) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(stage_fluid_proppant_weight|stage_fluid_proppant_sieve_size)$']
+      where: 'not empty(stage_fluid_proppant_weight)'
+      part: {object: 'stimJob/jobInterval/flowPath/jobStage'}
+
+  - id: witsml.extended.drill_report_activity_duration_within_span
+    title: Every activity of a drilling report lasts no longer than its start to its end
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The duration an activity of a drilling report gives (duration), taken to hours
+      from its uom, is no longer than the time from its start (dTimStart) to its end
+      (dTimEnd), give or take duration_tolerance (0.05 h unless a run sets it) for a
+      duration rounded to a tenth of an hour: an activity that stops and starts again
+      lasts less than its span, never more. A duration in a unit QC does not know as a
+      time is not judged. Each date and time is read as WITSML 1.4 writes it, an
+      xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a day
+      included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_activity.xsd dTimStart, dTimEnd and
+      duration ("The activity duration (commonly in hours)", timeMeasure); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the activity's duration, its unit, and its start and end.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'convert(duration, duration_attr_uom, "h") <= (daysBetween(date(replace(d_tim_start, "T24:00:00", "T00:00:00")), date(replace(d_tim_end, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_end, "T24:00:00"), 1, 0) - iif(contains(d_tim_start, "T24:00:00"), 1, 0)) * 24 + $param.duration_tolerance'
+      where: 'matches(d_tim_start, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_end, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and unitDimension(duration_attr_uom) = "time"'
+      part: {object: 'drillReport/activity'}
+
+  - id: witsml.extended.ops_report_activity_duration_within_span
+    title: Every activity of an operations report lasts no longer than its start to its end
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The duration an activity of a operations report gives (duration), taken to hours
+      from its uom, is no longer than the time from its start (dTimStart) to its end
+      (dTimEnd), give or take duration_tolerance (0.05 h unless a run sets it) for a
+      duration rounded to a tenth of an hour: an activity that stops and starts again
+      lasts less than its span, never more. A duration in a unit QC does not know as a
+      time is not judged. Each date and time is read as WITSML 1.4 writes it, an
+      xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a day
+      included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_activity.xsd dTimStart, dTimEnd and
+      duration ("The activity duration (commonly in hours)", timeMeasure); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Check the activity's duration, its unit, and its start and end.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'convert(duration, duration_attr_uom, "h") <= (daysBetween(date(replace(d_tim_start, "T24:00:00", "T00:00:00")), date(replace(d_tim_end, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_end, "T24:00:00"), 1, 0) - iif(contains(d_tim_start, "T24:00:00"), 1, 0)) * 24 + $param.duration_tolerance'
+      where: 'matches(d_tim_start, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_end, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and unitDimension(duration_attr_uom) = "time"'
+      part: {object: 'opsReport/activity'}
+
+  - id: witsml.extended.drill_report_perforation_after_spud
+    title: Every perforation a drilling report records is opened after the well was spudded
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      A perforation interval a drilling report records was opened (perfInfo dTimOpen) no
+      earlier than the spud the same report gives for its well (wellboreInfo dTimSpud).
+      A report that gives no spud is not judged. Each date and time is read as WITSML
+      1.4 writes it, an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for
+      the end of a day included; a value written otherwise is not judged here. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_drillReport.xsd wellboreInfo
+      (cs_drillReportWellboreInfo.xsd dTimSpud) and perfInfo (cs_drillReportPerfInfo.xsd
+      dTimOpen, "The date and time at which the well perforation interval is opened");
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the perforation's date and the spud date of the report.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(replace(drill_report_wellbore_info_d_tim_spud, "T24:00:00", "T00:00:00")), date(replace(d_tim_open, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_open, "T24:00:00"), 1, 0) - iif(contains(drill_report_wellbore_info_d_tim_spud, "T24:00:00"), 1, 0) >= 0'
+      where: 'matches(drill_report_wellbore_info_d_tim_spud, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(d_tim_open, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$")'
+      part: {object: 'drillReport/perfInfo'}
+
+  - id: witsml.extended.drill_report_perforation_after_drilling_complete
+    title: Every perforation a drilling report records is opened after drilling completed
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      A perforation interval a drilling report records was opened (perfInfo dTimOpen) on
+      or after the day the same report says drilling completed (wellboreInfo
+      dateDrillComplete). The completion day is written without a zone, so a perforation
+      is allowed up to a day before its midnight. A well is commonly perforated once
+      drilled, but not always, so the rule is in development. A report that gives no
+      completion day is not judged. Each date and time is read as WITSML 1.4 writes it,
+      an xsd:dateTime with its mandatory offset from UTC, 24:00:00 for the end of a day
+      included; a value written otherwise is not judged here. Affirmed against the
+      WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as
+      1.4.1.0 has it, so a document of either version is judged, and one of another
+      version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: cs_drillReportWellboreInfo.xsd
+      dateDrillComplete (date) and cs_drillReportPerfInfo.xsd dTimOpen; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the perforation's date and the drilling completion date of the report.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'daysBetween(date(drill_report_wellbore_info_date_drill_complete), date(replace(d_tim_open, "T24:00:00", "T00:00:00"))) + iif(contains(d_tim_open, "T24:00:00"), 1, 0) >= -1'
+      where: 'matches(d_tim_open, "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") and matches(drill_report_wellbore_info_date_drill_complete, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$")'
+      part: {object: 'drillReport/perfInfo'}

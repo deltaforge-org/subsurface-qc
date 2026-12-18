@@ -9,5 +9,13 @@ rules:
     severity: warning
     category: file
     dimension: uniqueness
-    description: Only files of the same size are read to compare them.
+    description: >
+      No two DLIS files of the delivery hold the same bytes, compared by their
+      SHA-256; only files of the same size are read to compare them. Two
+      such files, whatever their names, are one file delivered twice, and
+      loading both counts its data twice.
+    reference: >
+      A fact of the delivery, not a requirement of RP66: the files are byte
+      for byte the same
+    remediation: Keep one of the files.
     check: { kind: unique_in_folder, by: content }

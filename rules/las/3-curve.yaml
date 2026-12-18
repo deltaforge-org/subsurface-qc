@@ -9,11 +9,22 @@ rules:
     severity: error
     category: header
     dimension: uniqueness
+    status: development
     description: >
-      Before LAS 3.0 a file has one ~Curve section. A LAS 3.0 file defines each
-      of its data tables in a section of its own, where one index curve rightly
-      appears in several, so the rule is for the earlier versions.
-    reference: CWLS LAS 2.0, ~Curve Information section
+      No mnemonic, case ignored, appears twice in the ~Curve section of a LAS
+      1.2 or 2.0 file. A curve that shares its mnemonic with another cannot
+      be told from it by a reader that addresses curves by name. Kept in
+      development: LAS 1.2 and 2.0 say only that a mnemonic is not restricted
+      and is defined on its own line, and do not require the mnemonics of a
+      section to differ (LAS 3.0 does, through the [n] suffixes and
+      associations of its sections, but a LAS 3.0 index curve rightly appears
+      in several definition sections, which this rule cannot tell apart).
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (III) and LAS 2.0 (update February
+      2017) section 5.5 (the mnemonics are not restricted but must be defined
+      on the line in which they appear); LAS 3.0 File Structure (June 2000),
+      Parameter Data Line Arrays (two identical mnemonics in one section take
+      associations or [n] suffixes)
     remediation: Give each curve a mnemonic of its own.
     versions: ['1.2', '2.0']
     check: { kind: header_names_unique, section: curve }
@@ -23,7 +34,20 @@ rules:
     severity: warning
     category: data
     dimension: conformity
-    reference: CWLS LAS 2.0, ~Curve Information section (the first curve is DEPT, DEPTH, TIME or INDEX)
+    description: >
+      A LAS 2.0 log has a curve named DEPT, DEPTH, TIME or INDEX, the only
+      mnemonics LAS 2.0 allows for the index, which is its first curve. The
+      rule asks that such a curve is there; that it is the first is what the
+      standard says, and is not checked here. LAS 1.2 says only that the
+      first curve should normally be depth, and LAS 3.0 does not restrict the
+      index's mnemonic, so neither is judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.5 ("The only valid
+      mnemonics for the index channel are DEPT, DEPTH, TIME or INDEX");
+      LAS 1.2 (1990) appendix part 4 (III) ("The first curve described should
+      normally be depth")
+    remediation: Name the index curve DEPT, DEPTH, TIME or INDEX and write it first.
+    versions: ['2.0']
     check: { kind: column_present, columns: [DEPT, DEPTH, TIME, INDEX], require: any }
 
   - id: las.curve.index_unit
@@ -31,5 +55,18 @@ rules:
     severity: error
     category: data
     dimension: completeness
-    reference: CWLS LAS 2.0, ~Curve Information section
+    description: >
+      The first curve of a LAS 1.2 or 2.0 log, its index, declares a unit:
+      M, F or FT for a depth, the unit of a time or of an index number
+      otherwise. LAS 2.0 requires the units of STRT, STOP, STEP and the index
+      to match, which needs the index to have one. LAS 3.0 gives a column a
+      unit only if its data has one, so a LAS 3.0 file is not judged.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 ("If the index is
+      depth, the units must be M (metres), F (feet) or FT (feet). Units must
+      match on the lines relating to STRT, STOP, STEP and the index (first)
+      channel"); LAS 1.2 (1990) appendix part 4 (II); LAS 3.0 File Structure
+      (June 2000), line structure (UNIT, if data has a unit)
+    remediation: Write the unit of the index curve after its mnemonic in the ~Curve section.
+    versions: ['1.2', '2.0']
     check: { kind: column_unit_declared, columns: [$first] }

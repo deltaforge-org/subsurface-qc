@@ -1,13 +1,13 @@
 # What an Irap surface, binary or classic ASCII, asks of its header and its
-# nodes.
+# nodes. No public specification of the format exists; these rules rest on
+# the public reference implementations, equinor/xtgeo and equinor/surfio.
 pack: irap
 group: 'Irap surface'
 version: '1'
 title: Irap surfaces
 description: >
-  A grid that is not flipped, and nodes that read to their end.
+  Nodes that read to their end, and the orientation of the grid.
 formats: [irap]
-status: development
 subgroup: 'Surface'
 rules:
   - id: irap.header.y_increment
@@ -15,8 +15,18 @@ rules:
     severity: warning
     category: header
     dimension: conformity
-    description: A negative Y increment marks a flipped, left-handed grid.
-    reference: Irap surface header, YINC
+    status: development
+    description: >
+      The Y increment (YINC) of the header is 0 or more: the grid is
+      right-handed. Kept in development: the reference readers read a
+      negative YINC as a grid flipped in Y (xtgeo sets yflip to -1 and takes
+      the increment's size), so a sound surface may write one.
+    reference: >
+      Irap classic ASCII and Irap binary header, YINC, as equinor/xtgeo reads
+      it (src/xtgeo/surface/_regsurf_import.py: a negative yinc gives yflip
+      -1) and equinor/surfio (src/lib/include/irap.h); no public
+      specification of the format exists
+    remediation: Check the orientation of the surface; write YINC positive with the rows in the order it implies.
     check:
       kind: header_field_range
       field: { section: grid, name: y_increment }
@@ -27,6 +37,13 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    description: The file holds the columns by rows nodes its header declares.
-    reference: Irap surface node block
+    description: >
+      The file holds the NX times NY nodes its header declares, and each
+      reads as a number.
+    reference: >
+      Irap classic ASCII and Irap binary node block, NX by NY values after
+      the header, as equinor/xtgeo (_regsurf_import.py) and equinor/surfio
+      (irap_import_ascii.cpp, irap_import_binary.cpp) read it; no public
+      specification of the format exists
+    remediation: Deliver the surface again whole.
     check: { kind: data_readable }

@@ -9,7 +9,6 @@ description: >
   The schema version of the package and the identity and citation of each
   object in it.
 formats: [resqml]
-status: development
 subgroup: 'Objects'
 rules:
   - id: resqml.structure.version
@@ -17,7 +16,18 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    reference: RESQML 2.0.1 and 2.2, the schemaVersion attribute of each object
+    status: development
+    description: >
+      The schemaVersion the objects declare is 2.0 or 2.0.1 (RESQML 2.0.1,
+      whose objects write the Energistics common version 2.0) or 2.2. Kept in
+      development: only RESQML 2.0.1 is in the reference library (2.2 is
+      published behind The Open Group's sign-in), and a RESQML 2.2 package
+      may hold Energistics common 2.3 objects, such as ColumnBasedTable, that
+      declare 2.3, so a sound package can fail.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, AbstractObject attribute schemaVersion (required); RESQML 2.0.1
+      Technical Usage Guide (September 2015)
+    remediation: Check the version of RESQML the package is written in.
     check: { kind: version_in, versions: ['2.0', '2.0.1', '2.2'] }
 
   - id: resqml.objects.uuid_form
@@ -25,7 +35,16 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: Energistics common, the uuid attribute (RFC 4122 form)
+    description: >
+      Every object's uuid is 32 hexadecimal digits in groups of 8, 4, 4, 4
+      and 12, joined by hyphens, case ignored.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd (AbstractObject
+      attribute uuid) and BaseTypes.xsd, UuidString (pattern
+      [a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12});
+      RESQML 2.0.1 Technical Usage Guide section 2.1.3 (RFC 4122; RESQML is
+      case-insensitive for UUIDs)
+    remediation: Give the object a UUID in its canonical form.
     check:
       kind: value_matches
       columns: [uuid]
@@ -36,7 +55,17 @@ rules:
     severity: error
     category: data
     dimension: uniqueness
-    reference: Energistics packaging conventions, one part for each uuid
+    description: >
+      No two objects of the package have the same uuid: RESQML gives every
+      instance of a data object a UUID of its own, and two objects that share
+      one are two versions of one object that a reader cannot tell apart.
+    reference: >
+      RESQML 2.0.1 Technical Usage Guide section 2.1.3 ("RESQML requires use
+      of a universally unique identifier (UUID) for each instance of a RESQML
+      data object") and section 3.2.2 (one UUID in two files marks two
+      versions of the same entity); Energistics Packaging Conventions 1.0,
+      section 3.2.2 (the UUID, a mandatory element of every XML data object)
+    remediation: Keep one version of the object in the package, or give the other object a UUID of its own.
     check: { kind: unique, columns: [uuid] }
 
   - id: resqml.objects.title
@@ -44,7 +73,11 @@ rules:
     severity: error
     category: data
     dimension: completeness
-    reference: Energistics common, Citation/Title
+    description: Every object's Citation gives its Title.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, Citation, Title (minOccurs 1); Energistics Packaging Conventions
+      1.0, section 3.2.2 (the citation, with its title, is mandatory)
+    remediation: Give the object's citation a title.
     check: { kind: null_fraction, columns: [title], max: 0 }
 
   - id: resqml.objects.originator
@@ -52,7 +85,13 @@ rules:
     severity: warning
     category: data
     dimension: completeness
-    reference: Energistics common, Citation/Originator
+    description: >
+      Every object's Citation gives its Originator: the person who
+      originated the object, or, where that is not known, the user who
+      created the file.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, Citation, Originator (minOccurs 1, maxOccurs 1)
+    remediation: Name the object's originator in its citation.
     check: { kind: null_fraction, columns: [originator], max: 0 }
 
   - id: resqml.objects.creation
@@ -60,7 +99,15 @@ rules:
     severity: warning
     category: data
     dimension: validity
-    reference: Energistics common, Citation/Creation (xsd:dateTime)
+    description: >
+      Every Creation the citations give is a date and time,
+      YYYY-MM-DDThh:mm:ss with an optional fraction of a second and an
+      optional zone (Z or an offset). The schema's documentation asks for the
+      zone; the rule does not require it.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, Citation, Creation (xs:dateTime; "Format:
+      YYYY-MM-DDThh:mm:ssZ[+/-]hh:mm")
+    remediation: Write the object's creation time as YYYY-MM-DDThh:mm:ssZ.
     check:
       kind: value_matches
       columns: [creation]
@@ -71,5 +118,8 @@ rules:
     severity: warning
     category: data
     dimension: completeness
-    reference: Energistics common, Citation/Creation
+    description: Every object's Citation gives its Creation time.
+    reference: >
+      Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, Citation, Creation (minOccurs 1, maxOccurs 1)
+    remediation: Write the object's creation time in its citation.
     check: { kind: null_fraction, columns: [creation], max: 0 }

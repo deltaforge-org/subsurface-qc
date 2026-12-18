@@ -1,6 +1,8 @@
 # What ECLIPSE grid keywords ask of a GRDECL file's cells: property values
 # within the ranges their keywords define, and the corner-point geometry a
-# grid is built from.
+# grid is built from. Schlumberger's ECLIPSE reference manual is not public;
+# these rules rest on the OPM Flow Reference Manual, whose GRID section
+# keywords are ECLIPSE's.
 #
 # A property rule comes to not_applicable for a file that does not carry the
 # keyword.
@@ -12,7 +14,6 @@ description: >
   Cells that read to their end, the corner-point geometry, and porosity,
   net-to-gross, permeability and active cell values within their ranges.
 formats: [grdecl]
-status: development
 subgroup: 'Cells'
 rules:
   - id: grdecl.cells.readable
@@ -20,8 +21,15 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    description: Every keyword's data, with its n*value repeats, gives the values its grid calls for.
-    reference: ECLIPSE keyword syntax, GRID section keywords
+    description: >
+      Every keyword's data, with its n*value repeats, gives the values its
+      grid calls for and ends with a slash. A file of record keywords alone
+      (FAULTS, MULTFLT) reads as no cells.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 3.4 Keyword Formats (data terminated by a slash; repeat
+      counts) and the GRID section keywords (the number of entries
+      corresponds to NX x NY x NZ, or to the cells of a BOX)
+    remediation: Deliver the file again whole, or close the keyword the finding names with a slash.
     check: { kind: data_readable }
 
   - id: grdecl.cells.operations
@@ -29,11 +37,17 @@ rules:
     severity: warning
     category: structure
     dimension: consistency
+    status: development
     description: >
-      MULTIPLY, COPY, ADD, EQUALS, a BOX and the like change arrays after the
-      file writes them, so the values the other rules check are as written,
-      not as the model has them.
-    reference: ECLIPSE GRID and EDIT sections, the operation keywords
+      The file holds no keyword that changes arrays after they are written
+      (MULTIPLY, COPY, ADD, EQUALS, BOX and the like), so the values the
+      other rules check are the values the model uses. Kept in development:
+      these keywords are sound ECLIPSE input, and the rule reports that the
+      reader read the arrays as written, not a fault of the file.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), GRID and EDIT section operation keywords (ADD, COPY, EQUALS,
+      MULTIPLY, BOX)
+    remediation: Nothing to correct in the file; read the arrays as the simulator applies them where it matters.
     check: { kind: reader_note, note: grdecl.operations_not_applied }
 
   - id: grdecl.cells.geometry
@@ -46,7 +60,10 @@ rules:
       COORD and ZCORN for the grid SPECGRID declares. A file of properties alone
       has none, by design, so the rule is for a delivery that requires every
       GRDECL file to carry its own geometry, which turns it on.
-    reference: ECLIPSE GRID section, SPECGRID, COORD and ZCORN
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), GRID section, SPECGRID, COORD and ZCORN (the corner-point grid
+      geometry)
+    remediation: Deliver the grid's COORD and ZCORN with its properties.
     check: { kind: part_present, part: geometry }
 
   - id: grdecl.cells.porosity
@@ -54,7 +71,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE GRID section, PORO
+    description: Every PORO value is from 0 to 1, a fraction of the bulk volume.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.180 (PORO: real numbers greater than or equal to
+      zero and less than or equal to one, dimensionless)
+    remediation: Write the porosity as a fraction; an undefined cell's porosity as 0 with the cell inactive.
     check: { kind: value_range, columns: [poro], min: 0, max: 1 }
 
   - id: grdecl.cells.net_to_gross
@@ -62,7 +83,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE GRID section, NTG
+    description: Every NTG value is from 0 to 1.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.155 (NTG: real numbers greater than or equal to zero
+      and less than or equal to one)
+    remediation: Write the net-to-gross as a fraction from 0 to 1.
     check: { kind: value_range, columns: [ntg], min: 0, max: 1 }
 
   - id: grdecl.cells.permeability
@@ -70,7 +95,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE GRID section, PERMX, PERMY and PERMZ
+    description: No PERMX, PERMY or PERMZ value is less than 0.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.171 (PERMX: an array of real positive numbers, mD),
+      and PERMY and PERMZ alike
+    remediation: Write the permeability in mD, 0 or more; an undefined cell's as 0 with the cell inactive.
     check: { kind: value_range, columns: [permx, permy, permz], min: 0 }
 
   - id: grdecl.cells.active
@@ -78,5 +107,9 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE GRID section, ACTNUM
+    description: Every ACTNUM value is 0 (inactive) or 1 (active).
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.1 (ACTNUM: an array of integers equal to either 0 or
+      1; 0 indicates the cell is inactive)
+    remediation: Write each cell's ACTNUM as 0 or 1.
     check: { kind: value_in, columns: [actnum], in: [0, 1] }

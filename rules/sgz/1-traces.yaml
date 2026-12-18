@@ -1,4 +1,6 @@
-# What an SGZ cube asks of its compressed blocks.
+# What an SGZ cube asks of its compressed blocks. SGZ is the file format of
+# equinor/seismic-zfp, whose public file specification (docs/file-
+# specification.md) these rules rest on.
 pack: sgz
 group: 'SGZ'
 version: '1'
@@ -6,7 +8,6 @@ title: SGZ seismic cubes
 description: >
   Compressed blocks that are all inside the file and decode.
 formats: [sgz]
-status: development
 subgroup: 'Traces'
 rules:
   - id: sgz.traces.readable
@@ -14,6 +15,13 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    description: The compressed data starts after the header blocks the file declares, and every block of it decodes.
-    reference: SGZ header (header block count, dimensions, block shape) and compressed blocks
+    description: >
+      The compressed data starts after the header blocks the file declares,
+      every block of it decodes, and the footer of variant trace header
+      values follows.
+    reference: >
+      equinor/seismic-zfp, docs/file-specification.md (the header of 4K
+      blocks, its number in bytes 0-3, the ZFP-compressed data and the
+      footer, with the size of each)
+    remediation: Deliver the cube again whole.
     check: { kind: data_readable }

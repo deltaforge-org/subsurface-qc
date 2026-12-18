@@ -24,6 +24,13 @@ parameters:
       whatever unit the file writes it in. The deepest hole ever drilled, the
       Kola Superdeep Borehole, reached 12,262 m; a deeper value is a depth in
       the wrong unit or a typing slip.
+  max_md:
+    default: 15240
+    description: >
+      The deepest measured depth, along the hole, a depth of the file may have, in
+      metres whatever unit the file writes it in. 15,240 m (50,000 ft) is at the limit
+      of the longest extended-reach wells; a deeper value is most often a depth in feet
+      written as metres, or a typing slip. A business whose wells are shorter sets less.
 rules:
   - id: witsml.extended.tvd_within_reach
     title: No true vertical depth reading is deeper than a well can reach
@@ -68,3 +75,164 @@ rules:
       that: convert(value, unit, 'm') <= $param.max_tvd
       where: "matches(mnemonic, '(?i)^(TVDSS|SSTVD)$') and not empty(value) and value != -999.25 and unitDimension(unit) = 'length'"
       part: {log_data: 'true', long_form: 'true'}
+
+  - id: witsml.extended.wellbore_kickoff_above_md
+    title: Every wellbore kicks off above its measured depth
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      The mdKickoff of every wellbore is not deeper than its md: a top is above, or at,
+      the bottom of its own interval. Both are taken to metres from their own uom, so
+      one written in feet and the other in metres are compared rightly. The kickoff is
+      where the wellbore leaves its parent, and md is the depth the wellbore has
+      reached, so the kickoff is not below it. Both are measured from the same datum,
+      the document's default, so a document that names a datum for either (a datum
+      attribute) is not judged, and neither is a wellbore that lacks one of them or
+      writes a unit QC does not know as a length. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd mdKickoff and md;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the mdKickoff and md of the wellbore, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(md_kickoff_attr_datum) and not hasColumn(md_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(md_kickoff, md_kickoff_attr_uom, "m") <= convert(md, md_attr_uom, "m")'
+      where: 'unitDimension(md_kickoff_attr_uom) = "length" and unitDimension(md_attr_uom) = "length"'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.wellbore_kickoff_within_reach
+    title: The kickoff depth of every wellbore is not above its datum and is within reach
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      The kickoff depth (mdKickoff) of every wellbore is not above its datum (0 or
+      more), and, taken to metres from its uom, at most max_md (15,240 m unless a run
+      sets it): a measured depth runs along the hole from the datum down, and no well
+      reaches further. A value in a unit QC does not know as a length is not judged.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd mdKickoff
+      (measuredDepthCoord, typ_dataTypes.xsd: "Positive moving from the reference datum
+      toward the bottomhole"); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Check the mdKickoff of the wellbore and its unit.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_kickoff >= 0 and convert(md_kickoff, md_kickoff_attr_uom, "m") <= $param.max_md'
+      where: 'unitDimension(md_kickoff_attr_uom) = "length"'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.sidetrack_kicks_off_below_surface
+    title: Every sidetrack kicks off below the surface
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      A wellbore whose type is sidetrack (typeWellbore) leaves a wellbore that already
+      exists, so its kickoff measured depth (mdKickoff) is more than 0. Wellbores of
+      other types, and sidetracks that give no kickoff depth, are not judged. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd typeWellbore
+      (WellboreType "sidetrack": "a deviation from a given wellbore", typ_catalog.xsd)
+      and mdKickoff; inspired by the data-quality rules of industry standards such as
+      PPDM
+    remediation: Check the sidetrack's kickoff depth.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_kickoff > 0'
+      where: 'type_wellbore = "sidetrack"'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.initial_wellbore_kicks_off_at_surface
+    title: The first wellbore of a well gives no kickoff below the surface
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      A wellbore whose type is initial is the first drilled in its well and starts at
+      the surface, so a kickoff measured depth it gives (mdKickoff) is 0. The schema
+      does not say what mdKickoff of a first wellbore holds, and some writers may put
+      the kickoff point of a directional well there, so the rule is in development.
+      Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd typeWellbore
+      (WellboreType "initial": "the first wellbore that has been drilled, or attempted,
+      in a given well") and mdKickoff; inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Check the type and the kickoff depth of the wellbore.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'md_kickoff = 0'
+      where: 'type_wellbore = "initial"'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.wellbore_kickoff_tvd_above_tvd
+    title: Every wellbore's kickoff is not deeper in true vertical depth than its bottom
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      The tvdKickoff of every wellbore is not deeper than its tvd: a top is above, or
+      at, the bottom of its own interval. Both are taken to metres from their own uom,
+      so one written in feet and the other in metres are compared rightly. A wellbore
+      that climbs after its kickoff, as some horizontal wells do, ends shallower than it
+      started, so the rule is in development. Both are measured from the same datum, the
+      document's default, so a document that names a datum for either (a datum
+      attribute) is not judged, and neither is a wellbore that lacks one of them or
+      writes a unit QC does not know as a length. Affirmed against the WITSML 1.4.1.1
+      schema; its change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it,
+      so a document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd tvdKickoff and tvd;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the tvdKickoff and tvd of the wellbore, and their units.
+    versions: ['1.4.1.0', '1.4.1.1']
+    when: 'not hasColumn(tvd_kickoff_attr_datum) and not hasColumn(tvd_attr_datum)'
+    check:
+      kind: row_assert
+      that: 'convert(tvd_kickoff, tvd_kickoff_attr_uom, "m") <= convert(tvd, tvd_attr_uom, "m")'
+      where: 'unitDimension(tvd_kickoff_attr_uom) = "length" and unitDimension(tvd_attr_uom) = "length"'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.wellbore_tvd_positive
+    title: Every wellbore's true vertical depth is more than 0
+    severity: warning
+    category: data
+    dimension: validity
+    status: development
+    description: >
+      The true vertical depth a wellbore has reached (tvd) is more than 0: its bottom is
+      below its datum. A vertical depth measured from a datum such as sea level can be
+      negative for a shallow well on high ground, and the Energistics example wellbore
+      writes 0 for a wellbore not yet drilled, so the rule is in development. Affirmed
+      against the WITSML 1.4.1.1 schema; its change list (CHANGE_DETAIL_WITSML.TXT)
+      leaves this as 1.4.1.0 has it, so a document of either version is judged, and one
+      of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd tvd
+      (wellVerticalDepthCoord, typ_dataTypes.xsd: "Positive moving downward from the
+      reference datum"); inspired by the data-quality rules of industry standards such
+      as PPDM
+    remediation: Check the wellbore's true vertical depth and its datum.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: row_assert
+      that: 'tvd > 0'
+      part: {object: 'wellbore'}

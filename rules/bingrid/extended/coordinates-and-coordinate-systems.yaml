@@ -258,3 +258,79 @@ rules:
       where: >-
         record = "HC,0,3,0"
         and matches(value, '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *, *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+) *(,.*)?$')
+
+  - id: bingrid.extended.latitude_longitude_given_in_geographic_crs
+    title: Every position in a geographic reference system gives its latitude and longitude
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A bin node (B6) or survey perimeter point (M6) gives its position in
+      the two coordinate reference systems its record type definition names
+      (H6,1,0,0 or H6,2,0,0), and in a geographic one (HC,1,4,0 type 2 or 3,
+      or a compound whose horizontal part is one) its first two coordinates
+      are a latitude and a longitude. The tuple in the first system is
+      written for every position of a record and that in the second for the
+      first, so such a position gives at least one of the two. A later
+      position of a record, whose second tuple P6/11 makes optional, is not
+      held to its second system; a position whose systems' types the header
+      does not declare is not judged. A latitude given without its longitude,
+      or the reverse, is latitude_with_longitude's to report.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), section 5.3 Table 9 (the
+      coordinate fields of each CRS type: geographic 2D and 3D, latitude and
+      longitude) and Table 10 (CRSTYPEREF), record HC,1,4,0 (CRS type), and
+      sections 8 to 11, records H6,1,0,0 and H6,2,0,0 (the two CRS numbers)
+      and B6 and M6 (the position tuple in CRS 2 is mandatory for the first
+      set of positions in each record, optional in later sets); inspired by
+      the data-quality rules of industry standards such as PPDM
+    remediation: Give each position its latitude and longitude in the geographic system its record type names.
+    check:
+      kind: row_assert
+      that: not empty(latitude) or not empty(longitude)
+      empty_values: judge
+      where: crs_1_geographic = true or (crs_2_geographic = true and set_index = 0)
+
+  - id: bingrid.extended.height_given_in_crs_with_vertical_axis
+    title: Every position in a reference system with a vertical axis gives its height or depth
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A bin node (B6) or survey perimeter point (M6) whose record type puts
+      it in a coordinate reference system with a vertical axis (a
+      geographic 3D, vertical or compound CRS, HC,1,4,0 type 3, 5 or 7, or
+      one whose declared axes point up or down) gives that system's third
+      coordinate, the ellipsoidal height or the gravity-related height or
+      depth: the tuple of such a system is three coordinates, and P6/11 has
+      only those of a two-dimensional system left blank. The first system is
+      held to this for every position of a record, the second for the first
+      position. The second system of a later position, which P6/11 makes
+      optional, is not judged, and neither is the second system of a record
+      whose two systems are of one kind (two map grids, two bin grids), whose
+      second tuple the reader does not keep apart from the first; nor a
+      position whose systems' types the header does not declare. A position
+      in two systems that both have a vertical axis passes when it gives
+      either height.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), section 5.3 Table 9 (the
+      coordinate fields of each CRS type: coordinate field 3 is the
+      ellipsoidal height of a geographic 3D CRS, the height or depth of a
+      vertical CRS and the vertical CRS's coordinate of a compound CRS, and
+      is left blank for a projected, geographic 2D or engineering 2D CRS)
+      and Table 10 (CRSTYPEREF), records HC,1,4,0, HC,1,6,0 and HC,1,6,1,
+      and sections 8 to 11, records H6,1,0,0, H6,2,0,0, B6 and M6 (CRS 1 and
+      CRS 2 coordinate 3; the position tuple in CRS 2 is mandatory for the
+      first set of positions in each record); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Give each position its height or depth in the system with a vertical axis its record type names,
+      or name a two-dimensional system for it.
+    check:
+      kind: row_assert
+      that: not empty(height) or not empty(bin_height)
+      empty_values: judge
+      where: >-
+        crs_1_vertical = true
+        or (crs_2_vertical = true and set_index = 0
+            and (crs_1_geographic != crs_2_geographic
+                 or (not empty(bin_i) and not empty(easting))))

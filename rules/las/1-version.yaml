@@ -16,7 +16,13 @@ rules:
     severity: error
     category: structure
     dimension: conformity
-    reference: CWLS LAS, ~Version section, VERS
+    description: >
+      The ~Version section gives VERS, the version of the standard the file
+      is written in. Every version requires it.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (I) (the ~V section must contain
+      VERS); LAS 2.0 (update February 2017) section 5.3; LAS 3.0 File
+      Structure (June 2000), ~Version Required Contents
     remediation: Add a ~Version section with VERS first in the file, as the standard requires.
     check: { kind: version_declared }
 
@@ -25,7 +31,14 @@ rules:
     severity: error
     category: structure
     dimension: conformity
-    reference: CWLS LAS 1.2, 2.0 and 3.0
+    description: >
+      VERS is 1.2, 2.0 or 3.0, the versions the CWLS has published (2.0 is
+      also 2 and 2.00). A version such as 2.1 names no standard, so what the
+      file means cannot be read against one.
+    reference: >
+      CWLS LAS 1.2 (September 1990), LAS 2.0 (1992, update February 2017)
+      and LAS 3.0 File Structure (June 2000), each ~Version section, VERS
+    remediation: Write the version the file follows as VERS, 1.2, 2.0 or 3.0.
     check: { kind: version_in, versions: ['1.2', '2.0', '3.0'] }
 
   - id: las.structure.sections
@@ -33,7 +46,15 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: CWLS LAS 1.2 and 2.0, required sections
+    description: >
+      A LAS 1.2 or 2.0 file has the ~V, ~W and ~C sections, each holding at
+      least one line. A LAS 3.0 file may define its log in a ~Log_Definition
+      section in place of ~Curve, so it is not judged here.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (~V, ~W and ~C are mandatory); LAS
+      2.0 (update February 2017) section 3.0 (~V, ~W and ~C are required
+      sections)
+    remediation: Write the ~Version, ~Well and ~Curve sections the standard requires.
     versions: ['1.2', '2.0']
     check:
       kind: header_field_present
@@ -48,7 +69,14 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    reference: CWLS LAS, ~Version section
+    description: >
+      The ~Version section has a VERS and a WRAP line, each with a value.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (I) and LAS 2.0 (update February
+      2017) section 5.3 (the section must contain VERS and WRAP); LAS 3.0
+      File Structure (June 2000), ~Version Required Contents (VERS, WRAP and
+      DLM, the value of each one of the indicated values)
+    remediation: Write VERS and WRAP in the ~Version section.
     check:
       kind: header_field_present
       fields:
@@ -56,22 +84,41 @@ rules:
         - { section: version, name: WRAP }
 
   - id: las.header.wrap
-    title: WRAP is YES or NO
+    title: WRAP is YES or NO, and NO in a LAS 3.0 file
     severity: warning
     category: header
     dimension: validity
-    reference: CWLS LAS, ~Version section, WRAP
+    description: >
+      WRAP says whether a depth step's readings run over several lines (YES)
+      or are on one (NO). LAS 3.0 dropped wrapping, so NO is its only legal
+      value. Case is ignored. A file without a WRAP value is
+      las.header.version_fields's to report.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (I) and LAS 2.0 (update February
+      2017) section 5.3 (WRAP. YES or WRAP. NO); LAS 3.0 File Structure (June
+      2000), ~Version section ("NO is the only legal LAS 3.0 value for WRAP")
+    remediation: Write WRAP as YES or NO, and NO in a LAS 3.0 file.
+    when: 'not empty($header.version.WRAP)'
     check:
-      kind: header_field_in
-      field: { section: version, name: WRAP }
-      in: ['YES', 'NO']
+      kind: assert
+      that: >-
+        upper(trim($header.version.WRAP)) = "NO"
+        or (upper(trim($header.version.WRAP)) = "YES" and $file.version != "3.0")
 
   - id: las.header.delimiter
     title: A declared delimiter is SPACE, COMMA or TAB
     severity: error
     category: header
     dimension: conformity
-    reference: CWLS LAS 3.0, ~Version section, DLM
+    description: >
+      The DLM value of a LAS 3.0 file is one of the three words the standard
+      allows, case ignored. A DLM line without a value means SPACE and is not
+      judged.
+    reference: >
+      CWLS LAS 3.0 File Structure (June 2000), ~Version section, DLM ("The
+      Value used for DLM must be one of the three possible words listed
+      above"; with no value, space delimiting is assumed)
+    remediation: Write DLM as SPACE, COMMA or TAB, the word and not the character.
     versions: ['3.0']
     check:
       kind: header_field_in

@@ -3,14 +3,16 @@ pack: ags4
 formats: [ags4]
 group: 'AGS4'
 subgroup: 'Groups'
-status: development
 rules:
   - id: ags4.groups.proj
     title: The file has a PROJ group
     severity: error
     category: structure
     dimension: completeness
-    reference: AGS4 rule 13
+    description: The file holds the PROJ group, the project the data is of.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 13 ("Each data file shall contain the PROJ GROUP")
+    remediation: Write the PROJ group.
     check: { kind: part_present, part: PROJ }
 
   - id: ags4.groups.proj_one_row
@@ -18,7 +20,10 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: AGS4 rule 13
+    description: The PROJ group holds one DATA row. A file without PROJ is ags4.groups.proj's to report.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 13 (the PROJ GROUP "shall contain only one data row")
+    remediation: Write one DATA row in the PROJ group.
     check: { kind: row_count, min: 1, max: 1, part: { group: PROJ } }
 
   - id: ags4.groups.tran
@@ -26,8 +31,11 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: AGS4 rule 14
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: The file holds the TRAN group, which says who produced the data, when, and to which AGS edition.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 14 ("Each data file shall contain the TRAN GROUP")
+    remediation: Write the TRAN group.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: TRAN }
 
   - id: ags4.groups.tran_one_row
@@ -35,8 +43,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: AGS4 rule 14
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: The TRAN group holds one DATA row. A file without TRAN is ags4.groups.tran's to report.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 14 (the TRAN GROUP "shall contain only one data row")
+    remediation: Write one DATA row in the TRAN group.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: row_count, min: 1, max: 1, part: { group: TRAN } }
 
   - id: ags4.groups.unit
@@ -44,8 +55,12 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: AGS4 rule 15
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: The file holds the UNIT group, where every unit it uses is listed and defined.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 15 ("Each data file shall contain the UNIT GROUP to list all
+      units used within the data file")
+    remediation: Write the UNIT group, with every unit the file uses.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: UNIT }
 
   - id: ags4.groups.type
@@ -53,6 +68,10 @@ rules:
     severity: error
     category: structure
     dimension: completeness
-    reference: AGS4 rule 17
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: The file holds the TYPE group, where every data type it uses is listed and defined.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 17 ("Each data file shall contain the TYPE GROUP to define
+      the field TYPEs used within the data file")
+    remediation: Write the TYPE group, with every data type the file uses.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check: { kind: part_present, part: TYPE }

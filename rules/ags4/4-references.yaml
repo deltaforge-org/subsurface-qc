@@ -6,15 +6,24 @@ pack: ags4
 formats: [ags4]
 group: 'AGS4'
 subgroup: 'References'
-status: development
 rules:
   - id: ags4.references.units_listed
     title: Every unit the file uses is listed in its UNIT group
     severity: error
     category: data
     dimension: consistency
-    reference: AGS4 rule 15
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: >
+      Every unit a UNIT row gives a heading is a UNIT_UNIT of the file's
+      UNIT group, case and all (the list is case sensitive). A heading
+      without a unit is passed over; a file without a UNIT group lists
+      nothing, so each unit it uses fails, beside ags4.groups.unit. The
+      values of PU headings, which Rule 15 also covers, are not judged here.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 15 ("Every unit of measurement entered in the UNIT row of a
+      GROUP ... shall be listed and defined in the UNIT GROUP"); edition 4.2
+      section 3.3 (PU: this list is case sensitive)
+    remediation: List every unit the file uses in its UNIT group.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [unit]
@@ -25,8 +34,17 @@ rules:
     severity: error
     category: data
     dimension: consistency
-    reference: AGS4 rule 17
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    description: >
+      Every data type a TYPE row gives a heading is a TYPE_TYPE of the
+      file's TYPE group, case and all (the list is case sensitive). A file
+      without a TYPE group lists nothing, so each type it uses fails, beside
+      ags4.groups.type.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 17 ("Every data type entered in the TYPE row of a GROUP shall
+      be listed and defined in the TYPE GROUP"); edition 4.2 section 3.3 (PT:
+      this list is case sensitive)
+    remediation: List every data type the file uses in its TYPE group.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [data_type]
@@ -37,14 +55,24 @@ rules:
     severity: warning
     category: data
     dimension: consistency
+    status: development
     description: >
-      A value of type PA is looked up among every ABBR_CODE; the heading it is
-      defined for is not compared.
-    reference: AGS4 rule 16
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+      A value of type PA is looked up among every ABBR_CODE of the file's
+      ABBR group, case ignored (the list is not case sensitive); the heading
+      it is defined for is not compared. Kept in development: AGS4 lets
+      several abbreviations be joined in one value with the TRAN_RCON
+      concatenator (CP+RC), each listed apart, and the rule looks the joined
+      value up whole, so a sound file can fail.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rule 16 and Rule 16a (abbreviations joined by the concatenation
+      character, each listed separately in the ABBR GROUP); edition 4.2
+      section 3.3 (PA: not case sensitive)
+    remediation: Define every abbreviation the file uses in its ABBR group.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: reference_resolves
       columns: [text]
+      case_insensitive: true
       where: { column: data_type, in: [PA] }
       target: { part: { group: ABBR }, column: ABBR_CODE }
 
@@ -53,8 +81,18 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    reference: AGS4 rules 11a and 11b, TRAN_DLIM and TRAN_RCON
-    versions: ['4.0', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
+    status: development
+    description: >
+      The TRAN group has the TRAN_DLIM and TRAN_RCON headings. Kept in
+      development: every AGS4 data dictionary, 4.0.3 to 4.2, marks both
+      headings OTHER, not REQUIRED, and Rules 11a and 11b give their defaults
+      (| and +), so a file without them is sound.
+    reference: >
+      AGS4, editions 4.1 (December 2020), 4.1.1 (March 2022) and 4.2 (December 2025), section 4.1.1, Rules 11a and 11b (TRAN_DLIM, default |; TRAN_RCON, default +);
+      AGS4 standard dictionaries 4.0.3 to 4.2, TRAN group (TRAN_DLIM and
+      TRAN_RCON have status OTHER)
+    remediation: Write TRAN_DLIM and TRAN_RCON in the TRAN group where the file uses record links or concatenated abbreviations.
+    versions: ['4.0', '4.0.1', '4.0.2', '4.0.3', '4.0.4', '4.1', '4.1.1', '4.2']
     check:
       kind: column_present
       columns: [TRAN_DLIM, TRAN_RCON]

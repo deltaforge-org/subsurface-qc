@@ -14,7 +14,8 @@
 #
 # Whether every curve of a measured quantity declares its unit, the depth and
 # the drilling curves among them, is the rule lis.frames.units_declared of the
-# LIS group.
+# LIS group; the pressures and the elapsed time a formation tester's gauges
+# record are gauge_curve_units_declared's.
 pack: lis
 formats: [lis]
 group: Extended
@@ -29,6 +30,13 @@ parameters:
       ft) is at the limit of the longest extended-reach wells; a deeper value
       is most often a depth in feet written as metres, or a typing slip. A
       business whose wells are shorter sets less.
+  flat_tail_rows:
+    default: 75
+    description: >
+      The most readings of one value a formation curve may hold:
+      formation_curves_vary accepts a curve whose readings over the whole
+      log are all one value only when it has at most this many. At a frame
+      spacing of 0.1524 m, 75 frames are 11.4 m of one reading.
 rules:
   - id: lis.extended.depth_base_below_datum
     title: The deepest depth of the log is below the depth reference
@@ -124,3 +132,79 @@ rules:
       that: >-
         $stat.dept.count = 0 or unitDimension(unitOf(dept)) != 'length'
         or convert($stat.dept.max, unitOf(dept), 'm') <= $param.max_md
+
+  - id: lis.extended.gauge_curve_units_declared
+    title: Every gauge pressure and elapsed time curve declares its unit
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A curve QC's mnemonic vocabulary knows as a pressure a formation
+      tester's gauge reads (BSG1, AQAP, FSAP, ASAP) or as the time elapsed
+      since a recording began (ETIM), as the tester's published logs name
+      them, writes its unit in the units field of its Datum Specification
+      Block: a pressure of 3000 is psi or kPa, a time of 60 seconds or
+      minutes. The other curves of a measured quantity, a gauge's
+      temperatures (AQAT, FSAT, ASAT) among them, are
+      lis.frames.units_declared's to judge; a curve QC does not know by its
+      mnemonic is not judged.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: Datum Specification
+      Block, Units (4 characters, comment 3(d): the units of measurement for
+      the datum); the gauge and elapsed time mnemonics as a
+      formation-pressure-while-drilling log and a log indexed by time
+      published with the lasio library's test examples write them (AQAP.psi,
+      BSG1.PSIG, ETIM.S); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the unit of each such curve in its Datum Specification Block.
+    check:
+      kind: column_unit_declared
+      columns:
+        - '$quantity:pressure'
+        - '$quantity:time'
+
+  - id: lis.extended.formation_curves_vary
+    title: No formation curve reads one value over the whole log
+    severity: warning
+    category: data
+    dimension: accuracy
+    description: >
+      In a log the Data Format Specification says was recorded going up or
+      down (its UP/DOWN flag is not 0, neither), whose depth curve is in a
+      unit of length and not one depth from top to bottom, a gamma ray (GR,
+      SGR, CGR), resistivity, bulk density (RHOB), neutron porosity (NPHI),
+      sonic or photoelectric curve with more than flat_tail_rows readings (75
+      unless a run sets it) does not read one value at all of them. The rock
+      changes along a hole and these tools read it with the scatter of every
+      measurement, so such a curve recorded nothing: a constant written in
+      place of readings, a tool that did not work, or a load that failed.
+      Each such curve is named. A reading equal to the absent value the Data
+      Format Specification declares is no value. A log recorded standing
+      still (flag 0) does not apply; a curve with flat_tail_rows readings or
+      fewer, a depth curve in no unit of length or of one depth, and a curve
+      QC does not know by its mnemonic are passed over.
+    reference: >
+      LIS-79 §4.1.6, Data Format Specification record: entry block type 4,
+      UP/DOWN flag (1 up, 255 down, 0 neither; up by default), the Absent
+      Value entry block and the depth curve, DEPT by the logging industry's
+      convention; the curves as QC's mnemonic vocabulary knows them; inspired
+      by the data-quality rules of industry standards such as PPDM
+    remediation: Check that each named curve was recorded and loaded; deliver its readings, or write
+      the absent value where the tool read nothing.
+    when: '$header.`Data Format Specification`.`UP/DOWN FLAG` != 0'
+    check:
+      kind: assert
+      that: >-
+        unitDimension(unitOf(dept)) != 'length'
+        or $stat.dept.min = $stat.dept.max
+        or $stat.$each.count <= $param.flat_tail_rows
+        or $stat.$each.min < $stat.$each.max
+      each:
+        - '$mnemonic:GR'
+        - '$mnemonic:SGR'
+        - '$mnemonic:CGR'
+        - '$quantity:resistivity'
+        - '$mnemonic:RHOB'
+        - '$quantity:acoustic'
+        - '$quantity:photoelectric'
+        - '$mnemonic:NPHI'

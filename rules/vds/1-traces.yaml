@@ -1,4 +1,6 @@
-# What a VDS volume asks of its chunks and its traces.
+# What a VDS volume asks of its chunks and its traces. VDS is described by
+# the public specification published with OpenVDS (docs/vds/specification),
+# which these rules rest on.
 pack: vds
 group: 'VDS'
 version: '1'
@@ -6,7 +8,6 @@ title: VDS seismic volumes
 description: >
   Chunks that decode, every trace read to its end.
 formats: [vds]
-status: development
 subgroup: 'Traces'
 rules:
   - id: vds.traces.readable
@@ -14,7 +15,12 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    description: Every chunk's data block descriptor decodes and its data is present.
-    reference: VDS volume data layout, layers and chunks
+    description: >
+      Every chunk of the layer the traces are read from decodes, with its
+      data present where its chunk metadata says it was written.
+    reference: >
+      OpenVDS, docs/vds/specification/Format.rst (layers, chunks and chunk
+      metadata; a chunk-metadata entry of 0 means a chunk not written) and
+      DiskStorageFormat.rst
+    remediation: Deliver the volume again whole.
     check: { kind: data_readable }
-

@@ -8,6 +8,23 @@ rules:
     severity: warning
     category: naming
     dimension: conformity
+    description: >
+      The file's extension, case ignored, is one QC lists for the format the
+      file is read as (ssqc formats lists them). Where a standard names the
+      extension it is in the list: .LAS (CWLS LAS 1.2 and 2.0), .p111,
+      .p211 and .p611 (IOGP P1/11, P2/11 and P6/11), .shp (ESRI shapefile).
+      For the formats whose standard names none, the list holds the
+      extensions their writers and their public reference readers use (for
+      ROFF the roff, roffasc and roffbin that xtgeo reads).
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 1, rule 6, and LAS 2.0 (update February 2017)
+      section 3.0 ("LAS files end in .LAS"); IOGP P1/11 and P2/11 (version
+      1.1, April 2015) and P6/11 (November 2012) section 2.1 ("The file
+      naming convention for a P1/11 file is filename.p111. For P2/11 and
+      P6/11 files the file extensions are .p211 and .p611"); ESRI Shapefile
+      Technical Description (July 1998), Naming Conventions (the suffix of
+      the main file is .shp); for the other formats the extensions of their
+      public reference implementations
     remediation: Rename the file with the extension of its format.
     check: { kind: extension_in, extensions: [$format] }
 
@@ -17,8 +34,16 @@ rules:
     category: naming
     dimension: conformity
     description: >
-      Spaces and other characters in a name are changed or refused by some
-      transfer tools and archives, so one file can arrive under several names.
+      The file's name, without its folder, uses only the portable filename
+      character set of POSIX: the letters A to Z and a to z, the digits 0 to
+      9, the dot, the underscore and the hyphen. A name with a space, an
+      accented letter or another character is not portable: some transfer
+      tools and archives change or refuse it, so one file can arrive under
+      several names.
+    reference: >
+      POSIX.1-2017 (IEEE Std 1003.1-2017), Base Definitions section 3.282
+      (Portable Filename Character Set) and section 4.8 (Filename
+      Portability: a portable filename consists only of that set)
     remediation: Rename the file with letters, digits, dots, underscores and hyphens only.
     check: { kind: file_name_forbids, pattern: '[^A-Za-z0-9._-]' }
 
@@ -27,6 +52,19 @@ rules:
     severity: warning
     category: naming
     dimension: uniqueness
-    description: Names are compared ignoring case, across the folders of the delivery.
+    status: development
+    description: >
+      Names are compared without their folders and ignoring case, across the
+      folders of the delivery. Two files of one name may be one file
+      delivered twice, but no standard asks a delivery for names that are
+      unique across its folders, and a delivery kept in a folder for each
+      well, line or run repeats names by design. A delivery that keeps
+      every file in one folder runs this rule; las.file.duplicate_content
+      and dlis.file.duplicate_content find the same bytes delivered twice
+      whatever the names.
+    reference: >
+      A practice of deliveries, not a format standard: no format standard QC
+      reads requires a file name to be unique across the folders of a
+      delivery
     remediation: Keep one of the files, or name them apart.
     check: { kind: unique_in_folder, by: name }

@@ -16,7 +16,16 @@ rules:
     severity: info
     category: structure
     dimension: conformity
-    reference: OGC Cloud Optimized GeoTIFF 1.0, requirement 2 (tiling), TileWidth and TileLength
+    description: >
+      Every image file directory gives TileWidth and TileLength: its image is
+      stored in tiles, not strips, as a cloud optimised GeoTIFF requires.
+      Inactive, since a striped GeoTIFF is a sound GeoTIFF; a delivery that
+      asks for cloud optimised files turns it on.
+    reference: >
+      OGC Cloud Optimized GeoTIFF 1.0 (OGC 21-026, 2023), Requirement 2,
+      /req/geotiff-format/tiling ("All Image File Directories (IFD) in a COG
+      file SHALL be organized into tiles"); TIFF 6.0 section 15
+    remediation: Write the image in tiles, for instance with a cloud optimised GeoTIFF writer.
     check: { kind: null_fraction, columns: [tile_width, tile_height], max: 0 }
 
   - id: geotiff.cog.square_tiles
@@ -24,5 +33,12 @@ rules:
     severity: info
     category: structure
     dimension: conformity
-    reference: OGC Cloud Optimized GeoTIFF 1.0, requirement 7 (tile sizes), TileWidth and TileLength
+    description: >
+      The TileWidth of every tiled image equals its TileLength, as a cloud
+      optimised GeoTIFF requires. Inactive, like geotiff.cog.tiled.
+    reference: >
+      OGC Cloud Optimized GeoTIFF 1.0 (OGC 21-026, 2023), Requirement 7,
+      /req/optimized_geotiff/small-sizes ("A COG file SHALL have square
+      tiles (TileWidth=TileLength)")
+    remediation: Write the image in square tiles.
     check: { kind: columns_compare, left: tile_width, compare: equal, right: tile_height }

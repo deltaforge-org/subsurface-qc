@@ -8,7 +8,6 @@ description: >
   Shapes and attribute records that read to their end, and no attribute
   record left marked deleted.
 formats: [shapefile]
-status: development
 subgroup: 'Features'
 rules:
   - id: shapefile.features.readable
@@ -16,7 +15,16 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    reference: ESRI Shapefile technical description (July 1998), main file records; dBASE records
+    description: >
+      Every record of the main file (.shp) reads to the length its record
+      header gives, and the dBASE table (.dbf) holds one record per shape,
+      in the order of the shapes.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), Organization of the
+      Main File (record headers and contents) and Organization of the dBASE
+      File ("The table must contain one record per shape feature. The record
+      order must be the same as the order of shape features")
+    remediation: Deliver the shapefile again, its .shp, .shx and .dbf together.
     check: { kind: data_readable }
 
   - id: shapefile.features.none_deleted
@@ -24,6 +32,18 @@ rules:
     severity: info
     category: data
     dimension: consistency
-    description: A record marked deleted still holds its shape, so a reader that ignores the flag reads a feature the file meant to remove.
-    reference: dBASE record deletion flag ('*' deleted, space active)
+    status: development
+    description: >
+      No record of the dBASE table carries the deletion flag (an asterisk in
+      its first byte; a space marks a record in use). A record marked deleted
+      still holds its shape, so a reader that honours the flag reads one
+      feature fewer than a reader that does not. Kept in development: the
+      ESRI description asks for one dBASE record per shape and says nothing
+      of the deletion flag, and the dBASE file format it refers to is not in
+      the reference library.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), Organization of the
+      dBASE File (a standard DBF file; one record per shape feature); the
+      dBASE record deletion flag
+    remediation: Pack the dBASE table, removing the shapes of its deleted records too, or clear the flag.
     check: { kind: value_in, columns: [dbf_deleted], in: ['false'] }

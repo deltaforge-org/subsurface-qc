@@ -8,10 +8,10 @@ group: 'GeoTIFF'
 version: '1'
 title: GeoTIFF rasters
 description: >
-  Strips or tiles that are all present, a positive pixel scale, coordinate
-  reference codes in the range EPSG codes take, and tiled images.
+  Strips or tiles that are all present, a pixel scale that is not zero,
+  coordinate reference codes outside the reserved range, and, where a
+  delivery asks for the profile, tiled images.
 formats: [geotiff]
-status: development
 subgroup: 'Images'
 rules:
   - id: geotiff.images.readable
@@ -19,22 +19,53 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    reference: TIFF 6.0, StripOffsets and StripByteCounts, TileOffsets and TileByteCounts
+    description: >
+      Every strip or tile that the StripOffsets and StripByteCounts, or the
+      TileOffsets and TileByteCounts, of every image file directory point to
+      lies inside the file and reads.
+    reference: >
+      TIFF Revision 6.0 (June 1992), StripOffsets and StripByteCounts, and
+      section 15, Tiled Images (TileOffsets and TileByteCounts)
+    remediation: Deliver the file again whole.
     check: { kind: data_readable }
 
   - id: geotiff.images.pixel_scale
-    title: Every pixel scale is positive
+    title: No pixel scale is zero
     severity: error
     category: header
     dimension: validity
-    reference: OGC GeoTIFF 1.1, ModelPixelScaleTag
-    check: { kind: value_range, columns: [pixel_scale_x, pixel_scale_y], min: 0.000000000001 }
+    description: >
+      The X and Y scale of every ModelPixelScaleTag is not zero: a pixel of
+      no size places every pixel of the row or column at one point. A
+      negative scale is a flip of the raster, which GeoTIFF 1.1 writes that
+      way, and passes. An image without the tag is passed over.
+    reference: >
+      OGC GeoTIFF 1.1 (OGC 19-008r4) Requirements Class ModelPixelScaleTag,
+      Requirements 10.3 (the scale factors in the X, Y and Z directions), 10.4
+      (positive ScaleX and ScaleY, the standard relationship) and 10.5
+      (reversals of orientation by the sign of the scale)
+    remediation: Write the size of a pixel in the model's units as the X and Y scale of ModelPixelScaleTag.
+    check:
+      kind: row_assert
+      that: 'pixel_scale_x != 0 and pixel_scale_y != 0'
 
   - id: geotiff.images.epsg_range
-    title: Every coordinate reference code is an EPSG code or user defined
+    title: No coordinate reference code is in the range GeoTIFF reserves
     severity: warning
     category: header
     dimension: validity
-    description: EPSG codes run from 1024 to 32766, and 32767 is user defined; 1 to 1023 are reserved.
-    reference: OGC GeoTIFF 1.1, coded GeoKey values
-    check: { kind: value_range, columns: [epsg], min: 1024, max: 32767 }
+    description: >
+      The ProjectedCRSGeoKey or GeodeticCRSGeoKey code of every image is not
+      in 1 to 1023, which GeoTIFF 1.1 reserves: it is 0 (intentionally
+      omitted), an EPSG code from 1024 to 32766, 32767 (user-defined) or a
+      private code from 32768 to 65535. An image without a code is passed
+      over.
+    reference: >
+      OGC GeoTIFF 1.1 (OGC 19-008r4) Requirements 3.1 and 3.2 (GeoKey values
+      0 and 32767), 12.3 to 12.6 (ProjectedCRSGeoKey: 1-1023 reserved,
+      1024-32766 EPSG, 32767 user-defined, 32768-65535 private) and 13.3 to
+      13.6 (GeodeticCRSGeoKey, the same ranges)
+    remediation: Write the EPSG code of the raster's coordinate reference system, or 32767 with a user-defined system.
+    check:
+      kind: row_assert
+      that: 'epsg = 0 or epsg >= 1024'

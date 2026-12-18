@@ -19,8 +19,17 @@ rules:
     severity: warning
     category: structure
     dimension: conformity
-    description: Seismic Unix files, which carry no reel header, are of revision 'su'.
-    reference: SEG-Y rev 1 and rev 2, binary file header bytes 3501-3502
+    description: >
+      The binary file header's revision number (bytes 3501-3502) is 0
+      (traditional SEG-Y of 1975), 1.0, 2.0 or 2.1, the revisions the SEG
+      has published. Seismic Unix files, which carry no reel header, are of
+      revision 'su' and pass.
+    reference: >
+      SEG-Y rev 1 (May 2002), binary file header bytes 3501-3502 (this field
+      is mandatory for all versions of SEG Y; zero is traditional SEG Y
+      conforming to the 1975 standard); SEG-Y rev 2.1 (October 2023), bytes
+      3501 (major) and 3502 (minor), both mandatory for all versions
+    remediation: Write the revision the file follows in binary header bytes 3501-3502.
     check: { kind: version_in, versions: ['0', '1.0', '2.0', '2.1', 'su'] }
 
   - id: segy.header.sample_interval
@@ -28,8 +37,18 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    description: A file that declares 0 leaves the interval to each trace header.
-    reference: SEG-Y rev 1, binary file header bytes 3217-3218
+    description: >
+      A SEG-Y rev 1 file's binary header gives a sample interval (bytes
+      3217-3218) of at least 1, which rev 1 makes mandatory for all data
+      types. Rev 0 only strongly recommends it, and rev 2.0 and 2.1 removed
+      the mandatory designation and may carry the interval in bytes
+      3273-3280 instead, so files of those revisions are not judged.
+    reference: >
+      SEG-Y rev 1 (May 2002), binary file header bytes 3217-3218 (sample
+      interval in microseconds, mandatory for all data types); SEG-Y rev 2.1
+      (October 2023) section 2 (almost all mandatory designations removed)
+    remediation: Write the sample interval in binary header bytes 3217-3218.
+    versions: ['1.0']
     check:
       kind: header_field_range
       field: { section: binary header, name: sample_interval_us }
@@ -40,8 +59,18 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    description: A file that declares 0 leaves the count to each trace header.
-    reference: SEG-Y rev 1, binary file header bytes 3221-3222
+    description: >
+      A SEG-Y rev 1 file's binary header gives the number of samples per data
+      trace (bytes 3221-3222), at least 1, which rev 1 makes mandatory for
+      all types of data. Rev 0 only strongly recommends it, and rev 2.0 and
+      2.1 removed the mandatory designation and may carry the count in bytes
+      3269-3272 instead, so files of those revisions are not judged.
+    reference: >
+      SEG-Y rev 1 (May 2002), binary file header bytes 3221-3222 (number of
+      samples per data trace, mandatory for all types of data); SEG-Y rev 2.1
+      (October 2023) section 2 (almost all mandatory designations removed)
+    remediation: Write the number of samples per trace in binary header bytes 3221-3222.
+    versions: ['1.0']
     check:
       kind: header_field_range
       field: { section: binary header, name: samples_per_trace }
@@ -52,21 +81,24 @@ rules:
     severity: info
     category: header
     dimension: completeness
+    status: development
     description: >
-      The distances of a SEG-Y file, its source to receiver offsets, the
-      elevations and depths of trace header bytes 41 to 68, and its source and
-      receiver coordinates where their unit is a length, are in the unit the
-      binary header's measurement system names (bytes 3255-3256: 1 metres,
-      2 feet). SEG-Y rev 1 and rev 2.0 call it highly recommended for every
-      kind of data, so a file that names neither is reported, for
-      information. Only the binary header is read. A Seismic Unix file, which
-      has no binary header, is not judged.
+      The binary header's measurement system (bytes 3255-3256) is 1 (metres)
+      or 2 (feet). The distances of a SEG-Y file, its offsets, the
+      elevations and depths of trace header bytes 41 to 68, and coordinates
+      whose unit is a length, are in that system. Only the binary header is
+      read; a Seismic Unix file, which has no binary header, is not judged.
+      Kept in development: rev 1 calls the field highly recommended, not
+      mandatory, rev 0 does not mark it among the fields it strongly
+      recommends, and rev 2.1 removed the designations, so a file that leaves
+      it 0 is not wrong by the standard.
     reference: >
       SEG-Y rev 0 (1975), convention 9e (all distances are in feet or meters,
-      the system specified in bytes 3255-3256); SEG-Y rev 1 (2002) and rev 2.0
-      (2017), binary file header bytes 3255-3256 (measurement system, highly
-      recommended for all types of data) and trace header bytes 41-68 (units
-      as specified in bytes 3255-3256)
+      the system specified in bytes 3255-3256); SEG-Y rev 1 (May 2002),
+      binary file header bytes 3255-3256 (measurement system, highly
+      recommended for all types of data); SEG-Y rev 2.1 (October 2023),
+      bytes 3255-3256 and section 2
+    remediation: Write 1 (metres) or 2 (feet) in binary header bytes 3255-3256.
     when: "$file.version != 'su'"
     check:
       kind: header_field_in

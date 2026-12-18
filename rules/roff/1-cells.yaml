@@ -1,4 +1,6 @@
-# What a ROFF grid or parameter file asks of its tags and its cells.
+# What a ROFF grid or parameter file asks of its tags and its cells. No
+# public specification of ROFF (Roxar Open File Format) exists; these rules
+# rest on the public reference implementations equinor/roffio (README, format description) and equinor/xtgeo (src/xtgeo/grid3d/_roff_grid.py, _roff_parameter.py).
 pack: roff
 group: 'ROFF'
 version: '1'
@@ -7,7 +9,6 @@ description: >
   The version tag, cells that read to their end, and porosity,
   net-to-gross and permeability values within their ranges.
 formats: [roff]
-status: development
 subgroup: 'Cells'
 rules:
   - id: roff.structure.version_declared
@@ -15,7 +16,17 @@ rules:
     severity: warning
     category: structure
     dimension: completeness
-    reference: ROFF version tag (major and minor)
+    status: development
+    description: >
+      The file holds the version tag, its major and minor version (2.0).
+      Kept in development: the reference implementations write the tag but
+      neither requires it when reading, so a file without it is not known to
+      be wrong.
+    reference: >
+      ROFF version tag (int major, int minor), as equinor/roffio describes it
+      (README, "Version tag ... currently 2.0") and writes it (writing.py);
+      no public specification exists
+    remediation: Write the version tag, major 2 and minor 0.
     check: { kind: version_declared }
 
   - id: roff.cells.readable
@@ -23,8 +34,13 @@ rules:
     severity: critical
     category: data
     dimension: integrity
-    description: The dimensions, corner lines and z values of a grid, and each parameter's array, have the sizes the dimensions call for.
-    reference: ROFF dimensions, cornerLines, zvalues and parameter tags
+    description: >
+      The dimensions, corner lines and z values of a grid, and each
+      parameter's array, read whole, with the sizes the dimensions call for.
+    reference: >
+      ROFF dimensions, cornerLines, zvalues and parameter tags, as
+      equinor/roffio (README, format description) and equinor/xtgeo (src/xtgeo/grid3d/_roff_grid.py, _roff_parameter.py) read them; no public specification exists
+    remediation: Deliver the file again whole.
     check: { kind: data_readable }
 
   - id: roff.cells.porosity
@@ -32,7 +48,17 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: Porosity, a fraction of the bulk volume
+    status: development
+    description: >
+      Every value of a parameter named poro is from 0 to 1; the undefined
+      value -999.0 is no value. Kept in development: ROFF records no unit and
+      no specification fixes that a parameter so named is a fraction rather
+      than a percentage.
+    reference: >
+      Porosity, a fraction of the bulk volume; ROFF parameter values and the
+      undefined value -999.0 for float parameters, as equinor/xtgeo
+      (_roff_parameter.py) reads them
+    remediation: Check the unit of the porosity parameter.
     check: { kind: value_range, columns: [poro], min: 0, max: 1 }
 
   - id: roff.cells.net_to_gross
@@ -40,7 +66,15 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: Net-to-gross, a fraction of the gross thickness
+    status: development
+    description: >
+      Every value of a parameter named ntg is from 0 to 1; the undefined value
+      -999.0 is no value. Kept in development, as roff.cells.porosity: ROFF
+      records no unit.
+    reference: >
+      Net-to-gross, a fraction of the gross thickness; ROFF parameter values,
+      as equinor/xtgeo (_roff_parameter.py) reads them
+    remediation: Check the unit of the net-to-gross parameter.
     check: { kind: value_range, columns: [ntg], min: 0, max: 1 }
 
   - id: roff.cells.permeability
@@ -48,5 +82,12 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: Permeability, a non-negative property of the rock
+    description: >
+      No value of a parameter named permx, permy or permz is less than 0,
+      whatever its unit; the undefined value -999.0 is no value.
+    reference: >
+      Permeability, a property of the rock that is never negative; ROFF
+      parameter values and the undefined value -999.0 for float parameters,
+      as equinor/xtgeo (_roff_parameter.py) reads them
+    remediation: Check the permeability parameter for values written in place of the undefined value.
     check: { kind: value_range, columns: [permx, permy, permz], min: 0 }

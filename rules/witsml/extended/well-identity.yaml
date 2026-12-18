@@ -69,3 +69,76 @@ rules:
       columns: [well_name]
       in: ['UNKNOWN', 'UNKN', 'UNK', 'N/A', 'NONE', 'TBD', 'TBA', 'NULL', '-', '?']
       part: {log_data: 'true'}
+
+  - id: witsml.extended.wellbore_number_stated
+    title: Every wellbore states its number
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every wellbore gives the operator's number for it (number) beside its name. The
+      schema leaves the number optional, and many wellbores carry only a name, so the
+      rule is in development. Affirmed against the WITSML 1.4.1.1 schema; its change
+      list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of
+      either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd name (minOccurs 1) and
+      number ("Operator borehole number", minOccurs 0); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the operator's wellbore number.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(number) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|number)$']
+      where: 'not empty(name)'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.wellbore_name_stated_with_number
+    title: Every wellbore that gives a number gives its name
+    severity: warning
+    category: data
+    dimension: completeness
+    description: >
+      A wellbore that gives its number gives its name (name) too, as the schema requires
+      of every wellbore. Affirmed against the WITSML 1.4.1.1 schema; its change list
+      (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a document of either
+      version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd name ("Human recognizable
+      context for the wellbore", minOccurs 1) and number; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the wellbore's name.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(name) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(number|name)$']
+      where: 'not empty(number)'
+      part: {object: 'wellbore'}
+
+  - id: witsml.extended.wellbore_shape_stated
+    title: Every wellbore states its shape
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every wellbore says what shape its path takes (shape: vertical, deviated, build
+      and hold, S-shaped, double kickoff or horizontal). The schema leaves it optional,
+      so the rule is in development. Affirmed against the WITSML 1.4.1.1 schema; its
+      change list (CHANGE_DETAIL_WITSML.TXT) leaves this as 1.4.1.0 has it, so a
+      document of either version is judged, and one of another version is not.
+    reference: >
+      Energistics WITSML 1.4.1.1 data schema: grp_wellbore.xsd shape ("POSC wellbore
+      trajectory shape", WellboreShape, typ_catalog.xsd, minOccurs 0); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Write the wellbore's shape.
+    versions: ['1.4.1.0', '1.4.1.1']
+    check:
+      kind: assert
+      that: '$stat.rows = 0 or (hasColumn(shape) and $stat.$each.count = $stat.rows)'
+      each: ['$match:^(name|shape)$']
+      where: 'not empty(name)'
+      part: {object: 'wellbore'}

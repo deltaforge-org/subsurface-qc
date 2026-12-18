@@ -9,7 +9,16 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    reference: API RP66 V1, ORIGIN set
+    description: >
+      The file holds an ORIGIN set, which identifies the logical file and the
+      circumstances it was made in. Every logical file must have one; the
+      rule asks it of the file as a whole, so a second logical file without
+      its own ORIGIN is not reported here.
+    reference: >
+      API RP66 V1 (POSC edition) section 5.2.1 ("Each Logical File must
+      contain at least one ORIGIN Set"); RP66 V2 Part 6 section 9.2 ("Every
+      logical file shall have at least one ORIGIN object")
+    remediation: Write an ORIGIN set after the file header of every logical file.
     check:
       kind: header_field_present
       fields: [{ section: ORIGIN }]
@@ -20,8 +29,18 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
-    reference: API RP66 V1, ORIGIN set, WELL-NAME; RP66 V2, DLIS-CONTEXT object
+    status: development
+    description: >
+      The file gives WELL-NAME, in its ORIGIN set (RP66 V1) or in the
+      DLIS-CONTEXT object its ORIGIN refers to (RP66 V2). Kept in
+      development: RP66 defines the attribute but does not require it (only
+      the File-Set-Number attribute of an ORIGIN must be present), so a file
+      without it is not wrong by the standard.
+    reference: >
+      API RP66 V1 (POSC edition) section 5.2.1, Figure 5-3, ORIGIN attribute
+      WELL-NAME (comment 14, the name of the well); RP66 V2 Part 8 section
+      9.4, Table 4, DLIS-CONTEXT attribute WELL-NAME
+    remediation: Write the well's name as the ORIGIN's WELL-NAME.
     check:
       kind: header_field_present
       fields: [{ section: ORIGIN, name: WELL-NAME }, { section: DLIS-CONTEXT, name: WELL-NAME }]
@@ -32,8 +51,17 @@ rules:
     severity: info
     category: header
     dimension: completeness
-    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
-    reference: API RP66 V1, ORIGIN set, FIELD-NAME; RP66 V2, DLIS-CONTEXT object
+    status: development
+    description: >
+      The file gives FIELD-NAME, in its ORIGIN set (RP66 V1) or in the
+      DLIS-CONTEXT object its ORIGIN refers to (RP66 V2); RP66 asks for
+      WILDCAT where the well is in no field. Kept in development: RP66
+      defines the attribute but does not require it.
+    reference: >
+      API RP66 V1 (POSC edition) section 5.2.1, Figure 5-3, ORIGIN attribute
+      FIELD-NAME (comment 15, WILDCAT when there is no field); RP66 V2 Part 8
+      section 9.4, Table 4, DLIS-CONTEXT attribute FIELD-NAME
+    remediation: Write the field's name, or WILDCAT, as the ORIGIN's FIELD-NAME.
     check:
       kind: header_field_present
       fields: [{ section: ORIGIN, name: FIELD-NAME }, { section: DLIS-CONTEXT, name: FIELD-NAME }]
@@ -44,8 +72,18 @@ rules:
     severity: info
     category: header
     dimension: completeness
-    description: RP66 V1 gives it in the ORIGIN set; RP66 V2 in the DLIS-CONTEXT object the ORIGIN refers to.
-    reference: API RP66 V1, ORIGIN set, COMPANY; RP66 V2, DLIS-CONTEXT object
+    status: development
+    description: >
+      The file gives COMPANY, the client company the data was acquired or
+      computed for, typically the operator of the well, in its ORIGIN set
+      (RP66 V1) or in the DLIS-CONTEXT object its ORIGIN refers to (RP66 V2).
+      Kept in development: RP66 defines the attribute but does not require
+      it.
+    reference: >
+      API RP66 V1 (POSC edition) section 5.2.1, Figure 5-3, ORIGIN attribute
+      COMPANY (comment 18); RP66 V2 Part 8 section 9.4, Table 4,
+      DLIS-CONTEXT attribute COMPANY
+    remediation: Write the client company as the ORIGIN's COMPANY.
     check:
       kind: header_field_present
       fields: [{ section: ORIGIN, name: COMPANY }, { section: DLIS-CONTEXT, name: COMPANY }]

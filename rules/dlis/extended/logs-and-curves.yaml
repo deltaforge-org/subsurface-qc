@@ -258,19 +258,27 @@ rules:
       A channel whose name QC's mnemonic vocabulary knows as a measured
       quantity of the formation or the borehole (a depth, a resistivity, a
       density, a slowness, a gamma ray, a caliper, an inclination or azimuth,
-      a potential, a temperature, a tension, a permeability or a cement bond
-      amplitude) declares its UNITS. RP66 reads a channel whose UNITS are
-      null as unitless and one without them as of no known unit, and none of
-      these is either. A channel QC does not know by its name, a fraction such
-      as a porosity or a saturation, and the photoelectric factor are not
-      judged; the drilling channels, the bit size among them, are
-      drilling_channels_declare_units' to judge.
+      a potential, a temperature, a pressure, a tension, a permeability, a
+      cement bond amplitude, or the time elapsed since a recording began)
+      declares its UNITS. The temperatures and pressures include a formation
+      tester's gauge channels (the pressures BSG1, AQAP, FSAP and ASAP, the
+      temperatures AQAT, FSAT and ASAT) and the elapsed time is ETIM, as the
+      tester's published logs name them. RP66 reads a channel whose UNITS
+      are null as unitless and one without them as of no known unit, and
+      none of these is either. A channel QC does not know by its name, a
+      fraction such as a porosity or a saturation, and the photoelectric
+      factor are not judged; the drilling channels, the bit size among them,
+      are drilling_channels_declare_units' to judge. The channels judged are
+      those of the frame the reader takes by default.
     reference: >
       API RP66 V1 §5.5.1, CHANNEL object, UNITS attribute (Figure 5-7,
       comment 3), and Appendix B, B.27 UNITS; the channel names are the
       logging industry's mnemonics, which RP66 leaves to the producer's
-      dictionary; inspired by the data-quality rules of industry standards
-      such as PPDM
+      dictionary; the gauge and elapsed time mnemonics as a
+      formation-pressure-while-drilling log and a log indexed by time
+      published with the lasio library's test examples write them (AQAP.psi,
+      AQAT.degF, BSG1.PSIG, ETIM.S); inspired by the data-quality rules of
+      industry standards such as PPDM
     remediation: Write the unit of each such channel as its UNITS.
     check:
       kind: column_unit_declared
@@ -284,6 +292,8 @@ rules:
         - '$mnemonic:AZIM'
         - '$quantity:potential'
         - '$quantity:temperature'
+        - '$quantity:pressure'
+        - '$quantity:time'
         - '$quantity:force'
         - '$quantity:permeability'
         - '$quantity:casing_integrity'

@@ -3,15 +3,21 @@ pack: segd
 formats: [segd]
 group: 'SEG-D'
 subgroup: 'Traces'
-status: development
 rules:
   - id: segd.traces.readable
     title: Every trace reads to its end
     severity: critical
     category: data
     dimension: integrity
-    description: The traces close on the record's declared layout, with no trace cut short.
-    reference: SEG-D demultiplexed trace header and trace data
+    description: >
+      The traces close on the record's declared layout: every demultiplexed
+      trace has its trace header, its trace header extensions and the samples
+      its channel set declares, with no trace cut short.
+    reference: >
+      SEG-D rev 2.1 (January 2006) sections 8.6 and 8.7 and rev 3.1 (October
+      2015) section 8.17 and the trace header extensions after it: the demux
+      trace header and its extensions, followed by the trace data
+    remediation: Deliver the record again whole.
     check: { kind: data_readable }
 
   - id: segd.traces.identity_unique
@@ -19,7 +25,20 @@ rules:
     severity: warning
     category: data
     dimension: uniqueness
-    reference: SEG-D demultiplexed trace header bytes 1-6
+    status: development
+    description: >
+      No two traces have the same file number, scan type, channel set and
+      trace number of the demux trace header (bytes 1-6): within a channel
+      set each channel is one trace, numbered from 1. Kept in development: the
+      reader reads the trace number of bytes 5-6 only, so a trace numbered
+      past 9999 (FFFF there, its number in the trace header extension) has
+      none and cannot be told apart.
+    reference: >
+      SEG-D rev 3.1 (October 2015) section 8.17, demux trace header bytes 1-6,
+      and section 3.4 ("Multiple traces from the same sensor are not allowed
+      in one channel set"; the first channel of each channel set is trace
+      number one)
+    remediation: Number the traces of each channel set apart.
     check:
       kind: unique
       columns: [file_number, scan_type, channel_set, trace_number]

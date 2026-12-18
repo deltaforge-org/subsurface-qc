@@ -7,23 +7,33 @@ parameters:
   earliest_date:
     default: '1900-01-01'
     description: >
-      The first day a log date may be, written YYYY-MM-DD. An earlier date is
-      most often a date format misread or a typing slip; a business that keeps
-      older records sets an earlier day.
+      The first day a date of the file may be, written YYYY-MM-DD. An earlier
+      date is most often a date format misread or a typing slip; a business
+      that keeps older records sets an earlier day.
   max_length:
     default: 15240
     description: >
-      The most a depth or an elevation in the well and parameter sections may
-      be, in metres, whatever unit the file writes it in. 15,240 m (50,000 ft)
-      is at the limit of the longest extended-reach wells: a larger number is
-      most often feet, or tenths of an inch, written as metres.
+      The most a length in the well and parameter sections may be, in metres,
+      whatever unit the file writes it in. 15,240 m (50,000 ft) is at the
+      limit of the longest extended-reach wells; a larger number is most
+      often a length in feet, or in tenths of an inch, written as metres. A
+      business whose wells are shorter sets less.
 rules:
   - id: las.well.index_range
     title: The well section declares the start, stop, step and null of the log
     severity: error
     category: header
     dimension: completeness
-    reference: CWLS LAS 2.0, ~Well Information section (STRT, STOP, STEP and NULL are required)
+    description: >
+      The ~Well section has STRT, STOP, STEP and NULL, each with a value. In
+      a LAS 3.0 file STOP may hold the NULL value (a file still being
+      written), which is a value.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (II); LAS 2.0 (update February
+      2017) section 5.4 (the section must contain STRT, STOP, STEP and NULL);
+      LAS 3.0 File Structure (June 2000), ~Well Required Contents ("The Value
+      field of the STRT, STOP, STEP and NULL parameters must contain data")
+    remediation: Write STRT, STOP, STEP and NULL with their values in the ~Well section.
     check:
       kind: header_field_present
       fields:
@@ -37,7 +47,20 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    reference: CWLS LAS 2.0, ~Well Information section
+    description: >
+      A LAS 1.2 or 2.0 file has COMP, WELL, FLD, LOC, SRVC and DATE in its
+      ~Well section, each with a value. Both standards list these lines among
+      those the section must contain, and every example they give, the one
+      of minimal header information too, gives each a value. LAS 3.0 requires
+      the lines but says their values need not be given, so a LAS 3.0 file is
+      not judged here.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (II); LAS 2.0 (update February
+      2017) section 5.4 and examples 1 to 3 (COMP, WELL, FLD, LOC, SRVC,
+      DATE); LAS 3.0 File Structure (June 2000), ~Well Required Contents
+      (the other Value fields are not required to contain data)
+    remediation: Write the company, well, field, location, service company and log date in the ~Well section.
+    versions: ['1.2', '2.0']
     check:
       kind: header_field_present
       fields:
@@ -53,8 +76,18 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    description: A UWI or an API number that is blank, or equal to the declared NULL, is none.
-    reference: CWLS LAS 2.0, ~Well Information section, UWI or API
+    description: >
+      A LAS 1.2 or 2.0 file gives the well's unique identifier as UWI, or as
+      API where the well is in the United States, with a value. A value that
+      is blank, or equal to the declared NULL, is none. LAS 3.0 asks for UWI
+      only of a Canadian well and for API only of a United States well, and
+      a LAS 3.0 file is not judged here.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (II) (UWI, which outside Canada may
+      be replaced by API); LAS 2.0 (update February 2017) section 5.4 (UWI,
+      which in the United States may be replaced by API)
+    remediation: Write the well's UWI, or its API number for a well in the United States.
+    versions: ['1.2', '2.0']
     check:
       kind: header_field_present
       require: any
@@ -68,8 +101,17 @@ rules:
     severity: warning
     category: header
     dimension: completeness
-    reference: CWLS LAS 2.0, ~Well Information section (PROV, or CNTY, STAT and CTRY)
-    versions: ['2.0']
+    description: >
+      A LAS 1.2 or 2.0 file gives PROV, or outside Canada CNTY, STAT or CTRY,
+      in its ~Well section with a value; one of them is enough here. A value
+      equal to the declared NULL is none. LAS 3.0 asks for CTRY and, by
+      country, the other lines, and is not judged here.
+    reference: >
+      CWLS LAS 1.2 (1990) appendix part 4 (II) and LAS 2.0 (update February
+      2017) section 5.4 (PROV, which for areas outside Canada may be
+      replaced by CNTY, STAT and CTRY)
+    remediation: Write the province, or the county, state and country, of the well.
+    versions: ['1.2', '2.0']
     check:
       kind: header_field_present
       require: any
@@ -85,49 +127,73 @@ rules:
     severity: info
     category: header
     dimension: validity
-    reference: CWLS LAS 2.0, ~Well Information section, DATE
+    description: >
+      DATE is a calendar day written in one of the forms LAS files use:
+      2020-06-13, 2020/06/13, 20200613, 13-JUN-2020 or 13-JUN-20, 13 Jun 2020,
+      Jun 13, 2020 or June 13, 2020, 13/06/2020 or 13/06/20, 06/13/2020,
+      13.06.2020, 13-06-2020, each also with a time of day where LAS 3.0 lets
+      one follow. LAS 2.0 prefers yyyy-mm-dd and LAS 3.0 reads DD/MM/YYYY when
+      the line gives no format. A year alone, a word or a blank is not a
+      calendar day and is reported. A file without a DATE line is
+      las.well.identity's to report.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (DATE, the date
+      logged; the preferred form is yyyy-mm-dd); LAS 3.0 File Structure (June
+      2000), ~Well section (DATE in DD/MM/YYYY unless the line gives its
+      format) and Data Formats, Date and Time
+    remediation: Write the date the log was run as DATE, preferably as yyyy-mm-dd.
     check:
       kind: header_field_date
       field: { section: well, name: DATE }
-      formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+      formats: ['%Y-%m-%d', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y/%m/%d', '%Y.%m.%d', '%Y%m%d', '%d-%b-%y', '%d-%b-%Y', '%d-%B-%Y', '%d-%b-%Y %H:%M:%S', '%d-%b-%Y %H:%M', '%d/%b/%Y', '%d %b %Y', '%d %B %Y', '%b %d, %Y', '%B %d, %Y', '%b %d %Y', '%B %d %Y', '%d/%m/%y', '%d/%m/%Y', '%m/%d/%Y', '%d/%m/%Y %H:%M:%S', '%m/%d/%Y %H:%M:%S', '%d/%m/%Y %H:%M', '%m/%d/%Y %H:%M', '%d.%m.%y', '%d.%m.%Y', '%d-%m-%Y', '%m-%d-%Y']
 
   - id: las.well.date_believable
     title: The log date is not in the future, nor before the earliest day allowed
     severity: warning
     category: header
     dimension: validity
-    status: development
     description: >
-      A log dated after the day it is checked, or before earliest_date (1900
-      unless a run sets it), was dated wrong. Today allows a day either side
-      of the day of the run, for a file
-      written in another time zone. A DATE that is not a date at all is
-      las.well.date's to report, not this rule's.
+      A DATE written with a four-digit year, read in the forms las.well.date
+      accepts, is no later than the day it is checked and no earlier than
+      earliest_date (1900-01-01 unless a run sets it). No log can be run after
+      the day its file is checked; the day of the run is allowed a day either
+      side, for a file written in another time zone. A date with a two-digit
+      year (13-DEC-86) is not judged, because its century is not written: a
+      log of 1965 written 65 would read as 2065. A DATE that is not a date is
+      las.well.date's to report.
     reference: >
-      CWLS LAS 2.0 (2017 update) section 5.4 and CWLS LAS 3.0 File Structure,
-      ~Well section, DATE (the date the log was run); inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 2.0 (update February 2017) section 5.4 and CWLS LAS 3.0 File
+      Structure (June 2000), ~Well section, DATE (the date the log was run;
+      LAS 3.0 accepts YYYY as its only year format); inspired by the
+      data-quality rules of industry standards such as PPDM
     remediation: Write the date the log was run as DATE.
+    when: 'matches($header.well.DATE, "[0-9]{4}")'
     check:
       kind: header_field_date
       field: { section: well, name: DATE }
-      formats: ['%d-%b-%Y', '%d-%b-%y', '%Y-%m-%d', '%d/%m/%Y', '%Y/%m/%d', '%d.%m.%Y', '%Y%m%d']
+      formats: ['%Y-%m-%d', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y/%m/%d', '%Y.%m.%d', '%Y%m%d', '%d-%b-%y', '%d-%b-%Y', '%d-%B-%Y', '%d-%b-%Y %H:%M:%S', '%d-%b-%Y %H:%M', '%d/%b/%Y', '%d %b %Y', '%d %B %Y', '%b %d, %Y', '%B %d, %Y', '%b %d %Y', '%B %d %Y', '%d/%m/%y', '%d/%m/%Y', '%m/%d/%Y', '%d/%m/%Y %H:%M:%S', '%m/%d/%Y %H:%M:%S', '%d/%m/%Y %H:%M', '%m/%d/%Y %H:%M', '%d.%m.%y', '%d.%m.%Y', '%d-%m-%Y', '%m-%d-%Y']
       earliest: '${earliest_date}'
       latest: today
 
   - id: las.well.lengths_believable
-    title: Every depth in the well section is within what a well can reach
+    title: Every length in the well section is within what a well can reach
     severity: warning
     category: header
     dimension: validity
     status: development
     description: >
-      STRT, STOP, STEP and every other well section field with a unit of
-      length, converted to metres from the unit it declares, is at most
-      max_length (15,240 m, 50,000 ft). A field in another unit, or none, is
-      not judged; a value equal to the declared NULL is no value.
+      Every ~Well field that declares a unit of length (STRT, STOP and STEP of
+      a depth-indexed log, and any other such field) is a number of at most
+      max_length (15,240 m) once taken to metres from its unit. A field in
+      another unit, or none, is not judged; a value equal to the declared NULL
+      is no value. Kept in development because it judges every field with a
+      unit of length: a grid easting or northing (the X and Y of LAS 3.0)
+      rightly exceeds 15,240 m, and a value that is not a number (a word, or
+      the two values of a LAS 3.0 array parameter) fails as out of range.
     reference: >
-      CWLS LAS 2.0 (2017 update) section 5.4 and CWLS LAS 3.0 File Structure,
-      ~Well section, STRT, STOP and STEP with their units; inspired by the data-quality rules of industry standards such as PPDM
+      CWLS LAS 2.0 (update February 2017) section 5.4 and CWLS LAS 3.0 File
+      Structure (June 2000), ~Well section, STRT, STOP and STEP with their
+      units; inspired by the data-quality rules of industry standards such as PPDM
     remediation: Check that each depth is written in the unit the field declares.
     check:
       kind: header_field_range

@@ -3,14 +3,18 @@ pack: eclipse
 formats: [eclipse]
 group: 'ECLIPSE output'
 subgroup: 'Initial properties'
-status: development
 rules:
   - id: eclipse.init.porosity
     title: Every porosity of an INIT file is a fraction from 0 to 1
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE INIT, PORO
+    description: Every PORO value of an INIT file is from 0 to 1, a fraction of the bulk volume.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.180 (PORO: real numbers greater than or equal to
+      zero and less than or equal to one, dimensionless) and Appendix F.6.4
+      (INIT static grid array data)
+    remediation: Check the porosity the model was run with; a percentage is written as a fraction.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [INIT, FINIT]
@@ -21,7 +25,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE INIT, NTG
+    description: Every NTG value of an INIT file is from 0 to 1.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.155 (NTG: real numbers greater than or equal to zero
+      and less than or equal to one) and Appendix F.6.4
+    remediation: Check the net-to-gross the model was run with.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [INIT, FINIT]
@@ -32,7 +40,11 @@ rules:
     severity: error
     category: data
     dimension: validity
-    reference: ECLIPSE INIT, PERMX, PERMY and PERMZ
+    description: No PERMX, PERMY or PERMZ value of an INIT file is less than 0.
+    reference: >
+      OPM Flow Reference Manual (2026-04, Rev-0), section 6.3.171 (PERMX: an array of real positive numbers, mD),
+      and PERMY and PERMZ alike, and Appendix F.6.4
+    remediation: Check the permeability the model was run with.
     when:
       file_name: { pattern: '\.(?P<ext>[^.]+)$', capture: ext, case_insensitive: true }
       in: [INIT, FINIT]

@@ -3,14 +3,26 @@ pack: bingrid
 formats: [bingrid]
 group: 'P6/11 bin grid'
 subgroup: 'Positions'
-status: development
 rules:
   - id: bingrid.positions.bin_coordinates
     title: Every position has its bin grid coordinates
     severity: error
     category: data
     dimension: completeness
-    reference: IOGP P6/11, B6 and M6 records, the bin grid position slot
+    status: development
+    description: >
+      Every bin node (B6) and survey perimeter point (M6) has its bin grid I
+      and J. Kept in development: P6/11 expects the first coordinate
+      reference system of a record type to be the bin grid but says this is
+      not an absolute rule, and a perimeter may be given in two map systems;
+      and the second system's tuple is optional after the first position of
+      a record, so a sound file can leave bin coordinates out.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012) section 8, H6,1,0,0 (CRS #1
+      generally the bin grid, "not an absolute rule"), section 10, B6, and
+      section 11, M6 (the CRS 2 tuple is mandatory for the first set of
+      positions in each record, optional in the following sets)
+    remediation: Give every position its bin grid coordinates where the file's record types carry the bin grid.
     check: { kind: null_fraction, columns: [bin_i, bin_j], max: 0 }
 
   - id: bingrid.positions.map_coordinates
@@ -18,7 +30,6 @@ rules:
     severity: error
     category: data
     dimension: completeness
-    status: active
     description: >
       A bin node (B6) or survey perimeter point (M6) gives its position in
       the two coordinate reference systems its record type definition names,
@@ -30,11 +41,12 @@ rules:
       A position given in the bin grid and in latitude and longitude, with no
       map slot, is not judged either.
     reference: >
-      IOGP P6/11 (report 483-6, November 2012), H6,1,0,0 and H6,2,0,0 (the two
-      CRSs of each record type, generally the bin grid and the projected CRS,
-      not an absolute rule), B6 and M6 records (the position tuple in CRS 2
-      is mandatory for the first set of positions in each record, optional
-      in the second and subsequent sets)
+      IOGP P6/11 (report 483-6, November 2012) sections 8 and 9, H6,1,0,0
+      and H6,2,0,0 (the two CRSs of each record type, generally the bin grid and
+      the projected CRS, not an absolute rule), section 10, B6, and section
+      11, M6 (the position tuple in CRS 2 is mandatory for the first set of
+      positions in each record, optional in the second and subsequent sets)
+    remediation: Give every position on the map grid both its easting and its northing.
     check:
       kind: null_fraction
       columns: [easting, northing]
@@ -50,10 +62,20 @@ rules:
     severity: warning
     category: header
     dimension: completeness
+    status: development
     description: >
-      P6/11 does not fix the order of the two coordinate reference systems in
-      a record, so a file that does not say leaves it to convention.
-    reference: IOGP P6/11, H6,1,0,0 and H6,2,0,0 against the CRS types of HC,1,4,0
+      The reader can tell from the header which of the two position slots of
+      a record type is the bin grid and which the map grid, by matching the
+      CRSs H6,1,0,0 or H6,2,0,0 names against the CRS types of HC,1,4,0.
+      Kept in development: P6/11 does not fix that one slot is the bin grid,
+      so a sound file whose two systems are, for instance, a map grid and a
+      geographic system reads as unresolved. A file that leaves the CRS type
+      of HC,1,4,0 blank also fails, and that type is mandatory for all CRSs.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012) section 5.3.2, HC,1,4,0 (CRS
+      type code, mandatory for all CRSs), and sections 8 and 9, H6,1,0,0 and
+      H6,2,0,0 (the CRS of each slot)
+    remediation: Give every CRS its type in HC,1,4,0 and name the CRS of each slot in H6,1,0,0 and H6,2,0,0.
     check: { kind: value_in, columns: [crs_resolved], in: ['true'] }
 
   - id: bingrid.positions.segment_method
@@ -61,8 +83,16 @@ rules:
     severity: error
     category: data
     dimension: validity
-    description: 1 grid, 2 geodesic, 3 loxodrome, 4 parallel of latitude, 5 meridional arc.
-    reference: IOGP P6/11, M6 record field 6
+    description: >
+      The segment computation method of every survey perimeter point that
+      gives one is 1 grid, 2 geodesic, 3 loxodrome, 4 parallel of latitude
+      or 5 meridional arc. The closing point of a perimeter, which repeats
+      the first, gives none and is passed over.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012) section 11, M6 record field 6
+      (segment computation method to next point, 1 to 5; none for the
+      (n+1)th node)
+    remediation: Write the segment computation method of each perimeter point as 1 to 5.
     check: { kind: value_in, columns: [segment_method], in: [1, 2, 3, 4, 5] }
 
   - id: bingrid.positions.unique
@@ -70,7 +100,20 @@ rules:
     severity: warning
     category: data
     dimension: uniqueness
-    reference: IOGP P6/11, B6 and M6 records
+    status: development
+    description: >
+      No two positions share a record type, bin grid node, perimeter number,
+      point group and point number. Kept in development: P6/11 asks for the
+      first node of a perimeter to be repeated at its end, under the same
+      point number (the standard's own example writes point 1 twice), and a bin
+      node may be listed under more than one record type definition, so a
+      sound file repeats positions.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012) section 11, M6 ("The
+      coordinates of the first node should be repeated at the end of the list
+      as the (n+1)th node", Survey Perimeter Example) and section 10, B6
+      (field 3, record type number)
+    remediation: Write each position once, but for the closing node of a perimeter.
     check:
       kind: unique
       columns: [record_type, bin_i, bin_j, perimeter_number, point_group, point_number]

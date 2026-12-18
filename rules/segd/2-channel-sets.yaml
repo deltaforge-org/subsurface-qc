@@ -3,14 +3,20 @@ pack: segd
 formats: [segd]
 group: 'SEG-D'
 subgroup: 'Channel sets'
-status: development
 rules:
   - id: segd.channel_set.scan_type
     title: Every channel set names a scan type from 1 to 99
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D scan type header (channel set descriptor) byte 1
+    description: >
+      The scan type number of every channel set descriptor, byte 1, is from
+      1 to 99. A byte that is not decimal (FF where an extended number is
+      used) gives no value and is passed over.
+    reference: >
+      SEG-D rev 2.1 (January 2006) section 8.4 and rev 3.1 (October 2015)
+      section 8.16, channel set descriptor byte 1 (scan type number, 1-99)
+    remediation: Number the scan types of the channel set descriptors from 1.
     check:
       kind: header_field_range
       field: { section: channel set, name: scan_type }
@@ -22,7 +28,14 @@ rules:
     severity: error
     category: header
     dimension: validity
-    reference: SEG-D scan type header (channel set descriptor) bytes 2-3
+    description: >
+      The channel set number of every channel set descriptor is 1 or more:
+      the first channel set is 1.
+    reference: >
+      SEG-D rev 2.1 (January 2006) section 8.4, channel set descriptor byte 2
+      (1-99, FF with the extended number of bytes 27-28) and rev 3.1 (October
+      2015) section 8.16, bytes 2-3 (1-65535; "The first channel set is 1")
+    remediation: Number the channel sets from 1.
     check:
       kind: header_field_range
       field: { section: channel set, name: channel_set }
@@ -33,7 +46,17 @@ rules:
     severity: error
     category: header
     dimension: completeness
-    reference: SEG-D scan type header (channel set descriptor), sampling interval
+    status: development
+    description: >
+      The sampling interval of every channel set, in microseconds, is 1 or
+      more: in revision 3 the descriptor's bytes 24-26, before it the base
+      scan interval and the channel set's subscans. Kept in development:
+      revision 3.1 lets the field hold 0 (0 to 16,777,215), as a dummy
+      channel set descriptor of no channels may, so a sound record can fail.
+    reference: >
+      SEG-D rev 3.1 (October 2015) section 8.16, channel set descriptor bytes
+      24-26 (sampling interval, microseconds, 0 to 16,777,215)
+    remediation: Write the sampling interval of every channel set.
     check:
       kind: header_field_range
       field: { section: channel set, name: sample_interval_us }
