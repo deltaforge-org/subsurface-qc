@@ -233,8 +233,8 @@ most 64 KiB; a key it does not take is refused with 422, with the key named.
 | `as` | every format | `--as` |
 | `recurse` | `true` | `--no-recurse` when `false` |
 | `packs` | `all` | `--packs` |
-| `groups` | all | `--group` |
-| `subgroups` | all | `--subgroup` |
+| `groups` | the default set | `--group` |
+| `subgroups` | the default set | `--subgroup` |
 | `tests` | all | `--test` |
 | `exclude` | none | `--exclude` |
 | `status` | `active` | `--status` |

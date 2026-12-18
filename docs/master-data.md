@@ -122,7 +122,8 @@ A pack declares its datasets under `datasets`, each by the name rules read it by
 
 | Key | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `file` | text | yes | | The file, relative to the rule file that declares it, with `/` between folders. It is below that file's folder: an absolute path, a drive, a URL or a `..` is refused, so master data travels with the rules and a run reads nothing outside them |
+| `file` | text | yes, or `delivery` | | The file, relative to the rule file that declares it, with `/` between folders. It is below that file's folder: an absolute path, a drive, a URL or a `..` is refused, so master data travels with the rules and a run reads nothing outside them |
+| `delivery` | mapping | yes, or `file` | | Instead of a file, the files of the run itself, a row for each key they give ([A dataset made of the delivery](#a-dataset-made-of-the-delivery)) |
 | `format` | `csv`, `tsv`, `json` or `ndjson` | no | from the extension | How the file is written. The extension says when it is `.csv`, `.tsv` or `.tab`, `.json`, `.ndjson` or `.jsonl` |
 | `delimiter` | one character | no | `,` | The character between the values of a CSV row: `;`, `\|`, or `tab`. Not for TSV or JSON |
 | `encoding` | text | no | `utf-8` | The file's text encoding, by its WHATWG label: `utf-8`, `windows-1252`, `iso-8859-1`, `utf-16le` and the rest. A byte order mark wins over it. Bytes that are not text in the encoding are refused, never replaced |
@@ -240,6 +241,149 @@ dot, so everything after the first one is the column), or as a mapping with
 `value_not_in`, `columns_allowed`, a capture of `file_name_matches`, and a `when`
 on a field or a capture. Values match as the rest of a list does: ignoring case
 unless `case_insensitive: false`, and as numbers where both read as numbers.
+
+## A dataset made of the delivery
+
+A file is checked on its own, so a rule about one file cannot see what the
+others of the same well say. A dataset made of the delivery can: instead of
+a `file` it names a key, an expression over what one file says of itself, and
+facts, each an expression over that one file alone: what it says of itself,
+and where a fact reads it, its data. The run makes the dataset from its own
+files before their rules are decided. The files that give the same key are
+one row: the key, `files` (how many they are) and each fact, kept as the pack
+says. Rules then read it through a lookup, as they read master data.
+
+```yaml
+datasets:
+  wells_delivered:
+    description: The wells of the logs checked together
+    delivery:
+      formats: [las]
+      by: { uwi: 'nullif($header.well.UWI, $header.well.NULL)' }
+      facts:
+        ground_min: { value: "convert(number($header.EGL), $unit.EGL, 'm')", keep: min }
+        ground_max: { value: "convert(number($header.EGL), $unit.EGL, 'm')", keep: max }
+        driller_td: { value: "convert(number($header.TDD), $unit.TDD, 'm')", keep: max }
+lookups:
+  same_well:
+    dataset: wells_delivered
+    find_by: uwi = nullif($header.well.UWI, $header.well.NULL)
+rules:
+  - id: acme.well.one_ground_level
+    title: The logs of a well agree on its ground elevation
+    severity: warning
+    category: header
+    dimension: consistency
+    when: $lookup.same_well.files > 1 and not empty($lookup.same_well.ground_max)
+    check: { kind: assert, that: '$lookup.same_well.ground_max - $lookup.same_well.ground_min <= 0.5' }
+```
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `formats` | a list of formats | no | The formats whose files make it; every format of the run when none |
+| `by` | mapping | yes | The key: one column, and its value for a file as an expression over what the file says of itself |
+| `facts` | mapping | no | The facts, each a column, each a mapping of the keys below |
+
+A fact:
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `value` | expression | yes | Its value for a file: what the file says of itself, `$header`, `$unit` and `$file`, and its data, `$stat` and `unitOf` ([A fact over a file's data](#a-fact-over-a-files-data)) |
+| `keep` | word | yes | What is kept of the values of the files of one key (below) |
+| `part` | mapping | no | The part whose rows the value's `$stat` and `unitOf` read, as an `assert`'s `part` is written: the reader options that read it alone, such as `{ header_lines: 'true' }`. The part the format reads by default when not given; refused on a value that reads neither |
+| `description` | text | no | What it is |
+
+What a fact keeps of the files of one key, which are taken in path order:
+
+| `keep` | The row holds |
+| --- | --- |
+| `first` | The value of the first file that gives one |
+| `last` | The value of the last file that gives one |
+| `min` | The least of the values that are numbers |
+| `max` | The greatest of the values that are numbers |
+| `sum` | The sum of the values that are numbers |
+| `mean` | The mean of the values that are numbers |
+| `count` | How many files give a value |
+| `distinct` | How many different values they give: numbers by their value, text with case and the runs of space in it ignored |
+| `values` | The different values, as the first file to give each wrote it, with `; ` between them |
+
+`min`, `max`, `sum` and `mean` pass over a value that is text and not a
+number, as every one of them passes over no value. A sum and a mean are worked
+out as `+` and `/` work them out: exactly while the values are decimals as
+written (`0.1` and `0.2` sum to `0.3`), and with no value when there are no
+numbers, or when the sum is past the largest number a value holds.
+
+The key reads what a file says of itself: `$header`, `$unit` and `$file`,
+through the format's own header view as a header rule reads them. Neither the
+key nor a fact reads a lookup, a parameter or a row of a part (`previous`, or a
+bare column). A dataset whose facts read only what each file says of itself
+costs a pass over the headers and no more. A key is matched with the space
+around it trimmed and case ignored (`NO 15/9-F-11` and `no 15/9-f-11` are one
+well), and the row keeps the first file's spelling. A file that gives no key
+is in no row, so a rule that looks it up does not apply to it. A fact a file
+cannot give (it has no such field, a unit QC does not know, a part it does not
+hold or cannot read to its end) is no value for that file. The run records the
+dataset as it records master data, its file named `the delivery: 12 files of
+las` and the SHA-256 of the rows it was made of.
+
+### A fact over a file's data
+
+A fact may also read the data of a part of the file, as an `assert` does: the
+statistics of its columns, `$stat.<column>.<statistic>` (`first`, `last`,
+`min`, `max`, `count`, `nulls`, `sum`, `mean`), how many rows it has,
+`$stat.rows`, and the unit a column declares, `unitOf(column)`. The column is a
+name, or a selector of one column such as `` `$first` `` or
+`` `$mnemonic:INCL` `` ([Statistics of a part](expressions.md#statistics-of-a-part)).
+So a dataset can hold what the logs of a well read, for a rule on another file
+of the well to be held to: here a file that declares the well's total depth is
+held to the deepest reading of every log of the well, the logs in metres or in
+feet alike.
+
+```yaml
+pack: acme
+formats: [las]
+datasets:
+  wells_logged:
+    description: How deep the logs of each well of the delivery read
+    delivery:
+      formats: [las]
+      by: { uwi: '$header.well.UWI' }
+      facts:
+        deepest: { value: "convert($stat.$first.max, unitOf(`$first`), 'm')", keep: max }
+        readings: { value: '$stat.GR.count', keep: sum }
+        header_lines: { value: '$stat.rows', keep: sum, part: { header_lines: 'true' } }
+lookups:
+  same_well:
+    dataset: wells_logged
+    find_by: uwi = $header.well.UWI
+rules:
+  - id: acme.well.td_below_every_log
+    title: The total depth a file declares is no shallower than any log of its well reads
+    severity: error
+    category: data
+    dimension: consistency
+    when: not empty($header.parameter.TDD) and not empty($lookup.same_well.deepest)
+    check:
+      kind: assert
+      that: "convert(number($header.parameter.TDD), $unit.parameter.TDD, 'm') >= $lookup.same_well.deepest"
+```
+
+Each part the facts read is read once a file, in one pass, however many facts
+read it, and its statistics are gathered as an `assert` gathers them: a value
+that is null, a number that is not a number and text that is only space are no
+value, and a log's declared null is read as no value. A part is read only for
+a dataset whose facts read one, so a dataset of facts over the headers alone
+costs a pass over the headers and no more. A fact over a part the file does not hold
+is no value for that file. When the part cannot be read to its end (a row its
+reader refuses), a fact that reads its rows is no value for that file, so a
+log read halfway never gives a deepest reading short of its real one; a fact
+that reads only what the part's columns declare, `unitOf`, still has its
+value. Reader options the format's reader refuses in a `part` are the pack's
+error, found before any file is read, as they are for a rule.
+
+A delivery is what one run checks: the files of the folder `ssqc check` is
+given, or of the path an `SSQC` statement names. A rule that compares a file
+with the others of its well therefore needs them checked together.
 
 ## Keeping master data current
 

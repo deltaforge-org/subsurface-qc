@@ -42,9 +42,9 @@ ssqc --version
 | `--rules <path>`, `-r` | A rule file, or a folder read for every `.yaml`, `.yml` and `.json` file below it (its hidden folders, such as `.git` and `.github`, left out); give it more than once for more. A `.json` dataset a pack declares is read as data, not as a rule file |
 | `--packs <names>` | The packs to run: `all` (the default), or pack names with commas between them |
 | `--as <format>` | Take only the files of this format. A file named on its own whose content carries no signature is read as it |
-| `--group <names>` | Only the rules of these groups, with commas between them |
-| `--subgroup <names>` | Only the rules of these subgroups (with `--group` too, a rule has to be in both) |
-| `--test <ids>`, `--include` | Only these rules: ids, or the beginning of ids followed by `*`. A rule named exactly runs whatever its status |
+| `--group <names>` | The groups to run, with commas between them: `Standard`, `Extended`, or a group of your own packs. Naming no group and no subgroup runs the default set, every rule not written `enabled: false` (all but the Extended rules) ([Groups and the default set](rule-packs.md#groups-and-the-default-set)) |
+| `--subgroup <names>` | The subgroups to run, beside the groups: a rule runs when its group or its subgroup is named. `--group Standard --subgroup 'Well depths'` is the standard rules and that subgroup of Extended |
+| `--test <ids>`, `--include` | Only these rules: ids, or the beginning of ids followed by `*`, which run whether or not they are in the default set. A rule named exactly runs whatever its status |
 | `--exclude <ids>` | Not these rules |
 | `--status <statuses>` | The rule statuses to run: `active` (the default), `inactive`, `development`, with commas between them, or `all` |
 | `--min-severity <severity>` | Only the rules of this severity or above: `info`, `warning`, `error` or `critical` |

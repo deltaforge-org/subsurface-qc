@@ -18,7 +18,10 @@ say what the files hold ([What the files hold](#what-the-files-hold)).
    file is told by what it holds.
 3. **The rule packs are read and compiled** for each format: the built-in
    library and the packs of `--rules`, chosen by `--packs`, `--group`,
-   `--subgroup`, `--test`, `--exclude`, `--status` and `--min-severity`.
+   `--subgroup`, `--test`, `--exclude`, `--status` and `--min-severity`; a
+   run that names no group and no subgroup takes the default set, the
+   Standard rules and a business's own, and leaves the Extended rules out
+   ([Groups and the default set](rule-packs.md#groups-and-the-default-set)).
    Everything wrong with a pack is found here, before any file is opened: an
    unknown kind or argument, a pattern or expression that does not compile, a
    vocabulary, dataset, lookup or parameter nobody declared, a rule id given
@@ -57,11 +60,11 @@ QC reads these formats; a pack's `formats` and a rule's `formats` name them.
 | `zmap` | ZMAP+ grid | yes | `grid` |
 | `irap` | Irap binary and ASCII | yes | `grid` |
 | `rmswell` | RMS well | yes | `well`, `log` |
-| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | no | |
-| `bingrid` | IOGP P6/11 | no | |
+| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | yes, its records | Each header record as its records view names it (`H0100` of a P1/90 file, `OGP` or `HC,1,0,0` of a P1/11 file), with its description as `name` |
+| `bingrid` | IOGP P6/11 | yes, its records | Each record that is not a position (`HC,1,0,0`), with its description as `name` |
 | `p2nav` | IOGP P2/11 | no | |
-| `lis` | LIS-79 | no | |
-| `witsml` | WITSML 1.3.1.1 to 2.1 | no | |
+| `lis` | LIS-79 | yes, its records | Each record that is not a frame, by its record name, its values by `name` |
+| `witsml` | WITSML 1.3.1.1 to 2.1 | no: a document's objects are parts ([WITSML objects](#witsml-objects)) | |
 | `resqml` | RESQML 2.0.1, 2.2 | no | |
 | `zgy` | ZGY | no | |
 | `sgz` | SGZ | no | |
@@ -71,7 +74,7 @@ QC reads these formats; a pack's `formats` and a rule's `formats` name them.
 | `roff` | ROFF binary and ASCII | no | |
 | `eclipse` | ECLIPSE binary output | no | |
 | `eclipsedeck` | ECLIPSE input deck | no | |
-| `shapefile` | ESRI Shapefile | no | |
+| `shapefile` | ESRI Shapefile | yes | `main file header` (the `.shp`'s first 100 bytes: `shape_type`, `xmin` to `mmax`), `projection` (the `.prj`: `wkt` as written, and `kind`, `name`, `authority`, `code` of its root), `code page` (the `.cpg`) |
 | `geotiff` | GeoTIFF and BigTIFF | no | |
 
 `ssqc formats` lists the formats and the extensions that name them.
@@ -99,6 +102,66 @@ is `not_applicable`, and `part_present` asks whether it is there.
 Columns are read as the file names them; a rule's column names are matched
 ignoring case, or once both are reduced to letters, digits and `_`. On the rows
 a rule reads, a declared null (a LAS `NULL`, a DLIS absent value) is no value.
+
+### WITSML objects
+
+A WITSML document's objects are its parts, read as the document streams by and
+never held whole, a row at a time. In 1.3.1 and 1.4.1 the objects are the
+elements of a root named for several of them (`wells` holds `well`,
+`trajectorys` holds `trajectory`); in 2.0 and 2.1 the root is the object.
+
+| Part | `part` | One row per |
+| --- | --- | --- |
+| The first kind of object the document holds | none: the part read by default | object |
+| Each kind of object | `{ object: well }`, `{ object: trajectory }`, `{ object: log }` | object |
+| Each kind of record an object repeats | `{ object: well/wellDatum }`, `{ object: trajectory/trajectoryStation }`, `{ object: mudLog/geologyInterval }`, `{ object: log/logCurveInfo }` | record |
+| The measurements of its logs | `{ log_data: 'true' }`, with `long_form: 'true'` for a row per value | index step, or value |
+
+- **A record** is an element inside an object that carries a `uid` or a
+  `uuid`, as a trajectory station or a well datum does, or one the document
+  writes more than once in one place, as the parameters of a 1.3.1 log. Its
+  `object` is its path from its object as the document names it, its case
+  aside: `trajectory/trajectoryStation` also reads the
+  `Trajectory/TrajectoryStation` of a 2.1 document. A part the document does
+  not hold is `not_applicable`, and its contents view lists the parts it does.
+- **Columns** are named from the row element down, in lower case with `_`
+  between words: `statusWell` is `status_well`, `commonData/itemState` is
+  `common_data_item_state`. An attribute is `attr_` and its name: the row's own
+  `uid` is `attr_uid`, the `uom` of `waterDepth` is `water_depth_attr_uom`. A
+  rule may write a name either way (`statusWell` or `status_well`).
+- **A measure**, an element with a `uom`, is a number when every value of it in
+  the document is one. Its `uom` is a column of its own on every row,
+  `<name>_attr_uom`, as every attribute is; and when every row gives the same,
+  it is also the measure's unit, which `unitOf` and `column_unit_is` read. When
+  rows give different units the measure has none, and `<name>_attr_uom` holds
+  each row's.
+- **A record's row has what its object said before it**, and what any record
+  it is inside said, under their names: a station's `trajectory_attr_uid` and
+  `trajectory_name_well`, a datum's `well_name` and `well_status_well`. What an
+  object says after its records (a trajectory's `commonData` after its
+  stations) is not on them. The rows of a record part are the records of
+  every object of the document in turn, so `previous()` on the first station
+  of a second trajectory reads the last station of the first; a rule keeps to
+  one object by comparing `trajectory_attr_uid` with
+  `previous(trajectory_attr_uid)` (`trajectory_name`, for trajectories
+  written without a uid).
+- **The columns of a 1.4.1 trajectory station**, for example, are `md`,
+  `tvd`, `incl`, `azi`, `dls`, `disp_ns`, `disp_ew`, `vert_sect`,
+  `type_traj_station` and `type_survey_tool`, each measure with its `uom` as
+  `md_attr_uom`, and the trajectory's own fields as `trajectory_...`.
+  `ssqc metadata <file> --parts` lists every column of every part of a
+  document.
+- Everything else is text, as the document writes it. The measurements of a
+  log are no column of an object; `log_data` reads them.
+- **WITSML has no header view**: what a document says of its wells is in the
+  columns of these parts. A rule on one well's status reads `{ object: well }`;
+  a fact of a file for a dataset made of the delivery reads `$stat` or
+  `unitOf` of such a part.
+- **A document cut short or damaged** fails `readable`, and every rule that
+  reads its parts cannot be decided; a run's `on_damage = 'stop'` reads the
+  rows that ended before the damage.
+
+A pack of such rules is in [Rule packs](rule-packs.md#rules-on-a-part-of-a-file).
 
 ## What a rule comes to
 

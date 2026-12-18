@@ -209,7 +209,7 @@ var appSecrets = concat(fileSecrets, empty(registryServer) || registryByIdentity
 // nested deployments), so it would reject the package as "utilizes resources
 // of type Microsoft.Resources/deployments for purposes other than customer
 // usage attribution". The tracking resource is therefore declared here, as the
-// platform's templates do (deploy/azure/community.bicep): an empty nested
+// platform's templates do (deploy/azure/licensed.bicep): an empty nested
 // deployment whose name is the offer's Customer usage attribution ID exactly as
 // the plan's Technical configuration page in Partner Center shows it. It
 // deploys nothing.

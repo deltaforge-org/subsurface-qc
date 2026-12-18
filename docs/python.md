@@ -51,7 +51,7 @@ given one by one or as one list. Each argument is an option of `ssqc check`:
 | --- | --- | --- |
 | `rules` | `--rules` | A rule file or folder, or a list of them, run beside the built-in library |
 | `packs` | `--packs` | The packs to run: `all` (the default) or pack names |
-| `groups`, `subgroups` | `--group`, `--subgroup` | Only the rules of these groups and subgroups |
+| `groups`, `subgroups` | `--group`, `--subgroup` | The groups and subgroups to run, together; none runs the default set, the Standard rules and your own |
 | `tests`, `exclude` | `--test`, `--exclude` | Only these rule ids, or not these; an id may end in `*` |
 | `status` | `--status` | `active` (the default), `inactive`, `development`, or `all` |
 | `min_severity` | `--min-severity` | Only the rules of this severity or above |

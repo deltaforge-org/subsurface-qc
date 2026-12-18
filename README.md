@@ -4,7 +4,7 @@
 
 Check well logs, seismic files and models against industry standards and your own acceptance rules. DeltaForge Subsurface QC gives you a verdict for each file, shows where a check failed and gives you a list of corrections to share with the supplier. The original files stay untouched.
 
-[Check files locally for free](https://deltaforge.org/subsurface-qc#install) · [Run QC in Azure](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) · [Load accepted data into Delta Lake](https://deltaforge.org/subsurface#load)
+[Check files locally for free](https://deltaforge.org/subsurface-qc#install) · [Write your rules in VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge) · [Run QC in Azure](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) · [Load accepted data into Delta Lake](https://deltaforge.org/subsurface#load)
 
 ## Check your first delivery
 
@@ -15,6 +15,17 @@ ssqc check ./delivery
 ```
 
 For files already in Azure, [run QC from Azure Marketplace](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) in your own subscription. There is no software charge. Azure resource charges apply.
+
+## Write your rules in VS Code
+
+The [DeltaForge extension for VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge) is the easiest way to write your own acceptance rules and keep them right. Open or create a rule file and it helps as you type:
+
+- **Suggestions for every part of a rule:** the keys, the check kinds and their arguments, the column selectors, the functions of an expression, and the built-in library's rules, parameters, groups and subgroups.
+- **Explanations on hover:** what a check kind takes, what a library rule checks and how to change it, what a parameter is set to and which rules read it.
+- **Mistakes marked as you write them:** a key a rule does not take, a misspelt check kind, a version a format does not have, or a library rule that does not exist, each with the name you most likely meant.
+- **An AI assistant that writes rules with you:** GitHub Copilot and Claude Code get DeltaForge's QC tools. Describe what your business requires of a delivery, and the assistant looks up the built-in library first, writes the rule files, and has the QC engine check every one before handing them over.
+
+You don't need a DeltaForge account or installation to write rules. Then run them with `ssqc check ./delivery --rules ./my-rules`, or in Azure.
 
 ## After sign-off
 
@@ -58,6 +69,7 @@ public.
 | `examples/service/` | The configuration and container image of the QC service, reading deliveries in Azure storage |
 | Releases | `subsurface-qc-<version>-linux-x64.tar.gz`, `subsurface-qc-<version>-windows-x64.zip` (and `.msi`), and in a release built for macOS `subsurface-qc-<version>-macos-arm64.tar.gz` and `-macos-x64.tar.gz`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
 | PyPI `deltaforge-subsurface-qc` | The Python package: the program of the release and [a Python API](docs/python.md) |
+| npm `deltaforge-subsurface-qc` | The Node.js package: the `ssqc` command and [a Node.js API](docs/node.md), with the program of the release downloaded at install |
 | `ghcr.io/deltaforge-org/subsurface-qc` | The container image of each release, the service by default, signed with cosign |
 
 ## Install
@@ -65,6 +77,7 @@ public.
 | Package | For | Install |
 | --- | --- | --- |
 | [![PyPI](https://img.shields.io/pypi/v/deltaforge-subsurface-qc?label=PyPI)](https://pypi.org/project/deltaforge-subsurface-qc/) | Python on Linux, Windows and macOS | `pip install deltaforge-subsurface-qc` |
+| [![npm](https://img.shields.io/npm/v/deltaforge-subsurface-qc?label=npm)](https://www.npmjs.com/package/deltaforge-subsurface-qc) | Node.js on Linux, Windows and macOS | `npm install deltaforge-subsurface-qc`, or `npx deltaforge-subsurface-qc check ./delivery` |
 | [![winget](https://img.shields.io/winget/v/DeltaForge.SubsurfaceQC?label=winget)](https://github.com/microsoft/winget-pkgs/tree/master/manifests/d/DeltaForge/SubsurfaceQC) | Windows | `winget install DeltaForge.SubsurfaceQC` |
 | [![Chocolatey](https://img.shields.io/chocolatey/v/deltaforge-subsurface-qc?label=Chocolatey)](https://community.chocolatey.org/packages/deltaforge-subsurface-qc) | Windows | `choco install deltaforge-subsurface-qc` |
 | [![Scoop](https://img.shields.io/scoop/v/deltaforge-subsurface-qc?bucket=https%3A%2F%2Fgithub.com%2Fdeltaforge-org%2Fscoop-bucket&label=Scoop)](https://github.com/deltaforge-org/scoop-bucket/blob/main/bucket/deltaforge-subsurface-qc.json) | Windows | `scoop bucket add deltaforge https://github.com/deltaforge-org/scoop-bucket`, then `scoop install deltaforge-subsurface-qc` |
@@ -83,6 +96,8 @@ commit, and no package rebuilds it:
   signed as well.
 - **Pinned by checksum.** winget, Chocolatey, Scoop and Homebrew each name the
   release archive and its SHA-256, and refuse a download that does not match.
+  The npm package checks the archive it downloads against
+  `SHA256SUMS-subsurface-qc` and installs nothing that does not match.
 - **Tested before upload.** The Python wheels are built from the release
   archives only after each matches its checksum. The Linux wheel is installed
   in a clean environment and must come to the outcomes published in
@@ -101,6 +116,16 @@ import deltaforge_subsurface_qc as qc
 
 result = qc.check("./delivery", rules="./my-rules")
 frame = result.to_pandas()
+```
+
+From Node.js, the npm package gives the same `check`, `metadata` and rule pack
+checks, with TypeScript types ([docs/node.md](docs/node.md)):
+
+```js
+const qc = require("deltaforge-subsurface-qc");
+
+const result = await qc.check("./delivery", { rules: "./my-rules" });
+for (const [path, verdict] of result.files) console.log(verdict, path);
 ```
 
 ## Download and run
@@ -149,11 +174,15 @@ could not run are named once for each reason. A summary closes the report.
 shows how far the run is while it checks. Colour follows the terminal, `NO_COLOR` and `--color`; a
 file written with `--output` never has colour.
 
-A run can be the whole library, one group of it, one subgroup, or one test:
+A run names the groups and subgroups of the library it runs. With none
+named it runs the default set, the Standard rules (and your own); naming any
+runs exactly those, or one test:
 
 ```sh
-ssqc check ./delivery --group LAS
-ssqc check ./delivery --group LAS --subgroup "~Version section"
+ssqc check ./delivery
+ssqc check ./delivery --group Standard --subgroup "Well depths,Units of measure"
+ssqc check ./delivery --group Standard,Extended
+ssqc check ./delivery --subgroup "~Version section"
 ssqc check ./delivery --test las.structure.version
 ```
 
@@ -172,9 +201,9 @@ ssqc check ./delivery --test las.structure.version
 | `--rules <path>` | A rule file, or a folder read for every `.yaml`, `.yml` and `.json` file below it (its hidden folders, such as `.git` and `.github`, left out); give it more than once for more |
 | `--packs <names>` | The packs to run: `all` (the default), or pack names with commas between them |
 | `--as <format>` | Take only the files of this format. Without it, each file is of the format its content is (the signature table DISCOVER reads), or of the one its extension claims when the content carries no signature |
-| `--group <names>` | Only the rules of these groups, with commas between them |
-| `--subgroup <names>` | Only the rules of these subgroups (with `--group` too, a rule has to be in both) |
-| `--test <ids>` | Only these tests: rule ids, or the beginning of ids followed by `*`; a test named exactly runs whatever its status (`--include` is the same option) |
+| `--group <names>` | The groups to run, with commas between them: `Standard`, `Extended`, or a group of your own packs. Naming no group and no subgroup runs the default set: every rule but the Extended ones |
+| `--subgroup <names>` | The subgroups to run, beside the groups: a rule runs when its group or its subgroup is named |
+| `--test <ids>` | Only these tests: rule ids, or the beginning of ids followed by `*`, which run whether or not they are in the default set; a test named exactly runs whatever its status (`--include` is the same option) |
 | `--exclude <ids>` | Not these rules |
 | `--status <statuses>` | The rule statuses to run: `active` (the default), `inactive`, `development`, or `all` |
 | `--no-built-in` | Leave the built-in library out, so the run is only the packs of `--rules` (`rules check` and `rules list` take it too) |
@@ -232,47 +261,64 @@ FROM it carries your packs.
 The rules under `rules/` are the ones every `ssqc` release runs when
 no pack is named: each release embeds the library as it stood when the release
 was built, and `ssqc --version` names the commit it was taken from.
+The library is two groups, each in subgroups a run names:
+
+| Group | Holds | Runs |
+| --- | --- | --- |
+| `Standard` | The rules of each format's published standard, in subgroups that follow the standard's own sections, and the rules every file is held to | By default |
+| `Extended` | Rules of our own, inspired by the data-quality rules of industry standards such as PPDM, in subgroups by subject: `Well identity`, `Well location`, `Well depths`, `Well elevations and datums`, `Well dates and status`, `Directional surveys`, `Logs and curves`, `Log runs and passes`, `Units of measure`, `Coordinates and coordinate systems`, `Cores and samples`, `Formation tops and zones`, `Sample and fluid analysis`, `Well tests and pressures`, `Drilling and completion`, `Dates and times`, `Seismic acquisition`, `Seismic data` and `Bin grids`. They inform rather than judge: each fails as a warning | When a run names them, or your pack turns them on |
+
 A pack is a folder, and each file in it holds the rules of one subgroup, so
-`rules/las/4-data.yaml` is the `~A section` subgroup of the `LAS` group. The
-number in front of a file's name only keeps the files in the order a run
-reports them.
+`rules/las/4-data.yaml` is the `~A section` subgroup of the `Standard` group
+and `rules/las/extended/well-depths.yaml` the `Well depths` subgroup of the
+`Extended` group. The number in front of a file's name only keeps the files
+in the order a run reports them. A business that wants some of the Extended
+subgroups in every run turns them on in its own pack:
 
-Every format QC reads has a pack. The `core`, `las`, `segy` and `dlis` packs
-are active. The packs of the other formats are in development: a run leaves
-them out unless it asks for `--status development` (or `all`), until they
-have been run against real deliveries.
+```yaml
+overrides:
+  - { group: Extended, subgroup: 'Well depths', enabled: true }
+```
 
-| Pack | For | Group, and its subgroups | What it holds |
+Every format QC reads has a pack, and every pack has active rules. A rule
+whose basis has not yet been confirmed against its standard, or that only
+some deliveries require, is in development or inactive: a run leaves it out
+unless it asks for `--status development` (or `all`).
+
+| Pack | For | Its Standard subgroups | What its Standard rules hold |
 | --- | --- | --- | --- |
-| `core` | every format | Every file: File, Naming, Structure, Data | The file is not empty (critical), has the extension of the format its content is, has a portable name, has no namesake in the delivery, reads as its format (critical) and holds data |
-| `las` | LAS 1.2, 2.0 and 3.0 | LAS: ~Version section, ~Well section, ~Curve section, ~A section, File | The version and well sections the Log ASCII Standard requires, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
-| `segy` | SEG-Y | SEG-Y: Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
-| `dlis` | DLIS (API RP66 V1 and V2) | DLIS: Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set, the well, field and company named (in the ORIGIN in V1, in the DLIS-CONTEXT object in V2), frames that read to their end, and no duplicate files |
-| `segd` | SEG-D rev 1 to 3 | SEG-D: General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks revision 3 requires, at least one scan type, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
-| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | P1 navigation: Positions | A line name and point number on every position, latitudes and longitudes within range, a day of the year and a valid time of day |
-| `bingrid` | IOGP P6/11 | P6/11 bin grid: Format, Positions | The declared format version, bin grid and map coordinates on every position, a header that says which is which, defined perimeter segment methods, and no position given twice |
-| `p2nav` | IOGP P2/11 | P2/11 positioning: Format | The declared format version, and records that read to their end |
-| `lis` | LIS-79 | LIS: Frames | Frames that read to their end, a depth that runs one way, and curves that declare their units |
-| `witsml` | WITSML 1.3.1.1, 1.4.1.1, 2.0 and 2.1 | WITSML: Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
-| `resqml` | RESQML 2.0.1 and 2.2 | RESQML: Objects | A published version, canonical and unique uuids, and a citation title, originator and creation time on every object |
-| `zmap` | ZMAP+ | ZMAP+: Header, Nodes | More than one row and column, a valid field width, nodes starting in column 1, an X and a Y extent the right way round, and a node block that reads |
-| `irap` | Irap binary and ASCII | Irap surface: Surface | A Y increment that is not negative, and nodes that read |
-| `rmswell` | RMS well | RMS well: Well | Format version 1.0, a well head that names and places the well, and samples that read |
-| `zgy` | ZGY | ZGY: Traces | Bricks that decode, and one trace for each inline and crossline |
-| `sgz` | SGZ | SGZ: Traces | Compressed blocks that decode |
-| `vds` | VDS | VDS: Traces | Chunks that decode, every trace read to its end |
-| `ags4` | AGS4 | AGS4: File, Groups, Names and types, References | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row) in an AGS4 edition, group and heading names of the AGS4 form, AGS4 data types, every unit, data type and pick-list value listed in its group, and the record link delimiter and concatenator |
-| `grdecl` | ECLIPSE GRDECL | GRDECL: Cells | Cells that read, no keyword that changes arrays after the file writes them, porosity, net-to-gross, permeability and active cell values within range, and (inactive, for a delivery that requires it) the corner-point geometry in every file |
-| `roff` | ROFF binary and ASCII | ROFF: Cells, Tags | The version tag, cells that read, porosity, net-to-gross and permeability within range, a file type RMS writes, and corner splits of 1, 2, 4 or 8 |
-| `eclipse` | ECLIPSE binary output | ECLIPSE output: Grid, Summary specification, Initial properties | Arrays that read, the keywords an EGRID and an SMSPEC are built from, MAPUNITS and GRIDUNIT of METRES, FEET or CM, and INIT porosity, net-to-gross and permeability within range |
-| `eclipsedeck` | ECLIPSE input deck | ECLIPSE deck: Sections | Records that read, the RUNSPEC, GRID, PROPS, SOLUTION and SCHEDULE sections of a .DATA deck, keywords of up to eight characters, and the unit system given in RUNSPEC |
-| `shapefile` | ESRI Shapefile | Shapefile: Features | Shapes and attribute records that read, and no record left marked deleted |
-| `geotiff` | GeoTIFF and BigTIFF | GeoTIFF: Images, Cloud optimised, Georeferencing | Strips or tiles all present, a positive pixel scale, EPSG codes in range, a GeoKeyDirectory and a tie to model space, and (inactive, for a delivery that requires cloud optimised files) tiled images with square tiles |
+| `core` | every format | File, Naming, Structure, Data | The file is not empty (critical), has the extension of the format its content is, has a portable name, has no namesake in the delivery, reads as its format (critical) and holds data |
+| `las` | LAS 1.2, 2.0 and 3.0 | ~Version section, ~Well section, ~Curve section, ~Parameter section, ~A section, File | The version and well sections the Log ASCII Standard requires, a ground level below the kelly bushing, the drill floor and any other depth reference on the rig, a unique well identifier, unique curve names, an index curve with its unit, index values that are complete, in order and at the declared step, start and stop values that match the data, a reading for every curve on every line, readings apart from each other, missing readings written as the declared NULL, a region (2.0) and a valid delimiter (3.0), the departures from the standard the reader read past, no duplicate files, and a last line that ends |
+| `segy` | SEG-Y | Binary header, Textual header | The declared revision, sample interval, samples per trace and measurement system, and a textual header written as card images |
+| `dlis` | DLIS (API RP66 V1 and V2) | Storage unit label, ORIGIN set, Frames, File | The declared version, an ORIGIN set, the well, field and company named (in the ORIGIN in V1, in the DLIS-CONTEXT object in V2), frames that read to their end, and no duplicate files |
+| `segd` | SEG-D rev 1 to 3 | General header, Channel sets, Traces | A published revision, the date and time of the first scan, the general header blocks revision 3 requires, at least one scan type, a defined base scan interval, demultiplexed format codes in rev 3, numbered channel sets with their sampling interval, traces that read and are told apart |
+| `ukooa` | UKOOA P1/90, SEG-P1, IOGP P1/11 | Header, Positions | The header records, with the client (H0300) and the geophysical contractor (H0400), a line name and point number on every position, latitudes and longitudes within range, a day of the year and a valid time of day |
+| `bingrid` | IOGP P6/11 | Format, Positions | The declared format version, bin grid and map coordinates on every position, a header that says which is which, defined perimeter segment methods, and no position given twice |
+| `p2nav` | IOGP P2/11 | Format | The declared format version, and records that read to their end |
+| `lis` | LIS-79 | Frames | Frames that read to their end, a depth that runs one way, and curves that declare their units |
+| `witsml` | WITSML 1.3.1.1, 1.4.1.1, 2.0 and 2.1 | Logs | A published version, log data that reads, and curve mnemonics without the characters WITSML forbids |
+| `resqml` | RESQML 2.0.1 and 2.2 | Objects | A published version, canonical and unique uuids, and a citation title, originator and creation time on every object |
+| `zmap` | ZMAP+ | Header, Nodes | More than one row and column, a valid field width, nodes starting in column 1, an X and a Y extent the right way round, and a node block that reads |
+| `irap` | Irap binary and ASCII | Surface | A Y increment that is not negative, and nodes that read |
+| `rmswell` | RMS well | Well | Format version 1.0, a well head that names and places the well, and samples that read |
+| `zgy` | ZGY | Traces | Bricks that decode, and one trace for each inline and crossline |
+| `sgz` | SGZ | Traces | Compressed blocks that decode |
+| `vds` | VDS | Traces | Chunks that decode, every trace read to its end |
+| `ags4` | AGS4 | File, Groups, Names and types, References | A published edition, ASCII text, the PROJ, TRAN, UNIT and TYPE groups (one PROJ and one TRAN row) in an AGS4 edition, group and heading names of the AGS4 form, AGS4 data types, every unit, data type and pick-list value listed in its group, and the record link delimiter and concatenator |
+| `grdecl` | ECLIPSE GRDECL | Cells | Cells that read, no keyword that changes arrays after the file writes them, porosity, net-to-gross, permeability and active cell values within range, and (inactive, for a delivery that requires it) the corner-point geometry in every file |
+| `roff` | ROFF binary and ASCII | Cells, Tags | The version tag, cells that read, porosity, net-to-gross and permeability within range, a file type RMS writes, and corner splits of 1, 2, 4 or 8 |
+| `eclipse` | ECLIPSE binary output | Grid, Summary specification, Initial properties | Arrays that read, the keywords an EGRID and an SMSPEC are built from, MAPUNITS and GRIDUNIT of METRES, FEET or CM, and INIT porosity, net-to-gross and permeability within range |
+| `eclipsedeck` | ECLIPSE input deck | Sections | Records that read, the RUNSPEC, GRID, PROPS, SOLUTION and SCHEDULE sections of a .DATA deck, keywords of up to eight characters, and the unit system given in RUNSPEC |
+| `shapefile` | ESRI Shapefile | Features | Shapes and attribute records that read, and no record left marked deleted |
+| `geotiff` | GeoTIFF and BigTIFF | Images, Cloud optimised, Georeferencing | Strips or tiles all present, a positive pixel scale, EPSG codes in range, a GeoKeyDirectory and a tie to model space, and (inactive, for a delivery that requires cloud optimised files) tiled images with square tiles |
 
-The library holds only what follows from a published standard or from the
-file's own declarations. Naming conventions, curve lists and plausible ranges
-belong to a business, in a pack of its own. That pack can also change the
-severity of a built-in rule, or turn it off, with `overrides`.
+The Standard group holds only what follows from a published standard or from
+the file's own declarations, and the Extended group what a well, a log or a
+survey makes likely (a depth within the well's total depth, a unit of the
+right kind, a position within its grid). Naming conventions, curve lists and
+the ranges a business expects belong to a business, in a pack of its own. That pack can also change the
+severity of a built-in rule, or turn it off, with `overrides`, and do the same
+to a whole group or subgroup of the library at once.
 
 The library grows through pull requests to this repository. A new rule comes
 in with `status: development`, so a run leaves it out unless it asks for
@@ -326,7 +372,11 @@ it is for (every format when there are none), `vocabularies` (named lists of
 values a check can refer to), `parameters`, `datasets` and `lookups` (master
 data, see [docs/master-data.md](docs/master-data.md)), its `rules` and its `overrides`. An
 override names a `rule` of any pack and gives it a new `severity`, or
-`enabled: false`; or it names a `parameter` of any pack and gives it a `value`.
+`enabled: false`; or a `group`, a `subgroup` or both (with `pack` to keep it to
+one pack's rules) and does the same to every rule in it, as
+`{ group: Extended, enabled: false }`; or it names a `parameter` of any pack and
+gives it a `value`. A rule's own override wins over its subgroup's, which wins
+over its group's ([docs/rule-packs.md](docs/rule-packs.md#overrides)).
 
 A parameter is a value a pack's rules read by name, so a business sets its
 tolerances without copying the rules that use them. A pack declares it with

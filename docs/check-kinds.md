@@ -24,18 +24,18 @@ of what is given is meant; a key left out matches any field.
 
 | Key | Means |
 | --- | --- |
-| `section` | The part of the header: a LAS section (`version`, `well`, `curve`, `parameter`, or the `~` line as written), a SEG-Y `binary header` or `textual header`, a DLIS set type (`ORIGIN`, `PARAMETER`, `DLIS-CONTEXT`), a SEG-D `general header` or `channel set`, a ZMAP+ or Irap `grid`, an RMS well `well` or `log` |
-| `name` | The field's name or mnemonic; a DLIS attribute label |
+| `section` | The part of the header: a LAS section (`version`, `well`, `curve`, `parameter`, or the `~` line as written), a SEG-Y `binary header` or `textual header`, a DLIS set type (`ORIGIN`, `PARAMETER`, `DLIS-CONTEXT`), a SEG-D `general header` or `channel set`, a ZMAP+ or Irap `grid`, an RMS well `well` or `log`, a LIS record name, a P1 or P6 record as its records view names it (`H0100` of a P1/90 file, `HC,0,0,0` of a P1/11 or P6/11 file) |
+| `name` | The field's name or mnemonic; a DLIS attribute label; a P1 or P6 record's description |
 | `object` | The object the field is of, where the header is made of objects (a DLIS object name) |
 | `line` | The line it is on, where the header is lines (a SEG-Y card image, counted from 1) |
 
 `{ section: well, name: UWI }` is the LAS `~Well` field `UWI`. Names and
 sections are matched ignoring case. A format whose reader has no header view
-makes every header rule `not_applicable`; [How QC works](how-qc-works.md#headers)
+makes every header rule `not_applicable`; [Headers](how-qc-works.md#headers)
 lists the formats that have one.
 
 `null_field` names the field that holds the file's null, such as the LAS
-`{ section: well, name: NULL }`: a header value equal to it is no value.
+`{ section: well, name: 'NULL' }`: a header value equal to it is no value.
 
 ### Columns: `columns`, `column`, `left`, `right`
 
@@ -50,9 +50,42 @@ with a selector:
 | `$numeric_except_first` | Every numeric column but the first |
 | `$text` | Every text column |
 | `$all` | Every column |
-| `$quantity:<name>` | Every column whose name is a curve mnemonic of that quantity in QC's mnemonic vocabulary: `$quantity:porosity`, `$quantity:density` |
+| `$mnemonic:<name>` | Every column whose name is a spelling of a curve mnemonic of the vocabulary: `$mnemonic:INCL` is `INCL`, `DEVI`, `INC` or `HDEV`, whichever the file writes. A name written plainly matches that name only |
+| `$quantity:<name>` | Every column whose name is a curve mnemonic of that quantity in QC's mnemonic vocabulary: `$quantity:porosity`, `$quantity:density`, `$quantity:pressure`. The quantities are `depth`, `time`, `radioactivity`, `resistivity`, `porosity`, `density`, `acoustic`, `geometry`, `potential`, `photoelectric`, `temperature`, `pressure`, `force`, `drilling`, `saturation`, `permeability` and `casing_integrity`. The vocabulary holds the mnemonics whose meaning shared practice settles, and a formation tester's gauge curves each cited to the published log that defines it: `AQAP`, `FSAP`, `ASAP` and `BSG1` are pressure, `AQAT`, `FSAT` and `ASAT` temperature, `ETIM` time |
+| `$match:<pattern>` | Every column whose name matches a regular expression, ignoring case: `$match:^axis_[0-9]+$` for however many axes a volume has |
 
 A kind that takes one `column` takes a name or `$first`.
+
+A list of names and selectors means every column any of them picks, each
+once. A kind on values (`null_fraction`, `value_range` and the others under
+[Values](#values)) judges those columns, and is `not_applicable` when none
+picks any (`none of $text is a column of the part`). `column_present` counts
+each entry of its list: a name is there when the part has that column, a
+selector when it picks at least one, and `require: all` needs every entry
+while `any` needs one. `column_absent` holds when no entry picks a column.
+
+The vocabulary `$mnemonic:` and `$quantity:` read, every mnemonic with its
+spellings by quantity, is listed by the MCP server's `ssqc_rule_library` tool
+with `show: mnemonics`. A LAS log's part, as a rule reads it, holds its curves
+alone: the well header and parameters a table can repeat on each row are read
+by the header rules where the file writes them.
+
+A column is numeric or text as its reader types it: a LAS 3.0 curve by the
+format its description declares (`{F}`, `{E}` and `{I}` numeric, `{S}` and a
+date pattern text), any other LAS curve as text when most readings of its
+first rows are not numbers, a DLIS channel by its representation code, and a
+column of a fixed table by its standard. `ssqc metadata <file> --parts`
+shows each column's type.
+
+A column that holds a list on each row (the samples of a trace, the values of
+an array channel, a GeoTIFF tag's values) is judged item by item by the kinds
+on values: `value_range`, `value_in`, `value_not_in`, `value_matches`,
+`value_date`, `text_holds_numbers`, `null_fraction` and `reference_resolves`.
+A finding places such a value by its row and its item, as in
+`SAMPLES row 12 item 300: 9999`. The kinds that read one value of a row
+(`monotonic`, `regular_step`, `end_matches_header`, `column_matches_header`,
+`flat_run`, `spike`, `unique`, `columns_compare`, `row_assert`, and `where`)
+take columns of single values, and are `not_applicable` on a list column.
 
 ### The part: `part`
 
@@ -66,6 +99,7 @@ part: { tags: 'true' }          # GeoTIFF tags
 part: { group: UNIT }           # an AGS4 group
 part: { records: 'true' }       # UKOOA records
 part: { log_data: 'true' }      # WITSML log data
+part: { object: well/wellDatum } # the datums of WITSML wells
 part: { keywords: PORO }        # GRDECL arrays
 ```
 
@@ -75,8 +109,29 @@ the reader refuses are refused when the rules are compiled, naming the part.
 ### Rows: `where`
 
 A check that looks at rows one by one takes `where`: the rule is held only to
-the rows where every condition holds. `where` sits beside the check's other
-arguments; it is one condition, or a list of them that must all hold.
+the rows it chooses. So does an `assert` that reads statistics of a part
+(`$stat`), whose statistics are then of the rows chosen (see
+[`assert`](#assert)). `where` sits beside the check's other arguments. It is a
+condition written as an expression over the row's columns, or one condition on
+a column, or a list of them that must all hold.
+
+Written as an expression ([Expressions](expressions.md#the-rows-of-a-part)),
+its bare names are the row's columns, and it may also read the file's header,
+the file, the rows its lookups found and the pack's parameters:
+
+```yaml
+check:
+  kind: value_range
+  columns: [SW]
+  min: 0
+  max: 1
+  where: 'not empty(PHIE) and DEPT >= $header.well.STRT'
+```
+
+A row the expression cannot be decided on (a value that is not a number where
+a number is computed with, a division by zero) is not chosen, and the rule is
+then `not_evaluated`, naming how many rows and why, since the rows it is held
+to are not known. Written as conditions on columns:
 
 | Key | Means |
 | --- | --- |
@@ -88,8 +143,9 @@ arguments; it is one condition, or a list of them that must all hold.
 
 A condition gives exactly one of `in`, `not_in` and `pattern`. A row with no
 value is not `in` a list and matches no pattern. A `where` on a column the part
-does not have makes the rule `not_applicable`. Kinds that look at the columns
-alone, `data_readable` and `reader_note` take no `where`.
+does not have makes the rule `not_applicable`, and so does one on a column that
+holds a list on each row. Kinds that look at the columns alone, `data_readable`,
+`reader_note` and an `assert` that reads no `$stat` take no `where`.
 
 ```yaml
 check:
@@ -271,8 +327,10 @@ No name occurs twice in a `section` of the header.
 One header field's number stands to another's as `compare` says. `left`,
 `compare`, `right`, `tolerance`, `null_field`. Two fields in different units of
 length are compared in metres, and so is the tolerance; two in units that are
-not both lengths are not compared and the rule does not apply. A field the
-header does not have, or that holds the null, makes the rule `not_applicable`.
+not both lengths are not compared and the rule does not apply, nor do a field
+that declares a unit and one that declares none. Two fields that declare no
+unit are compared as the numbers they are. A field the header does not have,
+or that holds the null, makes the rule `not_applicable`.
 
 ```yaml
 check:
@@ -280,7 +338,7 @@ check:
   left: { name: EGL }
   compare: less
   right: { name: EKB }
-  null_field: { section: well, name: NULL }
+  null_field: { section: well, name: 'NULL' }
 ```
 
 ## Columns
@@ -355,7 +413,8 @@ The part has from `min` to `max` rows. `part`. A part whose file states its rows
 ### `null_fraction`
 
 The share of each column's values that are null, from 0 to 1, is from `min` to
-`max`. `columns`, `part`.
+`max`. `columns`, `part`. A list column's values are its items, and a row whose
+list is null or empty is one value it lacks.
 
 ### `value_range`
 
@@ -366,6 +425,10 @@ columns that declare one of these units are judged.
 
 Values are one of a list (`value_in`), or none of it (`value_not_in`).
 `columns`, `in`, `vocabulary`, `dataset`, `case_insensitive` (default `true`), `part`.
+
+```yaml
+check: { kind: value_in, columns: [ZONE], in: [BRENT, STATFJORD] }
+```
 
 ```yaml
 check: { kind: value_not_in, columns: [$text], in: [TBD, UNKNOWN, 'N/A'] }
@@ -465,6 +528,21 @@ check:
   target: { part: { group: UNIT }, column: UNIT_UNIT }
 ```
 
+A key of several columns is looked up as one: give the target `columns`, one
+for each of the rule's `columns` in the same order, in place of `column`. Each
+row's values of the rule's columns together must be a row's values of the
+target's columns. A row whose key lacks a value is passed over (whether every
+row has one is a `null_fraction` rule), and a key's columns are named columns
+of single values.
+
+```yaml
+check:
+  kind: reference_resolves
+  columns: [LOCA_ID, SAMP_TOP, SAMP_REF]
+  part: { group: SPEC }
+  target: { part: { group: SAMP }, columns: [LOCA_ID, SAMP_TOP, SAMP_REF] }
+```
+
 A value looked up in master data, rather than in the same file, is `value_in`
 with a `dataset`, or a lookup.
 
@@ -494,4 +572,184 @@ when it does not with every value it read in `observed`. See
 check:
   kind: assert
   that: 'metres($header.well.STOP, $unit.well.STOP) <= $lookup.well.TD_M'
+```
+
+An `assert` may also read what a part's rows hold: a statistic of one of its
+columns, `$stat.<column>.<statistic>`, or how many rows it has, `$stat.rows`
+([Expressions](expressions.md#statistics-of-a-part)). Such a rule is decided
+once the part has been read, in the same pass as the part's other rules, and
+`part` names the part where it is not the one the format reads by default.
+This is how a header is held to the data it describes:
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.$first.max <= number($header.parameter.TDL)'
+```
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.CORB.max <= number($header.parameter.TDD)'
+  part: { section: core }
+```
+
+A column the part does not have makes the rule `not_applicable`; a selector
+that means several columns, or a part that cannot be read to its end, makes it
+`not_evaluated`.
+
+`$stat.<column>.min_at` and `.max_at` are the part's index (its first column)
+on the row where the column's least, or greatest, number was first read, so a
+rule can say where along a log or a test its extremes are. Whether an order of
+extremes holds depends on what the record is, so such a rule is written for
+the records it is true of: a buildup record reads its lowest pressure, at the
+end of the drawdown, before its highest, while a whole pretest record starts at
+hydrostatic pressure, its highest. For a business that keeps its buildup
+records apart:
+
+```yaml
+check: { kind: assert, that: '$stat.AQAP.min_at < $stat.AQAP.max_at' }
+```
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `that` | expression | | The condition |
+| `part` | | | The part whose rows its `$stat` statistics are of, where not the format's default part |
+| `each` | selector, or a list of them | | The columns the condition is judged for, one at a time, each written in it as `$each`: `$stat.$each.<statistic>`, `` unitOf(`$each`) `` |
+
+With `each`, the condition is judged once for every column the selectors
+choose, and the rule fails once for every column it does not hold for, the
+finding naming each such column and what was read of it
+(`flat: $stat.flat.min is 0; $stat.flat.max is 0`). A column it cannot be read
+of, such as a column of text for `min`, is not judged:
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.$each.min < $stat.$each.max'
+  each: $numeric_except_first
+```
+
+And for every pressure curve of such a buildup record:
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.$each.min_at < $stat.$each.max_at'
+  each: ['$quantity:pressure']
+```
+
+An `assert` may ask whether its part holds a column, `hasColumn(column)` with
+a name or any selector, and so may a rule's `when`, of the part the rule
+reads ([Expressions](expressions.md#whether-a-part-holds-a-column)):
+
+```yaml
+when: 'hasColumn(`$quantity:resistivity`)'
+check: { kind: header_field_present, fields: [{ section: parameter, name: RMF }] }
+```
+
+An `assert` that reads `$stat` takes `where`, written as every rule writes it
+(see [Rows](#rows-where)): its statistics, `$stat.rows` among them, are then of
+the rows the `where` chooses, not of the whole part. This is how a statistic of
+one interval, one zone or one kind of row is held to a bound:
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.GR.mean <= 150'
+  where: 'DEPT >= 2000'
+```
+
+```yaml
+check:
+  kind: assert
+  that: '$stat.PHIE.max <= 0.4 and $stat.rows >= 10'
+  where: { column: ZONE, in: [BRENT] }
+```
+
+The rows are chosen in the same pass that decides the part's other rules, and
+the `where` may read the file as any `where` does, such as
+`where: 'DEPT >= number($header.well.STRT) + 100'`. A `where` that chooses no
+row gives the statistics of no rows, as a part with no rows does: `$stat.rows`
+and every `count` and `nulls` are 0, and `first`, `last`, `min`, `max`, `sum`
+and `mean` have no value. No value is not less or greater than anything, so
+`$stat.GR.mean <= 150` fails then; a rule that should pass when nothing is
+chosen says so: `$stat.rows = 0 or $stat.GR.mean <= 150`. A row the `where`
+cannot be decided on is not chosen, and the rule is `not_evaluated`, naming how
+many rows and why, as for every rule held to rows. A `where` on an `assert`
+that reads no `$stat` is refused when the rules are compiled: an assert of the
+file alone, or of the units the columns declare (`unitOf`), has no rows to
+choose.
+
+### `row_assert`
+
+A condition every row of a part must meet, written as an expression in `that`
+whose bare names are the row's columns. It may also read what `assert` reads:
+the file's header, the file, the rows its lookups found and the pack's
+parameters, each read once for the file. Use it for what holds between the
+columns of a row: a computed value, a ratio, a product, a sum.
+
+| Argument | Type | Default | Means |
+| --- | --- | --- | --- |
+| `that` | expression | | The condition. It reads at least one column of the row |
+| `empty_values` | `skip`, `judge` | `skip` | `skip` passes over a row where a column the condition reads has no value, as every rule on values does; `judge` decides every row, for a condition that says itself what no value means (`empty`, `coalesce`) |
+| `part` | | | The part it reads |
+
+A row that does not meet the condition fails, and the finding quotes the
+columns it read there: `row 120: BVW 0.31, PHIE 0.25, SW 0.4`. A row the
+condition cannot be decided on (text where a number is computed with, a
+division by zero) fails too, saying why. A column the part does not have makes
+the rule `not_applicable`, and so does one that holds a list on each row.
+`where` chooses the rows it is held to.
+
+```yaml
+check:
+  kind: row_assert
+  that: 'abs(BVW - PHIE * SW) <= 0.005'
+  where: 'not empty(PHIE)'
+```
+
+```yaml
+check:
+  kind: row_assert
+  that: 'KV / KH <= $param.max_anisotropy'
+```
+
+A condition may read the row before with `previous(column)`
+([Expressions](expressions.md#functions)): the change from one survey station
+to the next, a depth that must rise row after row. The first row has no row
+before and is passed over.
+
+```yaml
+check: { kind: row_assert, that: 'abs(INCL - previous(INCL)) <= 1' }
+```
+
+The dogleg severity of a survey, from each station to the next, by the minimum
+curvature method's `dogleg`, at most 3 degrees per 30 m. The course length is
+the change of measured depth, in metres whatever unit the survey writes, and
+the condition is written multiplied out, so two stations at one depth (a
+repeated station) pass when they do not bend rather than divide by nothing. A
+pack that declares a parameter writes `$param.<name>` in place of the 3:
+
+```yaml
+check:
+  kind: row_assert
+  that: >-
+    dogleg(previous(INCL), previous(AZIM), INCL, AZIM) * 30
+    <= 3 * abs(metres(MD, unitOf(MD)) - metres(previous(MD), unitOf(MD)))
+```
+
+On the stations of WITSML trajectories the columns are `md`, `incl` and `azi`,
+with the unit of each row in `md_attr_uom`, and a document may hold several
+trajectories, whose stations are rows of one part in turn; the rule keeps to
+one trajectory by passing the first station of each:
+
+```yaml
+check:
+  kind: row_assert
+  that: >-
+    trajectory_attr_uid != previous(trajectory_attr_uid)
+    or dogleg(previous(incl), previous(azi), incl, azi) * 30
+       <= 3 * abs(metres(md, md_attr_uom) - metres(previous(md), previous(md_attr_uom)))
+  part: { object: trajectory/trajectoryStation }
 ```
