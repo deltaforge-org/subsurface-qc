@@ -1,7 +1,7 @@
 # Pack segy, subgroup Textual header. The pack's title and description are in 1-binary-header.yaml.
 pack: segy
 formats: [segy]
-group: 'SEG-Y'
+group: Standard
 subgroup: 'Textual header'
 rules:
   - id: segy.header.textual_cards

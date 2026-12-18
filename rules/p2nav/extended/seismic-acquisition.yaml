@@ -2,16 +2,18 @@
 # description are in its first file.
 #
 # Extended rules are our own, inspired by the data-quality rules of industry
-# standards such as PPDM, which are written for a database of well and
-# survey records; here they are written anew, in our own words, over the
-# records an IOGP P2/11 raw positioning file carries. They inform rather than
-# judge: each fails as a warning, which marks a file "with warnings" and does
-# not fail a run. A business that wants one to count raises it in its own
-# pack, or turns it off:
+# standards such as PPDM, which are written for a database of well and survey
+# records; here they are written anew, in our own words, over the records an
+# IOGP P2/11 raw positioning file carries. They inform rather than judge: each
+# fails as a warning, which marks a file "with warnings" and does not fail a
+# run. They run only when chosen (enabled: false below): when a run names
+# their group or their subgroup (--group Extended, or --subgroup 'Seismic
+# acquisition' beside --group Standard), or when a business's pack turns them
+# on. A pack can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Seismic acquisition', enabled: true }
 #     - { rule: p2nav.extended.client_named, severity: error }
-#     - { rule: p2nav.extended.client_named, enabled: false }
 #
 # A P2/11 file is read one field to a row: its record identifier in
 # `record_tag` (HC,0,3,0), the field's number as the format numbers it in
@@ -22,6 +24,7 @@ formats: [p2nav]
 group: Extended
 subgroup: 'Seismic acquisition'
 status: active
+enabled: false
 rules:
   - id: p2nav.extended.client_named
     title: A P2/11 file names the client of the survey

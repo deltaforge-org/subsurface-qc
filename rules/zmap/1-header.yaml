@@ -4,7 +4,7 @@
 # public reference implementations, GDAL (frmts/zmap/zmapdataset.cpp) and
 # equinor/xtgeo (_zmap_parser.py).
 pack: zmap
-group: 'ZMAP+'
+group: Standard
 version: '1'
 title: ZMAP+ grids
 description: >

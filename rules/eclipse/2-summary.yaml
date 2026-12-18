@@ -1,7 +1,7 @@
 # Pack eclipse, subgroup Summary specification. The pack's title and description are in 1-grid.yaml.
 pack: eclipse
 formats: [eclipse]
-group: 'ECLIPSE output'
+group: Standard
 subgroup: 'Summary specification'
 rules:
   - id: eclipse.smspec.dimens

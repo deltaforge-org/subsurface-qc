@@ -1,6 +1,6 @@
 # What RP66 asks of a DLIS file's origin, and that its frames read.
 pack: dlis
-group: 'DLIS'
+group: Standard
 version: '1'
 title: DLIS well logs
 description: >

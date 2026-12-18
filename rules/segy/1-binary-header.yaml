@@ -5,7 +5,7 @@
 # core.structure.readable. The traces are not read by default: a volume is
 # judged by its headers and by the count of traces its size states.
 pack: segy
-group: 'SEG-Y'
+group: Standard
 version: '1'
 title: SEG-Y seismic
 description: >

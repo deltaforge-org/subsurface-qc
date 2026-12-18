@@ -2,7 +2,7 @@
 # edition, the groups every file carries, and group and heading names of the
 # form the rules fix.
 pack: ags4
-group: 'AGS4'
+group: Standard
 version: '1'
 title: AGS4 geotechnical data
 description: >

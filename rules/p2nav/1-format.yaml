@@ -1,7 +1,7 @@
 # What IOGP P2/11 asks of a raw positioning file: the format version it
 # declares, and records that read to their end.
 pack: p2nav
-group: 'P2/11 positioning'
+group: Standard
 version: '1'
 title: IOGP P2/11 raw positioning
 description: >

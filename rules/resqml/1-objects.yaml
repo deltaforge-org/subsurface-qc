@@ -2,7 +2,7 @@
 # package: a schema version, a canonical and unique uuid, and a citation that
 # says what the object is, who made it and when.
 pack: resqml
-group: 'RESQML'
+group: Standard
 version: '1'
 title: RESQML models
 description: >

@@ -1,6 +1,6 @@
 # What WITSML asks of a document and of the data of its logs.
 pack: witsml
-group: 'WITSML'
+group: Standard
 version: '1'
 title: WITSML well data
 description: >

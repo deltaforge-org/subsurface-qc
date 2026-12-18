@@ -1,7 +1,7 @@
 # Pack eclipse, subgroup Initial properties. The pack's title and description are in 1-grid.yaml.
 pack: eclipse
 formats: [eclipse]
-group: 'ECLIPSE output'
+group: Standard
 subgroup: 'Initial properties'
 rules:
   - id: eclipse.init.porosity

@@ -5,7 +5,7 @@
 # packs beside this one, and changes the severity of a rule here, or turns
 # it off, with an override in its own pack.
 pack: core
-group: 'Every file'
+group: Standard
 version: '1'
 title: Every subsurface file
 description: >

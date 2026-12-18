@@ -1,7 +1,7 @@
 # Pack segd, subgroup Channel sets. The pack's title and description are in 1-general-header.yaml.
 pack: segd
 formats: [segd]
-group: 'SEG-D'
+group: Standard
 subgroup: 'Channel sets'
 rules:
   - id: segd.channel_set.scan_type

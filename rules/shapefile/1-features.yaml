@@ -1,7 +1,7 @@
 # What the ESRI Shapefile technical description asks of a shapefile's shapes
 # and attribute records.
 pack: shapefile
-group: 'Shapefile'
+group: Standard
 version: '1'
 title: ESRI shapefiles
 description: >

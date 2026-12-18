@@ -1,7 +1,7 @@
 # Pack bingrid, subgroup Positions. The pack's title and description are in 1-format.yaml.
 pack: bingrid
 formats: [bingrid]
-group: 'P6/11 bin grid'
+group: Standard
 subgroup: 'Positions'
 rules:
   - id: bingrid.positions.bin_coordinates

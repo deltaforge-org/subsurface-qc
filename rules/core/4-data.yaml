@@ -1,6 +1,6 @@
 # Pack core, subgroup Data. The pack's title and description are in 1-file.yaml.
 pack: core
-group: 'Every file'
+group: Standard
 subgroup: 'Data'
 rules:
   - id: core.data.rows

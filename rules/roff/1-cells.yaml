@@ -2,7 +2,7 @@
 # public specification of ROFF (Roxar Open File Format) exists; these rules
 # rest on the public reference implementations equinor/roffio (README, format description) and equinor/xtgeo (src/xtgeo/grid3d/_roff_grid.py, _roff_parameter.py).
 pack: roff
-group: 'ROFF'
+group: Standard
 version: '1'
 title: ROFF grids and parameters
 description: >

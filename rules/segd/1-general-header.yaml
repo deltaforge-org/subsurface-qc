@@ -5,7 +5,7 @@
 # reader refuses a record whose format code is not decimal, and that fails
 # core.structure.readable.
 pack: segd
-group: 'SEG-D'
+group: Standard
 version: '1'
 title: SEG-D field records
 description: >

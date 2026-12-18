@@ -4,7 +4,7 @@
 # about one key by choosing its rows with `where`.
 pack: roff
 formats: [roff]
-group: 'ROFF'
+group: Standard
 subgroup: 'Tags'
 rules:
   - id: roff.tags.file_type

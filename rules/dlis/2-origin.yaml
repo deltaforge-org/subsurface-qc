@@ -1,7 +1,7 @@
 # Pack dlis, subgroup ORIGIN set. The pack's title and description are in 1-storage-unit-label.yaml.
 pack: dlis
 formats: [dlis]
-group: 'DLIS'
+group: Standard
 subgroup: 'ORIGIN set'
 rules:
   - id: dlis.header.origin

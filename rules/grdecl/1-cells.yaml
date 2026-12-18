@@ -7,7 +7,7 @@
 # A property rule comes to not_applicable for a file that does not carry the
 # keyword.
 pack: grdecl
-group: 'GRDECL'
+group: Standard
 version: '1'
 title: ECLIPSE GRDECL grids
 description: >

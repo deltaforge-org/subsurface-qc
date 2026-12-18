@@ -1,7 +1,7 @@
 # Pack las, subgroup ~Well section. The pack's title and description are in 1-version.yaml.
 pack: las
 formats: [las]
-group: 'LAS'
+group: Standard
 subgroup: '~Well section'
 parameters:
   earliest_date:

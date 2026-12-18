@@ -5,12 +5,15 @@
 # standards such as PPDM, which are written for a database of well records;
 # here they are written anew, in our own words, over the fields a LAS file
 # carries. They inform rather than judge: each fails as a warning, which marks
-# a file "with warnings" and does not fail a run. A business that wants one to
-# count raises it in its own pack, or turns it off:
+# a file "with warnings" and does not fail a run. They run only when chosen
+# (enabled: false below): when a run names their group or their subgroup
+# (--group Extended, or --subgroup 'Units of measure' beside --group
+# Standard), or when a business's pack turns them on. A pack can also raise
+# one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Units of measure', enabled: true }
 #     - { rule: las.extended.index_unit_as_declared, severity: error }
-#     - { rule: las.extended.index_unit_as_declared, enabled: false }
 #
 # A header value "holds a number" here when it begins with one (an optional
 # sign, an optional point, then a digit): 25, -3.5, .5, and also 136 m, a
@@ -21,6 +24,7 @@ formats: [las]
 group: Extended
 subgroup: Units of measure
 status: active
+enabled: false
 rules:
   - id: las.extended.index_unit_as_declared
     title: The index curve is in the unit STRT and STOP declare

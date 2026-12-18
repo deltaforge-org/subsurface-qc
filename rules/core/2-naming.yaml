@@ -1,6 +1,6 @@
 # Pack core, subgroup Naming. The pack's title and description are in 1-file.yaml.
 pack: core
-group: 'Every file'
+group: Standard
 subgroup: 'Naming'
 rules:
   - id: core.file.extension

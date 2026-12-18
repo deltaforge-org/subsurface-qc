@@ -6,7 +6,7 @@
 # A file of ZGY version 1, or of the old compressed variant, is refused by the
 # reader itself, and so fails core.structure.readable.
 pack: zgy
-group: 'ZGY'
+group: Standard
 version: '1'
 title: ZGY seismic volumes
 description: >

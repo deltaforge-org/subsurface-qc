@@ -1,7 +1,7 @@
 # Pack zmap, subgroup Nodes. The pack's title and description are in 1-header.yaml.
 pack: zmap
 formats: [zmap]
-group: 'ZMAP+'
+group: Standard
 subgroup: 'Nodes'
 rules:
   - id: zmap.nodes.readable

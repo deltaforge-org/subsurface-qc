@@ -3,19 +3,23 @@
 #
 # Extended rules are our own, inspired by the data-quality rules of industry
 # standards such as PPDM, which are written for a database of well records;
-# here they are written anew, in our own words, over the fields a RMS well file
-# carries. They inform rather than judge: each fails as a warning, which marks
-# a file "with warnings" and does not fail a run. A business that wants one to
-# count raises it in its own pack, or turns it off:
+# here they are written anew, in our own words, over the fields a RMS well
+# file carries. They inform rather than judge: each fails as a warning, which
+# marks a file "with warnings" and does not fail a run. They run only when
+# chosen (enabled: false below): when a run names their group or their
+# subgroup (--group Extended, or --subgroup 'Well elevations and datums'
+# beside --group Standard), or when a business's pack turns them on. A pack
+# can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Well elevations and datums', enabled: true }
 #     - { rule: rmswell.extended.kb_above_lowest, severity: error }
-#     - { rule: rmswell.extended.kb_above_lowest, enabled: false }
 pack: rmswell
 formats: [rmswell]
 group: Extended
 subgroup: 'Well elevations and datums'
 status: active
+enabled: false
 parameters:
   min_kb_elevation:
     default: -450

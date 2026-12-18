@@ -2,7 +2,7 @@
 # a position record: the line and point it is of, a position on the earth, and
 # the time it was recorded.
 pack: ukooa
-group: 'P1 navigation'
+group: Standard
 version: '1'
 title: P1 navigation positions
 description: >

@@ -4,7 +4,7 @@
 # A rule passes over a value that is not there, so a directory the file gives
 # no pixel scale or EPSG code is not held to these.
 pack: geotiff
-group: 'GeoTIFF'
+group: Standard
 version: '1'
 title: GeoTIFF rasters
 description: >

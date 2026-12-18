@@ -2,24 +2,28 @@
 # pack's title and description are in its first file.
 #
 # Extended rules are our own, inspired by the data-quality rules of industry
-# standards such as PPDM, which are written for a database of well and
-# spatial records; here they are written anew, in our own words, over the
-# header an Irap surface carries. The Irap format has no published
-# specification; its layout is the one RMS writes and the open readers and
-# writers of equinor (xtgeo, surfio) read and write: the identifier -996, the
-# rows, the increments, the origin and the far edges, the columns, the
-# rotation and its origin. They inform rather than judge: each fails as a
-# warning, which marks a file "with warnings" and does not fail a run. A
-# business that wants one to count raises it in its own pack, or turns it off:
+# standards such as PPDM, which are written for a database of well and spatial
+# records; here they are written anew, in our own words, over the header an
+# Irap surface carries. The Irap format has no published specification; its
+# layout is the one RMS writes and the open readers and writers of equinor
+# (xtgeo, surfio) read and write: the identifier -996, the rows, the
+# increments, the origin and the far edges, the columns, the rotation and its
+# origin. They inform rather than judge: each fails as a warning, which marks
+# a file "with warnings" and does not fail a run. They run only when chosen
+# (enabled: false below): when a run names their group or their subgroup
+# (--group Extended, or --subgroup 'Coordinates and coordinate systems' beside
+# --group Standard), or when a business's pack turns them on. A pack can also
+# raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Coordinates and coordinate systems', enabled: true }
 #     - { rule: irap.extended.east_edge_east_of_origin, severity: error }
-#     - { rule: irap.extended.east_edge_east_of_origin, enabled: false }
 pack: irap
 formats: [irap]
 group: Extended
 subgroup: 'Coordinates and coordinate systems'
 status: active
+enabled: false
 rules:
   - id: irap.extended.east_edge_east_of_origin
     title: The surface's greatest X is east of its origin

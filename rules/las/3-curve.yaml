@@ -1,7 +1,7 @@
 # Pack las, subgroup ~Curve section. The pack's title and description are in 1-version.yaml.
 pack: las
 formats: [las]
-group: 'LAS'
+group: Standard
 subgroup: '~Curve section'
 rules:
   - id: las.curve.names_unique

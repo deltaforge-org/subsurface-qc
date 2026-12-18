@@ -5,17 +5,21 @@
 # standards such as PPDM, which are written for a database of well records;
 # here they are written anew, in our own words, over the fields a WITSML file
 # carries. They inform rather than judge: each fails as a warning, which marks
-# a file "with warnings" and does not fail a run. A business that wants one to
-# count raises it in its own pack, or turns it off:
+# a file "with warnings" and does not fail a run. They run only when chosen
+# (enabled: false below): when a run names their group or their subgroup
+# (--group Extended, or --subgroup 'Directional surveys' beside --group
+# Standard), or when a business's pack turns them on. A pack can also raise
+# one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Directional surveys', enabled: true }
 #     - { rule: witsml.extended.inclination_in_range, severity: error }
-#     - { rule: witsml.extended.inclination_in_range, enabled: false }
 pack: witsml
 formats: [witsml]
 group: Extended
 subgroup: 'Directional surveys'
 status: active
+enabled: false
 rules:
   - id: witsml.extended.inclination_in_range
     title: Every inclination of the log is between 0 and 180 degrees

@@ -2,7 +2,7 @@
 # the public specification published with OpenVDS (docs/vds/specification),
 # which these rules rest on.
 pack: vds
-group: 'VDS'
+group: Standard
 version: '1'
 title: VDS seismic volumes
 description: >

@@ -2,24 +2,24 @@
 # description are in its first file.
 #
 # Extended rules are our own, inspired by the data-quality rules of industry
-# standards such as PPDM, which are written for a database of well and
-# survey records; here they are written anew, in our own words, over the
-# headers a SEG-Y file carries. They inform rather than judge: each fails as
-# a warning, which marks a file "with warnings" and does not fail a run. They
-# read the trace headers, so every trace of a volume, which a run otherwise
-# does not: like the other SEG-Y rules that read the traces they are in
-# development, and a run asks for them by id (--test segy.extended.geographic_latitudes_in_range) or with
-# --status all, or a business's own pack copies them with status: active. A
-# business that wants one to count raises it, or turns it off:
+# standards such as PPDM, which are written for a database of well and survey
+# records; here they are written anew, in our own words, over the headers a
+# SEG-Y file carries. They inform rather than judge: each fails as a warning,
+# which marks a file "with warnings" and does not fail a run. They run only
+# when chosen (enabled: false below): when a run names their group or their
+# subgroup (--group Extended, or --subgroup 'Coordinates and coordinate
+# systems' beside --group Standard), or when a business's pack turns them on.
+# A pack can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Coordinates and coordinate systems', enabled: true }
 #     - { rule: segy.extended.geographic_latitudes_in_range, severity: error }
-#     - { rule: segy.extended.geographic_latitudes_in_range, enabled: false }
 pack: segy
 formats: [segy]
 group: Extended
 subgroup: 'Coordinates and coordinate systems'
 status: development
+enabled: false
 rules:
   - id: segy.extended.geographic_latitudes_in_range
     title: Every source and receiver latitude of the trace headers is from -90 to 90 degrees

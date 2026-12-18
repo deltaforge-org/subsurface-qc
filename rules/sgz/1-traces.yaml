@@ -2,7 +2,7 @@
 # equinor/seismic-zfp, whose public file specification (docs/file-
 # specification.md) these rules rest on.
 pack: sgz
-group: 'SGZ'
+group: Standard
 version: '1'
 title: SGZ seismic cubes
 description: >

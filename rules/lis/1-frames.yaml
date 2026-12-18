@@ -6,7 +6,7 @@
 # standard does not define is refused by the reader itself, and so fails
 # core.structure.readable.
 pack: lis
-group: 'LIS'
+group: Standard
 version: '1'
 title: LIS-79 well logs
 description: >

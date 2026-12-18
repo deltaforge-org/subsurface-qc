@@ -1,7 +1,7 @@
 # What the CWLS Log ASCII Standard asks of a LAS file, and what the LAS
 # reader read past instead of refusing.
 pack: las
-group: 'LAS'
+group: Standard
 version: '1'
 title: LAS well logs
 description: >

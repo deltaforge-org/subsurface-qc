@@ -5,17 +5,20 @@
 # standards such as PPDM, which are written for a database of well records;
 # here they are written anew, in our own words, over the fields a LAS file
 # carries. They inform rather than judge: each fails as a warning, which marks
-# a file "with warnings" and does not fail a run. A business that wants one to
-# count raises it in its own pack, or turns it off:
+# a file "with warnings" and does not fail a run. They run only when chosen
+# (enabled: false below): when a run names their group or their subgroup
+# (--group Extended, or --subgroup 'Logs and curves' beside --group Standard),
+# or when a business's pack turns them on. A pack can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Logs and curves', enabled: true }
 #     - { rule: las.extended.rows_as_the_interval_declares, severity: error }
-#     - { rule: las.extended.rows_as_the_interval_declares, enabled: false }
 pack: las
 formats: [las]
 group: Extended
 subgroup: Logs and curves
 status: active
+enabled: false
 parameters:
   min_log_rows:
     default: 99

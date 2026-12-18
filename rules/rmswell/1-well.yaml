@@ -3,7 +3,7 @@
 # reference implementation, equinor/xtgeo
 # (src/xtgeo/io/_welldata/_fformats/_rms_ascii.py).
 pack: rmswell
-group: 'RMS well'
+group: Standard
 version: '1'
 title: RMS well logs
 description: >

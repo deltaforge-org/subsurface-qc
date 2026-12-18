@@ -6,12 +6,14 @@
 # survey records; here they are written anew, in our own words, over the
 # records an IOGP P6/11 bin grid file carries. They inform rather than judge:
 # each fails as a warning, which marks a file "with warnings" and does not
-# fail a run. A business that wants one to count raises it in its own pack,
-# or turns it off:
+# fail a run. They run only when chosen (enabled: false below): when a run
+# names their group or their subgroup (--group Extended, or --subgroup
+# 'Coordinates and coordinate systems' beside --group Standard), or when a
+# business's pack turns them on. A pack can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Coordinates and coordinate systems', enabled: true }
 #     - { rule: bingrid.extended.latitude_in_range, severity: error }
-#     - { rule: bingrid.extended.latitude_in_range, enabled: false }
 #
 # The header rules read the reader's records view: a row for each record that
 # is not a position, its identifier in `record` (HC,0,3,0) and its fields 6
@@ -21,6 +23,7 @@ formats: [bingrid]
 group: Extended
 subgroup: 'Coordinates and coordinate systems'
 status: active
+enabled: false
 rules:
   - id: bingrid.extended.latitude_in_range
     title: Every latitude is from -90 to 90 degrees

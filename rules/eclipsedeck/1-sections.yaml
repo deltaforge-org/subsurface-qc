@@ -6,7 +6,7 @@
 # from; a file it includes holds a part of one. Each section rule therefore
 # names the .DATA extension, and comes to not_applicable for an include file.
 pack: eclipsedeck
-group: 'ECLIPSE deck'
+group: Standard
 version: '1'
 title: ECLIPSE input decks
 description: >

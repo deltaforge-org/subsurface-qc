@@ -4,7 +4,7 @@
 # rule is about one tag by choosing its rows with `where`.
 pack: geotiff
 formats: [geotiff]
-group: 'GeoTIFF'
+group: Standard
 subgroup: 'Georeferencing'
 rules:
   - id: geotiff.georeferencing.key_directory

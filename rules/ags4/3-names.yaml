@@ -1,7 +1,7 @@
 # Pack ags4, subgroup Names and types. The pack's title and description are in 1-file.yaml.
 pack: ags4
 formats: [ags4]
-group: 'AGS4'
+group: Standard
 subgroup: 'Names and types'
 rules:
   - id: ags4.names.group

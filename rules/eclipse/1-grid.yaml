@@ -10,7 +10,7 @@
 # array type the format does not define is refused by the reader itself, and
 # so fails core.structure.readable.
 pack: eclipse
-group: 'ECLIPSE output'
+group: Standard
 version: '1'
 title: ECLIPSE binary output
 description: >

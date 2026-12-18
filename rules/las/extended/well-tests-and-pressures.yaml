@@ -5,12 +5,15 @@
 # standards such as PPDM, which are written for a database of well records;
 # here they are written anew, in our own words, over the fields a LAS file
 # carries. They inform rather than judge: each fails as a warning, which marks
-# a file "with warnings" and does not fail a run. A business that wants one to
-# count raises it in its own pack, or turns it off:
+# a file "with warnings" and does not fail a run. They run only when chosen
+# (enabled: false below): when a run names their group or their subgroup
+# (--group Extended, or --subgroup 'Well tests and pressures' beside --group
+# Standard), or when a business's pack turns them on. A pack can also raise
+# one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Well tests and pressures', enabled: true }
 #     - { rule: las.extended.test_top_above_base, severity: error }
-#     - { rule: las.extended.test_top_above_base, enabled: false }
 #
 # LAS 3.0 names a test's interval TSTT and TSTB in its text, and its revised
 # example file writes DTOP and DBOT; the rules read either spelling. The
@@ -21,6 +24,7 @@ formats: [las]
 group: Extended
 subgroup: 'Well tests and pressures'
 status: active
+enabled: false
 rules:
   - id: las.extended.test_top_depth_present
     title: Every test of the ~Test section gives the depth of its top

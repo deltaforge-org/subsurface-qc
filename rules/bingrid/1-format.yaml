@@ -1,7 +1,7 @@
 # What IOGP P6/11 asks of a seismic bin grid file: the format version it
 # declares, and positions that place every bin on the map.
 pack: bingrid
-group: 'P6/11 bin grid'
+group: Standard
 version: '1'
 title: IOGP P6/11 bin grids
 description: >

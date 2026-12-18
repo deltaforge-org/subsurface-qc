@@ -1,7 +1,7 @@
 # Pack segd, subgroup Traces. The pack's title and description are in 1-general-header.yaml.
 pack: segd
 formats: [segd]
-group: 'SEG-D'
+group: Standard
 subgroup: 'Traces'
 rules:
   - id: segd.traces.readable

@@ -2,7 +2,7 @@
 # nodes. No public specification of the format exists; these rules rest on
 # the public reference implementations, equinor/xtgeo and equinor/surfio.
 pack: irap
-group: 'Irap surface'
+group: Standard
 version: '1'
 title: Irap surfaces
 description: >

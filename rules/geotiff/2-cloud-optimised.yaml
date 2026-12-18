@@ -5,7 +5,7 @@
 # requires the profile.
 pack: geotiff
 formats: [geotiff]
-group: 'GeoTIFF'
+group: Standard
 subgroup: 'Cloud optimised'
 # Inactive: a striped GeoTIFF is a valid GeoTIFF. A delivery that requires
 # cloud optimised files turns these rules on.

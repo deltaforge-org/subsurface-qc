@@ -6,17 +6,20 @@
 # survey records; here they are written anew, in our own words, over the
 # records an IOGP P6/11 bin grid file carries. They inform rather than judge:
 # each fails as a warning, which marks a file "with warnings" and does not
-# fail a run. A business that wants one to count raises it in its own pack,
-# or turns it off:
+# fail a run. They run only when chosen (enabled: false below): when a run
+# names their group or their subgroup (--group Extended, or --subgroup
+# 'Seismic acquisition' beside --group Standard), or when a business's pack
+# turns them on. A pack can also raise one:
 #
 #   overrides:
+#     - { group: Extended, subgroup: 'Seismic acquisition', enabled: true }
 #     - { rule: bingrid.extended.client_named, severity: error }
-#     - { rule: bingrid.extended.client_named, enabled: false }
 pack: bingrid
 formats: [bingrid]
 group: Extended
 subgroup: 'Seismic acquisition'
 status: active
+enabled: false
 rules:
   - id: bingrid.extended.client_named
     title: A P6/11 file names the client of the survey

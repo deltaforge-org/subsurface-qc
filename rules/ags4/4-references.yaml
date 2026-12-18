@@ -4,7 +4,7 @@
 # groups of the file itself; these rules look each use up there.
 pack: ags4
 formats: [ags4]
-group: 'AGS4'
+group: Standard
 subgroup: 'References'
 rules:
   - id: ags4.references.units_listed
