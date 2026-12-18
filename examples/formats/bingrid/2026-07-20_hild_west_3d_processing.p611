@@ -1,5 +1,7 @@
 OGP,OGP P6,6,1.1,1,2026:07:20,09:00:00,2026-07-20_hild_west_3d_processing.p611,Hild West processing
 HC,0,1,0,Project Name,HW3D,Hild West 3D,2026:07:20,2026:07:20
+HC,0,3,0,Geographic Extent,2.15,2.20,61.23,61.26
+HC,0,4,0,Client,DeltaForge
 HC,1,0,0,Reference Systems Summary,2,1,5,0
 HC,1,1,0,Unit of Measure,1,metre,length,2,,,,,,metre,9001,EPSG Dataset,10.018,9001
 HC,1,1,0,Unit of Measure,2,radian,angle,2,,,,,,radian,9101,EPSG Dataset,10.018,9101
