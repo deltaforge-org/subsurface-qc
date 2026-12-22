@@ -176,9 +176,15 @@ var tokenList = join(map(filter(split(tokens, ','), token => !empty(trim(token))
 // Each key of the configuration as the service's environment variable, SSQC_
 // and the key in capitals, holding the value as JSON, which the service reads
 // as YAML: string([value]) is the value's JSON inside [ ], whatever its type.
+// A space goes first: Azure Resource Manager reads a text that begins with [
+// and ends with ] as one of its expressions, so a list (roots, rules,
+// repositories) refused the deployment ("The language expression ... is not
+// valid"); YAML and JSON read the value with the space before it alike.
 var settingVariables = [for setting in items(configuration): {
   name: 'SSQC_${toUpper(setting.key)}'
-  value: substring(string([setting.value]), 1, max(0, length(string([setting.value])) - 2))
+  // concat, as an interpolation may not hold the array literal [setting.value].
+  #disable-next-line prefer-interpolation
+  value: concat(' ', substring(string([setting.value]), 1, max(0, length(string([setting.value])) - 2)))
 }]
 
 var appRegistries = empty(registryServer) ? [] : (registryByIdentity
