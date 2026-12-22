@@ -1,5 +1,7 @@
 # The QC service of the image beside it: ssqc serve --config service.yaml
-# Every key is in docs/service.md. The names here are made up.
+# Every key is in docs/service.md. The names here are made up. Each key is also
+# an environment variable, SSQC_ and the key in capitals (SSQC_ROOTS), which
+# wins over this file.
 
 listen: 0.0.0.0:8080
 
@@ -16,19 +18,18 @@ roots:
 auth:
   tokens_env: QC_TOKENS
 
-# The datasets' files are read as the image carries them.
-fetch: false
-
 # Two checks at once per replica; the HTTP scale rule's concurrency is the same.
 max_runs: 2
 queue_seconds: 30
 run_seconds: 3600
 
-# Asynchronous checks (POST /v1/checks, then GET /v1/checks/<id> from any
-# replica) are kept here: a container of their own, which the app's identity
-# writes (Storage Blob Data Contributor on that container). Behind the ingress
-# a check that takes longer than its 240-second request limit is sent this way.
-results: abfss://qc-results@acmestorage.dfs.core.windows.net/checks/
+# The QC file and the metadata of each file are kept here, with what the
+# service knows of each folder, so a file that did not change is not checked
+# again; and asynchronous checks, under checks/. It is a container of its own,
+# which the app's identity writes (Storage Blob Data Contributor on it).
+results: abfss://qc-results@acmestorage.dfs.core.windows.net/
+# Errors and critical failures keep a file back; warnings let it on.
+block_on: error
 max_queued: 32
 
 # A replica told to stop gives what it holds 20 seconds, then records the

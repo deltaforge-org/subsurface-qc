@@ -202,7 +202,7 @@ by column name: a position is not a contract.
 | `severity` | `info`, `warning`, `error` or `critical`, after any override |
 | `rule_id`, `title` | The rule |
 | `message` | Why the rule came to its outcome |
-| `observed`, `expected` | What was found and what the rule expected, in a few words. An `assert` lists every value it read in `observed` |
+| `observed`, `expected` | What was found and what the rule expected, in a few words, on every rule that passed or failed, so a result can be checked by hand. A rule on one thing names its value (a header field's, a file's version, its row count); a rule on several names them or says how they came out (the values of a range from least to greatest, each header field and its value, the columns and their units, `3 of 52 checked fail`), with the places it failed in `examples`. An `assert` lists every value it read in `observed`. Where a rule gives no words of its own, `expected` is what the rule checks |
 | `failures`, `checked` | How many things failed the rule, of how many it looked at, where it counts them |
 | `examples` | The first places it failed: a row, a line, a column, a field; for a lookup, the nearest values of the key (`--examples`, 5 by default) |
 | `remediation` | From the rule |
@@ -210,19 +210,31 @@ by column name: a position is not a contract.
 | `pack`, `group`, `subgroup` | Where the rule sits in a library |
 | `category`, `dimension`, `status` | What the rule looks at, what it measures, and its status |
 | `reference` | The standard or document the rule comes from |
+| `run_id` | The run, the same on every finding of it, so findings kept in a database or a lake are told apart by run |
+| `checked_at` | When the run began, in UTC |
+| `tool` | What ran it: `ssqc 1.8.10`, `DeltaForge 1.8.0 SSQC`, `DeltaForge <version> FLOW` (a qc flow) |
+| `rule_library` | The commit of the built-in rule library the run took; empty when it left the library out |
+| `rules_sha256` | The SHA-256 of your own rule files as the run read them, so a result can be traced to the version of your rules it was judged by; empty when the run took none |
+| `file_sha256` | The SHA-256 of the file's bytes, so a result can be traced to the exact file that was checked. Empty with `--no-hash` (`HASH = false` in SQL), or when the file could not be read to its end |
 
 The order is the engine's, so the report on a terminal, the JSON and CSV output
 and DeltaForge's `SSQC` statement show the same thing:
 
 - **Files**: the worst verdict first, in path order among equals.
 - **Rows of a file**: failures, the most severe first; then `not_evaluated`, the
-  most severe first; then `not_applicable`; then `pass`, in the order the rules
-  ran.
+  most severe first; then `not_applicable`; then `pass`. The rows of one
+  standing are listed by what the rule checks (its title), A to Z, then by its
+  id, so every run lists the same tests in the same order.
 
 A run also says which master data it read: each dataset's name, rows, columns,
-file and SHA-256.
+file and SHA-256, and the day its data is from.
 
 ## What the files hold
+
+To check an import, use [the metadata file](qc-file.md#the-metadata-file): one page
+of key numbers for each file, in its format's own terms. A log gives its curves,
+rows and depths, a seismic file its traces, a model its cells and porosity, each
+with values at known places to look up where the file went.
 
 A check says whether a file is right. `ssqc metadata` says what it holds, so you
 can confirm that a file was parsed correctly, and that a copy of it, such as a

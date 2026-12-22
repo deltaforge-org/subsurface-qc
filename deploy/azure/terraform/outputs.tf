@@ -9,7 +9,7 @@ output "step1_put_deliveries" {
 
 output "step2_check_a_delivery" {
   description = "How a delivery is checked."
-  value       = "POST https://${local.service_fqdn}/v1/check with Authorization: Bearer <token> and {\"location\": \"${local.deliveries_root}<folder>/\"}. A check longer than the 240 seconds the ingress allows a request: POST /v1/checks, then GET /v1/checks/<id> until it is done. The API is in docs/service.md of github.com/deltaforge-org/subsurface-qc."
+  value       = "POST https://${local.service_fqdn}/v1/folder with Authorization: Bearer <token> and {\"location\": \"${local.deliveries_root}<folder>/\"}: the delivery's verdict, the files that are ready, and those kept back with why. An answer that takes long is 202 with the address to ask again. The API is in docs/service.md of github.com/deltaforge-org/subsurface-qc."
 }
 
 output "step3_read_the_service_lines" {
@@ -38,7 +38,7 @@ output "deliveries_root" {
 }
 
 output "results_location" {
-  description = "Where the asynchronous checks are kept."
+  description = "Where the QC file of each file and the asynchronous checks are kept."
   value       = local.results_location
 }
 

@@ -9,16 +9,16 @@
 # builds on a copy of it in a registry of your own instead. See docs/service.md
 # for the configuration and for running it on Azure.
 #
-# The Azure templates (deploy/azure) write the configuration from their
-# parameters and mount it, so an image for them needs only the rules: name
-# /srv/qc/rules in their rules parameter. service.yaml here is the
-# configuration of the image run on its own (docker run, the az commands of
-# docs/service.md).
+# The Azure templates (deploy/azure) set the settings from their parameters
+# as the app's SSQC_ environment variables and run serve with no file, so an
+# image for them needs only the rules: name /srv/qc/rules in their rules
+# parameter. service.yaml here is the configuration of the image run on its
+# own (docker run, the az commands of docs/service.md); an SSQC_ variable
+# wins over its key.
 #
-# When the configuration says fetch: true, a dataset's fetch program runs inside
-# this image: install what it needs as root, copy the rules with
-# --chown=65532:65532 so the service may write the datasets' files, then end on
-# USER 65532 again.
+# The master data is in rules/ with the rules that read it; the service runs no
+# script. With `repositories` in the configuration the service brings both from
+# GitHub itself, and an image needs neither.
 
 ARG VERSION
 ARG IMAGE=ghcr.io/deltaforge-org/subsurface-qc

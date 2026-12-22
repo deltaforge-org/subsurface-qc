@@ -123,7 +123,7 @@
             "visible": true,
             "options": {
               "icon": "Info",
-              "text": "Put deliveries in the storage account's deliveries container and send POST /v1/check (answered when done) or POST /v1/checks (answered at once; GET /v1/checks/{id} gives the findings). The ingress ends a request after 240 seconds, so long checks go the second way."
+              "text": "Put deliveries in the storage account's deliveries container and send POST /v1/folder (the delivery's verdict, which files are ready, and why the others are not) or POST /v1/file (whether one file is ready, with its details). An answer that takes long is 202 with the address to ask again."
             }
           },
           {
@@ -323,7 +323,7 @@
                 "type": "Microsoft.Common.DropDown",
                 "label": "Storage redundancy",
                 "defaultValue": "Locally redundant (LRS)",
-                "toolTip": "The redundancy of the storage account that holds the deliveries and the asynchronous checks.",
+                "toolTip": "The redundancy of the storage account that holds the deliveries and the results.",
                 "constraints": {
                   "required": true,
                   "allowedValues": [

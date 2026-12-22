@@ -5,8 +5,8 @@ A rule pack is what a business writes to say what a good file is. It is YAML
 to a rule is reviewed, kept in its history and can be rolled back. The built-in
 library is written in exactly this form.
 
-Write packs in VS Code with the [DeltaForge
-extension](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge):
+Write packs in VS Code with the free [DeltaForge Subsurface QC
+extension](https://marketplace.visualstudio.com/items?itemName=delta-forge.subsurface-qc):
 everything on this page is offered, explained and checked as you type, the
 built-in library's rules, parameters, groups and versions among it, and GitHub
 Copilot and Claude Code get the QC tools to write and validate a whole suite
@@ -305,22 +305,40 @@ runs. The built-in library has two groups:
 
 A run that names no group and no subgroup runs the default set: every rule
 not written `enabled: false`, which is the `Standard` group and the rules of a
-business's own packs. A run that names groups or subgroups runs exactly the
-rules of those it names, a rule chosen when either its group or its subgroup
-is named:
+business's own packs. A name after `+` adds a group or a subgroup to the
+default set, every rule of it, off by default or not; a name after `-` leaves
+one out of it. A name alone says exactly what runs: the rules of the groups
+and subgroups named alone, a rule chosen when either its group or its subgroup
+is named, which `+` and `-` then change. Where a rule's subgroup and its group
+are both named, its subgroup decides, as the nearer of the two:
 
 | Run | Runs |
 | --- | --- |
 | `ssqc check ./delivery` | The default set |
+| `--group +Extended` | The default set and every Extended rule |
+| `--group=-Acme` | The default set without the business's group `Acme` |
+| `--group +Extended --subgroup='-Units of measure'` | The default set and every Extended rule but those of `Units of measure` |
+| `--subgroup '+Well depths'` | The default set and the `Well depths` subgroup of `Extended` |
 | `--group Standard --subgroup 'Well depths'` | The standard rules and the `Well depths` subgroup of `Extended` |
-| `--group Standard,Extended` | Every active rule |
+| `--group Standard,Extended` | Every active rule of the library, and none of the business's own |
 | `--subgroup 'Well depths'` | The `Well depths` subgroup alone |
 
-`SSQC` names them the same way (`GROUPS = 'Standard', SUBGROUPS = 'Well
-depths'`). A run's statuses still apply (`--status`), and so do the
+The screen of the command line chooses the groups this way: `e` offers the
+groups with rules for the formats of the files, and a group switched on or off
+is `+name` or `-name` ([Choosing the
+groups](command-line.md#choosing-the-groups)). `SSQC` names them the same way
+(`GROUPS = '+Extended'`, `GROUPS = 'Standard', SUBGROUPS = 'Well depths'`),
+and so do the service, the Python and Node.js packages and the MCP server's
+`ssqc_check`. A run's statuses still apply (`--status`), and so do the
 overrides of its packs: a rule an override turns off stays off when a run
 names its group. `--test` names rules by their ids, which run whether or not
-they are in the default set.
+they are in the default set. A group's or a subgroup's name never begins with
+`+` or `-`, and has no comma in it.
+
+A business keeps rules that run only when chosen the way the library keeps
+`Extended`: a pack, or a file of one, writes `enabled: false`, and a group of
+its own (`group: Partner checks`). The screen then offers that group, off
+until it is switched on, beside the library's.
 
 A business that wants a subgroup of `Extended` in every run turns it on in
 its own pack, with an override (see [Overrides](#overrides)), rather than
@@ -452,7 +470,8 @@ YAML is read strictly:
   rule, an override or a check does not have.
 - A file may hold one pack, a list of packs, or several YAML documents (`---`)
   each holding one or a list.
-- A rule file is at most 16 MiB.
+- A rule file is at most 16 MiB, and a `.yaml`, `.yml` or `.json` file: a file of
+  another type is not read, whether a folder holds it or it is named on its own.
 
 ## Checking packs
 

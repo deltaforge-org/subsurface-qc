@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" role="img" aria-labelledby="qcwf-title qcwf-desc">
+<title id="qcwf-title">How Subsurface QC works</title>
+<desc id="qcwf-desc">QC rules are written in VS Code with AI assistance and merged by pull request into one central git repository. The same rules reach a desktop, where a file exported from Petrel or Geolog is dropped on ssqc and checked at once, and a service on Azure Container Apps that reads a storage container when asked. Both give the same findings with proof, and a false alarm is fixed in the rules.</desc>
+<style>
+text{font-family:'Inter Tight',Inter,'Segoe UI',system-ui,-apple-system,Helvetica,Arial,sans-serif;text-anchor:middle}
+.b{fill:#f1f2f4;font-size:17px;font-weight:600}
+.s{fill:#959aa2;font-size:14px}
+.m{font-family:'JetBrains Mono',Consolas,'SF Mono',Menlo,'DejaVu Sans Mono',monospace;font-size:13px}
+.cu{fill:#d99776}
+.node{fill:#161b21;stroke:#2d3239;stroke-width:1.5}
+.ic{fill:none;stroke:#d3d6db;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icu{fill:none;stroke:#d99776;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rule{fill:none;stroke:#c17653;stroke-width:2.2}
+.data{fill:none;stroke:#959aa2;stroke-width:2.2}
+</style>
+<defs>
+<marker id="qcwf-cu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c17653"/></marker>
+<marker id="qcwf-gy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#959aa2"/></marker>
+</defs>
+
+<rect width="1000" height="660" rx="18" fill="#0f1318"/>
+
+<!-- Write -->
+<circle class="node" cx="150" cy="100" r="42"/>
+<path class="ic" d="M136 116l3-10 17-17 7 7-17 17z M152 93l7 7"/>
+<text class="b" x="150" y="168">Write</text>
+<text class="s" x="150" y="190">VS Code + AI</text>
+
+<path class="rule" d="M196 100H444" marker-end="url(#qcwf-cu)"/>
+<text class="s" x="320" y="88">pull request</text>
+
+<!-- Central QC rules -->
+<circle cx="500" cy="100" r="50" fill="#1f242b" stroke="#a85534" stroke-width="2.5"/>
+<path class="icu" d="M490 87V113 M512 95C512 108 490 102 490 113"/>
+<circle cx="490" cy="82" r="5" fill="#1f242b" stroke="#d99776" stroke-width="2.2"/>
+<circle cx="490" cy="118" r="5" fill="#1f242b" stroke="#d99776" stroke-width="2.2"/>
+<circle cx="512" cy="90" r="5" fill="#1f242b" stroke="#d99776" stroke-width="2.2"/>
+<text class="b" x="570" y="96" style="text-anchor:start;font-size:19px">QC rules</text>
+<text class="s" x="570" y="118" style="text-anchor:start">central, versioned in git</text>
+
+<!-- The same rules reach both -->
+<path class="rule" d="M478 145C430 220 322 210 312 290" marker-end="url(#qcwf-cu)"/>
+<path class="rule" d="M522 145C570 220 678 210 688 290" marker-end="url(#qcwf-cu)"/>
+<text class="s cu" x="500" y="246">same rules</text>
+
+<!-- Petrel or Geolog export -->
+<circle class="node" cx="120" cy="340" r="42"/>
+<path class="ic" d="M108 322h16l8 8v28h-24z M124 322v8h8"/>
+<polyline class="icu" points="114,337 119,341 114,345 120,349 115,353" style="stroke-width:1.6"/>
+<text class="b" x="120" y="408">Petrel, Geolog</text>
+<text class="s" x="120" y="430">your file</text>
+
+<path class="data" d="M166 340H258" marker-end="url(#qcwf-gy)"/>
+<text class="s" x="212" y="328">drop</text>
+
+<!-- Desktop -->
+<circle class="node" cx="310" cy="340" r="42"/>
+<rect class="ic" x="290" y="324" width="40" height="28" rx="3"/>
+<path class="ic" d="M310 352v6 M300 358h20"/>
+<path class="icu" d="M302 338l5 5 9-9" style="stroke-width:2.4"/>
+<text class="b" x="310" y="408">Desktop</text>
+<text class="s m" x="310" y="430">ssqc</text>
+
+<!-- Service -->
+<circle class="node" cx="690" cy="340" r="42"/>
+<rect class="ic" x="672" y="323" width="36" height="9" rx="2"/>
+<rect class="ic" x="672" y="336" width="36" height="9" rx="2"/>
+<rect class="ic" x="672" y="349" width="36" height="9" rx="2"/>
+<circle cx="678" cy="327.5" r="1.6" fill="#d99776"/><circle cx="678" cy="340.5" r="1.6" fill="#d99776"/><circle cx="678" cy="353.5" r="1.6" fill="#d99776"/>
+<text class="b" x="690" y="408">Service</text>
+<text class="s" x="690" y="430"><tspan class="m">ssqc serve</tspan>, Container Apps</text>
+
+<!-- Storage container -->
+<path class="data" d="M834 340H742" marker-end="url(#qcwf-gy)"/>
+<text class="s" x="788" y="328">reads</text>
+<circle class="node" cx="880" cy="340" r="42"/>
+<ellipse class="ic" cx="880" cy="327" rx="16" ry="5"/>
+<path class="ic" d="M864 327v26a16 5 0 0 0 32 0v-26 M864 340a16 5 0 0 0 32 0"/>
+<text class="b" x="880" y="408">Storage</text>
+<text class="s" x="880" y="430">a container</text>
+
+<!-- Findings -->
+<path class="data" d="M318 446C330 500 410 520 452 532" marker-end="url(#qcwf-gy)"/>
+<text class="s" x="352" y="512">instant</text>
+<path class="data" d="M682 446C670 500 590 520 548 532" marker-end="url(#qcwf-gy)"/>
+<text class="s" x="648" y="512">via API</text>
+<circle class="node" cx="500" cy="540" r="42"/>
+<rect class="ic" x="486" y="520" width="28" height="38" rx="3"/>
+<path class="icu" d="M491 530l2.5 2.5 4.5-5 M491 548l2.5 2.5 4.5-5" style="stroke-width:1.8"/>
+<path class="icu" d="M491.5 537.5l5 5 M496.5 537.5l-5 5" style="stroke-width:1.8"/>
+<path d="M502 530h7 M502 540h7 M502 550h7" stroke="#74797f" stroke-width="2" stroke-linecap="round"/>
+<text class="b" x="500" y="608">Findings</text>
+<text class="s" x="500" y="630">with proof, from both</text>
+
+<!-- A false alarm goes back to the rules -->
+<path class="rule" d="M456 556H40V100H102" marker-end="url(#qcwf-cu)"/>
+<text class="s cu" x="250" y="546">false alarm: fix the rule</text>
+</svg>

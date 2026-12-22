@@ -86,6 +86,23 @@ variable "tokens" {
   }
 }
 
+variable "tokens_key_vault_secret_id" {
+  description = "The callers' tokens kept in Azure Key Vault, in place of tokens: the versionless ID of the secret holding them with commas between them (https://<vault>.vault.azure.net/secrets/<name>), which Container Apps reads with the app's identity. The identity needs Key Vault Secrets User on the vault (key_vault_id grants it)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.tokens_key_vault_secret_id == "" || can(regex("^https://[^/]+/secrets/[A-Za-z0-9-]+/?$", var.tokens_key_vault_secret_id))
+    error_message = "tokens_key_vault_secret_id is https://<vault>.vault.azure.net/secrets/<name>."
+  }
+}
+
+variable "key_vault_id" {
+  description = "The resource ID of an Azure Key Vault whose secrets the app's identity may read (Key Vault Secrets User): the vault tokens_key_vault_secret_id names, and the one $${keyvault:...} references of service_settings (the rules repository's token or GitHub App key) name. Empty grants nothing."
+  type        = string
+  default     = ""
+}
+
 variable "external_ingress" {
   description = "Whether the ingress takes requests from outside the environment (true) or only from inside it (false)."
   type        = bool
@@ -147,7 +164,7 @@ variable "storage_replication" {
 }
 
 variable "service_settings" {
-  description = "More keys of the service's configuration (docs/service.md): max_runs, queue_seconds, run_seconds, max_files, jobs, max_queued, rules_refresh_seconds, rules_update, built_in, fetch. listen, rules, roots, auth, results and drain_seconds are the template's; max_runs is http_concurrency unless given here."
+  description = "More keys of the service's configuration (docs/service.md): repositories (the rules repositories on GitHub, a list, each one's token or GitHub App key a $${keyvault:vault/name} reference read with the app's identity), max_runs, queue_seconds, run_seconds, max_files, jobs, max_queued, rules_refresh_seconds, rules_update, built_in, block_on, metadata, settle_seconds. listen, rules, roots, auth, results and drain_seconds are the template's; max_runs is http_concurrency unless given here."
   type        = any
   default     = {}
 }

@@ -1,0 +1,64 @@
+/*
+  Acme's look for the Subsurface QC viewer.
+
+  ssqc.yaml names this file (viewer_style: brand/viewer.css). It is read after
+  DeltaForge's own style sheet, so whatever it sets wins. Pictures and fonts
+  it names with url() are read from this folder.
+
+  Four base colours are enough: every surface, line and tint of the page is
+  mixed from them. Give a light ground a dark ink.
+*/
+
+:root {
+  --ground: #0B1A2A;
+  --ink: #EEF3F8;
+  --accent: #3A9BE8;
+  --on-accent: #FFFFFF;
+
+  /* What passed and what failed. Keep them green and red, apart from the
+     accent, so a result never reads as a link. */
+  --ok: #5CC08A;
+  --failed: #F0604D;
+
+  --logo: url("logo.svg");
+  --brand-name: "Acme Data QC";
+}
+
+/* The same look when the person, or their system, chooses light. */
+:root[data-scheme="light"] {
+  --ground: #F3F6FA;
+  --ink: #0E1B2A;
+  --accent: #1867B5;
+  --ok: #24764A;
+  --failed: #B8322A;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme="dark"]) {
+    --ground: #F3F6FA;
+    --ink: #0E1B2A;
+    --accent: #1867B5;
+    --ok: #24764A;
+    --failed: #B8322A;
+  }
+}
+
+/* The DeltaForge wordmark beside the product's name is DeltaForge's own:
+   a business shows its name alone. */
+.brand-mark {
+  display: none;
+}
+
+/* A font of the business's, shipped beside this file:
+
+@font-face {
+  font-family: "Acme Sans";
+  src: url("fonts/acme-sans.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+:root {
+  --font-sans: "Acme Sans", system-ui, sans-serif;
+  --font-display: "Acme Sans", system-ui, sans-serif;
+}
+*/

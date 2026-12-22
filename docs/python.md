@@ -41,7 +41,7 @@ qc.check(*paths, rules=(), packs=None, groups=None, subgroups=None, tests=None,
          exclude=None, status=None, min_severity=None, built_in=True,
          parameters=None, read_as=None, outcomes=None, examples=None,
          recurse=True, fail_on="error", jobs=None, parallelism=None,
-         fetch=True, timeout=None) -> CheckResult
+         hash=True, timeout=None) -> CheckResult
 ```
 
 Checks files, and the files of folders, against the rule packs. `paths` are
@@ -51,7 +51,7 @@ given one by one or as one list. Each argument is an option of `ssqc check`:
 | --- | --- | --- |
 | `rules` | `--rules` | A rule file or folder, or a list of them, run beside the built-in library |
 | `packs` | `--packs` | The packs to run: `all` (the default) or pack names |
-| `groups`, `subgroups` | `--group`, `--subgroup` | The groups and subgroups to run, together; none runs the default set, the Standard rules and your own |
+| `groups`, `subgroups` | `--group`, `--subgroup` | The groups and subgroups to run, together; none runs the default set, the Standard rules and your own. `+name` adds one to the default set and `-name` leaves one out (`"+Extended"`); a name alone runs only what is named |
 | `tests`, `exclude` | `--test`, `--exclude` | Only these rule ids, or not these; an id may end in `*` |
 | `status` | `--status` | `active` (the default), `inactive`, `development`, or `all` |
 | `min_severity` | `--min-severity` | Only the rules of this severity or above |
@@ -63,7 +63,7 @@ given one by one or as one list. Each argument is an option of `ssqc check`:
 | `recurse=False` | `--no-recurse` | Do not check the folders below the paths |
 | `fail_on` | `--fail-on` | The severity at which `exit_code` is 1 |
 | `jobs`, `parallelism` | `--jobs`, `--parallelism` | How many files are checked at once, and how many blocks of one large file are read at once (a number, or `auto`) |
-| `fetch=False` | `--no-fetch` | Read each dataset's file as it is, without its fetch program |
+| `hash=False` | `--no-hash` | Leave each file's SHA-256 (`file_sha256`) out, which spares reading every file to its end |
 | `timeout` | | Seconds the check may take; past it, `QcError` |
 
 A list of names is given as a Python list or as one text with commas between
@@ -82,6 +82,7 @@ the names. A name in a list may not hold a comma (`ValueError`).
 | `errors` | The files that could not be checked, and why |
 | `skipped` | The files of the paths that were not checked, and why |
 | `datasets` | The master data the findings were judged against: each dataset's rows, columns, file and SHA-256 |
+| `rules` | What became of the rules a configuration names ([The configuration file](command-line.md#the-configuration-file)) when it is worth saying: an update that failed, so the check read them as they were |
 | `to_pandas()` | The findings as a DataFrame, its columns those of `qc.COLUMNS` |
 
 A run that cannot be made at all (a path that is not there, an option, or a
@@ -127,11 +128,41 @@ It returns a `MetadataResult`:
 See [The metadata of a file](command-line.md#the-metadata-of-a-file) for what each
 column holds and how to check a parse or a copy by it.
 
+## `metadata_file`
+
+The metadata file of each file, the one `ssqc metadata --output` and the screen's
+`m` write: the key numbers to check an import of the file by, in one structure
+for every format ([The metadata file](qc-file.md#the-metadata-file)). A log's
+curves each with their count and sum, a seismic file's traces, a model's
+porosity, each with values at known places. No rule runs.
+
+```python
+written = qc.metadata_file("./delivery")
+for document in written.documents:
+    for curve in document.get("curves", []):              # a log's every curve
+        print(document["file"]["name"], curve["name"], curve["values"], curve.get("sum"))
+    for item in document.get("items", []):                # the key items of any format
+        print(document["file"]["name"], item["type"], item["name"], item["min"], item["max"])
+```
+
+| Function | Command | Arguments |
+| --- | --- | --- |
+| `qc.metadata_file(*paths, ...)` | `ssqc metadata --output` | `read_as`, `hash`, `options`, `recurse`, `jobs`, `parallelism`, `timeout`, as for `metadata` |
+
+It returns a `MetadataFileResult`:
+
+| Field | What it holds |
+| --- | --- |
+| `documents` | A dict per file: its metadata file (`format`, `file`, `kind`, `about`, `counts`, `ranges`, `parts`, `items`, `curves`, `errors`; a section with nothing to say is left out) |
+| `exit_code` | 0 when every file could be read, 1 when a part of one could not (its document's `errors` says why), 2 when a file could not be opened |
+| `ok` | `exit_code == 0` |
+| `summary`, `errors` | As for `metadata` |
+
 ## Rule packs and formats
 
 | Function | Command | Returns |
 | --- | --- | --- |
-| `qc.rules_check(*paths, built_in=True, fetch=True)` | `ssqc rules check` | `RulesCheck`: `rows` (each with `subject`, `result`, `rules`, `message`) and `sound`, whether every pack parses and compiles and every dataset reads |
+| `qc.rules_check(*paths, built_in=True)` | `ssqc rules check` | `RulesCheck`: `rows` (each with `subject`, `result`, `rules`, `message`) and `sound`, whether every pack parses and compiles and every dataset reads |
 | `qc.rules_list(read_as="las", rules=..., packs=..., ...)` | `ssqc rules list --as` | A dict per rule a check of that format runs: `rule_id`, `pack`, `group`, `subgroup`, `status`, `severity`, `category`, `dimension`, `title` |
 | `qc.formats()` | `ssqc formats` | A dict per format: `format`, `name`, `extensions` |
 | `qc.version()` | `ssqc --version` | `ProgramVersion`: `version`, and `rule_library`, the commit of the built-in library the program carries |

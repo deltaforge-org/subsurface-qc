@@ -1,0 +1,67 @@
+# Keeps the master data of a rules repository up to date, so everyone who
+# checks with it has the registers of today and never runs a script.
+#
+# Copy it to .github/workflows/master-data.yml of your rules repository, and
+# change three things: RULES, the folder your rules are in; the variables and
+# secrets your scripts read; and the hours it runs at. What it does is in
+# docs/master-data.md (Keeping master data current).
+name: Master data
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # every day at 04:17 UTC
+  workflow_dispatch: # and whenever you start it yourself
+
+permissions:
+  contents: write # to commit the registers it brings
+
+concurrency:
+  group: master-data
+
+env:
+  RULES: rules
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install deltaforge-subsurface-qc
+
+      # Each script brings its register; one that fails, or brings something
+      # that is not the register, leaves the last good file in place.
+      - name: Bring the registers up to date
+        id: update
+        continue-on-error: true
+        env:
+          WELLS_API_URL: ${{ vars.WELLS_API_URL }}
+          WELLS_API_TOKEN: ${{ secrets.WELLS_API_TOKEN }}
+        run: ssqc master-data update "$RULES"
+
+      # Nothing is committed that the rules could not read.
+      - name: The rules hold with them
+        run: ssqc rules check "$RULES"
+
+      - name: Keep what changed
+        run: |
+          git add --all "$RULES"
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "Master data"
+          git config user.email "master-data@users.noreply.github.com"
+          git commit --message "Master data brought up to date"
+          git pull --rebase
+          git push
+
+      # The registers that could be brought are kept; the job still ends as
+      # failed, so GitHub tells you of the one that could not.
+      - name: Say which could not be brought
+        if: steps.update.outcome == 'failure'
+        run: |
+          echo "A register could not be brought up to date: see the step above."
+          exit 1

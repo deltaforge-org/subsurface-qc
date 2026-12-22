@@ -4,11 +4,13 @@
 
 Check well logs, seismic files and models against industry standards and your own acceptance rules. DeltaForge Subsurface QC gives you a verdict for each file, shows where a check failed and gives you a list of corrections to share with the supplier. The original files stay untouched.
 
-[Check files locally for free](https://deltaforge.org/subsurface-qc#install) · [Write your rules in VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge) · [Run QC in Azure](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) · [Load accepted data into Delta Lake](https://deltaforge.org/subsurface#load)
+[Check files locally for free](https://deltaforge.org/subsurface-qc#install) · [AI-assisted QC in VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.subsurface-qc) · [Run QC in Azure](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) · [Load accepted data into Delta Lake](https://deltaforge.org/subsurface#load)
+
+![How Subsurface QC works: rules written in VS Code with AI and kept in one git repository check a file dropped on the desktop tool and a storage container through the QC service, and both give the same findings with proof](docs/images/qc-workflow.svg)
 
 ## Check your first delivery
 
-[Install the free tool](https://deltaforge.org/subsurface-qc#install) and point it at a folder. You don’t need a DeltaForge account.
+[Install the free tool](https://deltaforge.org/subsurface-qc#install) and point it at a folder. You don’t need a DeltaForge account. It is free under the [Elastic License 2.0](#licence).
 
 ```sh
 ssqc check ./delivery
@@ -16,16 +18,17 @@ ssqc check ./delivery
 
 For files already in Azure, [run QC from Azure Marketplace](https://marketplace.microsoft.com/en-us/product/businessiq.subsurface-qc) in your own subscription. There is no software charge. Azure resource charges apply.
 
-## Write your rules in VS Code
+## AI-assisted QC in VS Code
 
-The [DeltaForge extension for VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge) is the easiest way to write your own acceptance rules and keep them right. Open or create a rule file and it helps as you type:
+The free [DeltaForge Subsurface QC extension for VS Code](https://marketplace.visualstudio.com/items?itemName=delta-forge.subsurface-qc) brings AI assistance to your QC. Describe what your business requires of a delivery, and GitHub Copilot or Claude Code builds the rules with you:
 
+- **From your requirements to a checked rule suite:** the assistant gets the QC tools. It starts from the built-in library, writes the rule files with your master data beside them, has the QC engine check every one before handing them over, and tells you how to run them.
+- **Ask about a file:** "which curves does this log have", "why did this file fail". The assistant reads the file you name and checks it, and answers from what it holds. Your files are read, never changed.
 - **Suggestions for every part of a rule:** the keys, the check kinds and their arguments, the column selectors, the functions of an expression, and the built-in library's rules, parameters, groups and subgroups.
 - **Explanations on hover:** what a check kind takes, what a library rule checks and how to change it, what a parameter is set to and which rules read it.
 - **Mistakes marked as you write them:** a key a rule does not take, a misspelt check kind, a version a format does not have, or a library rule that does not exist, each with the name you most likely meant.
-- **An AI assistant that writes rules with you:** GitHub Copilot and Claude Code get DeltaForge's QC tools. Describe what your business requires of a delivery, and the assistant looks up the built-in library first, writes the rule files, and has the QC engine check every one before handing them over.
 
-You don't need a DeltaForge account or installation to write rules. Then run them with `ssqc check ./delivery --rules ./my-rules`, or in Azure.
+The extension carries the `ssqc` program, so there is nothing else to install and no account to make. Then run the rules with `ssqc check ./delivery --rules ./my-rules`, or in Azure. In another editor or assistant, the same program serves them: `ssqc lsp` and `ssqc mcp` ([In an editor and an AI assistant](docs/command-line.md#in-an-editor-and-an-ai-assistant)). The [DeltaForge extension](https://marketplace.visualstudio.com/items?itemName=delta-forge.delta-forge) includes all of it, beside the platform.
 
 ## After sign-off
 
@@ -51,6 +54,11 @@ rules:
       that: 'abs(metres($header.parameter.EKB, $unit.parameter.EKB) - $lookup.well.KB_M) <= 0.1'
 ```
 
+The registers are kept in your rules repository, so everyone who checks has
+them with the rules and has nothing to run first. A scheduled job of the
+repository keeps them up to date, and every result says the day they are from.
+See [Keeping master data current](docs/master-data.md#keeping-master-data-current).
+
 This repository holds the documentation, the rule library DeltaForge
 Subsurface QC ships with, example packs, and under Releases the
 `ssqc` command line for Linux, Windows and macOS. The source code is not
@@ -60,13 +68,16 @@ public.
 
 | Path | What it is |
 | --- | --- |
-| [`docs/`](docs/README.md) | The reference: how QC works, rule packs, every check kind and argument, the expression language, master data, the command line, the service |
+| [`docs/`](docs/README.md) | The reference: how QC works, rule packs, every check kind and argument, the expression language, master data, the command line, the QC file, the service |
+| [`schemas/osdu/`](schemas/osdu/QualityAssurance.1.0.0.json) | The OSDU schema of the QC file: the assurance that a file was validated before it was loaded ([The QC file in OSDU](docs/qc-file.md#the-qc-file-in-osdu)) |
 | [`llms.txt`](llms.txt) | The reference indexed for an assistant that writes rule packs |
+| [`LICENSE`](LICENSE) | The Elastic License 2.0, under which Subsurface QC, its packages and this repository's rule library are free ([Licence](#licence)) |
 | `rules/<pack>/` | The rule library DeltaForge Subsurface QC ships with: a folder for each pack (`core` for every file, and one for each format), and in it a file for each subgroup |
 | `examples/rules/example.yaml` | An example of a business's own pack; every name and value in it is made up |
 | `examples/formats/` | One small file of each of the 23 formats QC reads, written for the DeltaForge demos; none is third-party data |
 | `examples/expected/` | What `examples/formats/` comes to with the rule library of the release |
 | `examples/service/` | The configuration and container image of the QC service, reading deliveries in Azure storage |
+| `examples/github/` | The scheduled job that keeps the master data of your rules repository up to date |
 | Releases | `subsurface-qc-<version>-linux-x64.tar.gz`, `subsurface-qc-<version>-windows-x64.zip` (and `.msi`), and in a release built for macOS `subsurface-qc-<version>-macos-arm64.tar.gz` and `-macos-x64.tar.gz`, each with a GPG signature, and `SHA256SUMS-subsurface-qc` |
 | PyPI `deltaforge-subsurface-qc` | The Python package: the program of the release and [a Python API](docs/python.md) |
 | npm `deltaforge-subsurface-qc` | The Node.js package: the `ssqc` command and [a Node.js API](docs/node.md), with the program of the release downloaded at install |
@@ -154,7 +165,7 @@ Then check a delivery against the built-in packs and your own:
 
 ```sh
 ssqc check ./delivery --rules ./my-rules
-ssqc check ./delivery --rules ./my-rules --format json --output findings.json
+ssqc check ./delivery --rules ./my-rules --output delivery.qc.json
 ```
 
 Each file is checked as the format its content is, by the same signature
@@ -163,36 +174,73 @@ table DISCOVER reads, so a renamed file is checked as what it is and
 signature is taken by its extension, unless that extension is one an ordinary
 format shares (`.xml`, `.json`, `.ndjson`, `.txt`, `.dat`).
 
-On a terminal the report lists the files worst first, each with its verdict
+At a terminal `ssqc` alone opens a screen in the DeltaForge look on the
+working folder: browse the folders and drives, search for files or type a
+path, mark them, and check them, Enter with the Standard rules and your own,
+and `e` to choose the groups first, Extended among them, from those with rules for the formats found in the files. A file dropped on the window, or on the program, is
+checked at once. A
+check opens the screen too: the verdict of
+the files and a list of the tests with an issue, the files, and the rules,
+each line only what is needed to decide. Enter opens a line's card with the
+proof (what was expected, what was observed, where) and how to fix it; on the
+Rules tab, what each rule checks and the rule as the library writes it. `s`
+saves the [QC file](docs/qc-file.md), one JSON file with the summary first and
+then every test with its proof, named after the file checked
+(`well_17.las.qc.json`), and stays; `m` saves the metadata of the
+files checked the same way (`well_17.las.metadata.json`: one page of key numbers to check
+an import by, in each format's own terms), and stays; `w` opens the results in your
+browser, whose Open results in switch (Browser or Terminal) says where results open from now on; `q` leaves,
+with the summary on the console when something was saved.
+
+The browser viewer shows the same files, tests, cards and proof, in the
+DeltaForge look or a business's own: a style sheet shipped beside the
+configuration (`viewer_style`) sets its colours, fonts and logo. It listens on
+127.0.0.1 only while the screen is open, opens with a link that works once,
+answers only its own page, and the browser never names a file: it shows the
+check you ran in the terminal, and downloads its QC file and metadata.
+
+Scripts, CI, pipes and `--plain` print the summary instead: one line per test,
+with its result and how many files it failed or passed in. ssqc writes JSON
+files only: `--output` gives the QC file, and the report to read goes to standard output, which you may send to a file:
+
+```sh
+ssqc check ./delivery --rules ./my-rules --output delivery.qc.json
+ssqc check ./delivery --rules ./my-rules --format table > report.txt
+```
+
+The report lists the files worst first, each with its verdict
 (`invalid`, `errors`, `warnings` or `valid`) and a table of every rule it was
 checked against: the outcome, the rule's level, the rule and what it checks,
 and how many things failed of those checked. What failed comes first, the
-most severe first, and what passed last. Under the table each failure is
+most severe first, and what passed last; rules of one standing are listed by
+what they check, A to Z, so every run lists them in the same order. Under the table each failure is
 spelled out (what was found, where, and how to fix it), and the rules that
 could not run are named once for each reason. A summary closes the report.
 `--outcomes fail` lists only the rules that failed. A line on standard error
 shows how far the run is while it checks. Colour follows the terminal, `NO_COLOR` and `--color`; a
-file written with `--output` never has colour.
+report sent to a file never has colour.
 
 A run names the groups and subgroups of the library it runs. With none
-named it runs the default set, the Standard rules (and your own); naming any
+named it runs the default set, the Standard rules (and your own); `+name` adds a group or subgroup to it and `-name` leaves one out; naming any alone
 runs exactly those, or one test:
 
 ```sh
 ssqc check ./delivery
 ssqc check ./delivery --group Standard --subgroup "Well depths,Units of measure"
 ssqc check ./delivery --group Standard,Extended
+ssqc check ./delivery --group +Extended
 ssqc check ./delivery --subgroup "~Version section"
 ssqc check ./delivery --test las.structure.version
 ```
 
 | Command | What it does |
 | --- | --- |
+| `ssqc` | At a terminal, opens the screen on the working folder to browse, search and check files |
 | `ssqc check <paths>` | Checks files, and the files of folders (the folders below them too, unless `--no-recurse`) |
 | `ssqc rules check <paths>` | Checks rule packs without any data: every pack parses and compiles for every format it is for |
 | `ssqc rules list --as <format>` | Lists the rules a check of one format runs |
 | `ssqc formats` | Lists the formats QC reads and the extensions that name them |
-| `ssqc metadata <paths>` | Writes what each file holds, to confirm it was parsed and copied correctly: its format and header values, each column's counts, least and greatest, and the values of one row |
+| `ssqc metadata <paths>` | Writes the key numbers to check an import of each file by, in its format's own terms: for a log how many curves and rows, the depth range, and the main curves with three values at known depths; for seismic the traces and samples; for a model the cells, porosity and permeability ([The metadata file](docs/qc-file.md#the-metadata-file)) |
 
 `check` takes these options:
 
@@ -201,8 +249,8 @@ ssqc check ./delivery --test las.structure.version
 | `--rules <path>` | A rule file, or a folder read for every `.yaml`, `.yml` and `.json` file below it (its hidden folders, such as `.git` and `.github`, left out); give it more than once for more |
 | `--packs <names>` | The packs to run: `all` (the default), or pack names with commas between them |
 | `--as <format>` | Take only the files of this format. Without it, each file is of the format its content is (the signature table DISCOVER reads), or of the one its extension claims when the content carries no signature |
-| `--group <names>` | The groups to run, with commas between them: `Standard`, `Extended`, or a group of your own packs. Naming no group and no subgroup runs the default set: every rule but the Extended ones |
-| `--subgroup <names>` | The subgroups to run, beside the groups: a rule runs when its group or its subgroup is named |
+| `--group <names>` | The groups to run, with commas between them: `Standard`, `Extended`, or a group of your own packs. Naming no group and no subgroup runs the default set: every rule but the Extended ones. `+name` adds a group to the default set and `-name` leaves one out (`--group +Extended`, `--group=-Acme`); a name alone runs only the groups named |
+| `--subgroup <names>` | The subgroups to run, beside the groups, written as `--group` writes groups (a name alone, `+name`, `-name`): a rule runs when its subgroup, or else its group, is named to run |
 | `--test <ids>` | Only these tests: rule ids, or the beginning of ids followed by `*`, which run whether or not they are in the default set; a test named exactly runs whatever its status (`--include` is the same option) |
 | `--exclude <ids>` | Not these rules |
 | `--status <statuses>` | The rule statuses to run: `active` (the default), `inactive`, `development`, or `all` |
@@ -212,9 +260,24 @@ ssqc check ./delivery --test las.structure.version
 | `--outcomes` | Only the findings of these outcomes |
 | `--examples <n>` | How many places a failing rule lists, from 0 to 1000 (5 by default) |
 | `--fail-on <severity>` | Exit with status 1 when a rule of this severity or above fails: `info`, `warning`, `error` (the default), `critical` or `never` |
-| `--format <table, json or csv>` | A report to read (the default), or every finding as JSON or CSV |
-| `--output <file>` | Write to a file instead of standard output |
+| `--plain` | Print the summary instead of opening the screen |
+| `--config <file>` | Read this configuration: the rules and options of every check |
+| `--no-config` | Read no configuration, only the options of the command line |
+| `--format <table, json or csv>` | A report to read (the default), or every finding as JSON or CSV. On the console the report is the summary of the issues |
+| `--output <file>` | Write the [QC file](docs/qc-file.md) instead of standard output: the summary, then every test with its proof. With `--format json` named too, every finding as a plain list (ssqc writes JSON files only) |
 | `--color <auto, always or never>` | Colour in the report: on a terminal (the default, unless `NO_COLOR` is set), always, or never |
+
+A business hands `ssqc` out with a configuration, `ssqc.yaml` beside the
+program (or the file `SSQC_CONFIG` names, or the machine's), that names its own
+rules repositories (a list: the company's rules, a project's, a partner's) beside the built-in library or in its place, and sets the
+options of every check. They may be private on GitHub: `ssqc` brings
+their rules, and the master data beside them, before a run with a personal access token or a GitHub App, whose
+secret is kept in Azure Key Vault or the computer's credential store and never
+written in the file, with no git on the computer. A
+file dropped on the program is then judged by the business's rules. Where
+there is none, the first run at a terminal writes your own `ssqc.yaml`, every
+setting commented out, for you to change. See
+[the configuration file](docs/command-line.md#the-configuration-file).
 
 The exit status is 0 when no rule failed at or above `--fail-on`, 1 when one
 did, and 2 when the run could not be made (a path, an option or a rule pack
@@ -227,27 +290,32 @@ The same program runs as an HTTP service, so a pipeline can check a delivery
 where it lands, in Azure storage, without copying it anywhere:
 
 ```sh
-ssqc serve --config service.yaml
+ssqc serve --config service.yaml      # or its settings as SSQC_ environment variables
 ```
 
 ```sh
-curl -sS -X POST https://subsurface-qc.internal.example/v1/check \
+curl -sS -X POST https://subsurface-qc.internal.example/v1/folder \
   -H "Authorization: Bearer $QC_TOKEN" -H "Content-Type: application/json" \
-  -d '{"location": "abfss://deliveries@acmestorage.dfs.core.windows.net/incoming/2026-12-08/"}'
+  -d '{"location": "abfss://deliveries@acmestorage.dfs.core.windows.net/incoming/"}'
 ```
 
-The answer is the findings the command line gives as JSON, with the summary,
-the master data read and the revision of the rules that judged them. The
-service reads only the storage its configuration names, with the identity it
-runs as (a managed identity on Azure Container Apps), and serves rules it has
-validated; a reload that finds them wrong keeps the last good rules.
+A pipeline asks one of two questions before it loads anything. `POST /v1/folder`:
+what can I process in this folder? The answer lists the files that are ready,
+and those kept back with why. `POST /v1/file`: can I process this file? The
+answer is yes or no, with every test and its proof. A file that did not change
+is not checked again, so a folder of thousands of files is answered in about
+the time it takes to list it, and each file's [QC file](docs/qc-file.md) is kept
+for the pipeline to store with what it loads, in OSDU too.
 
-A check of any length runs asynchronously: `POST /v1/checks` answers at once
-with the check's id, the findings are written to the service's results
-storage, and `GET /v1/checks/{id}` reads them from whichever replica it
-reaches. So the service runs as many replicas behind a load balancer, scaled
-on its load, each refreshing its rules on a schedule. See
-[The service](docs/service.md).
+The service reads only the storage its configuration names, with the identity
+it runs as (a managed identity on Azure Container Apps), and serves rules it
+has validated; a reload that finds them wrong keeps the last good rules.
+
+A first question about a large folder is answered with 202 and the address to
+ask again, which any replica answers. Every finding of a delivery in one answer
+is `POST /v1/check`, or `POST /v1/checks` to be asked for later. So the service
+runs as many replicas behind a load balancer, scaled on its load, each
+refreshing its rules and master data on a schedule. See [The service](docs/service.md).
 
 On Azure, [deploy/azure](deploy/azure/README.md) deploys it in one step, as a
 Bicep template or the same deployment in Terraform: the service on Container
@@ -534,3 +602,13 @@ nothing against a file.
 another kind of file, or a field or column the file does not have.
 `not_evaluated` means the rule could not be run, because what it reads could
 not be read.
+
+## Licence
+
+DeltaForge Subsurface QC is free under the [Elastic License 2.0](LICENSE):
+use it in production at any company, copy it and pass it on. The licence does
+not allow offering it to others as a hosted or managed service; for that,
+[ask us about a commercial licence](https://deltaforge.org/pages/contact.html).
+The rule library in `rules/` is under the same licence. Rule packs you write
+are yours. Checking your own files stays free, and each release keeps the
+licence it ships with.

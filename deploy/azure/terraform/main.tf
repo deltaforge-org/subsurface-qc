@@ -5,35 +5,35 @@
 #   - a Log Analytics workspace and a Container Apps environment that sends it
 #     the service's lines;
 #   - a user-assigned managed identity, the one identity the service runs as:
-#     it reads the deliveries, writes the asynchronous checks, and pulls the
+#     it reads the deliveries, writes the results, and pulls the
 #     image from a private registry when one is named without a password;
 #   - an ADLS Gen2 storage account that takes no shared key, with a container
 #     `deliveries` (a root checks may read) and a container `qc-results` (where
-#     asynchronous checks are kept), and a lifecycle rule that deletes the
-#     checks after results_retention_days;
-#   - the container app: the service's configuration written from these
-#     variables and mounted with the callers' tokens as files, its probes, and
+#     the QC file of each file and asynchronous checks are kept), and a
+#     lifecycle rule that deletes the checks after results_retention_days;
+#   - the container app: the service's settings from these variables as its
+#     environment variables, the callers' tokens from a secret, its probes, and
 #     an HTTP and a CPU scale rule.
 #
-# The configuration is the template's, mounted at /mnt/subsurface-qc: an
-# image's own /etc/subsurface-qc/service.yaml is not read. With no rules the
-# service runs the built-in library alone, as the published image is; an image
-# built FROM it with your rules (examples/service/Dockerfile) names them in
-# var.rules. See ../README.md.
+# The settings are the template's: each key of the service's configuration is
+# the variable SSQC_ and the key in capitals (docs/service.md), and the app
+# runs `serve` with no file, so an image's own /etc/subsurface-qc/service.yaml
+# is not read. With no rules the service runs the built-in library alone, as
+# the published image is; an image built FROM it with your rules
+# (examples/service/Dockerfile) names them in var.rules. See ../README.md.
 
 data "azurerm_resource_group" "qc" {
   name = var.resource_group_name
 }
 
 locals {
-  location      = coalesce(var.location, data.azurerm_resource_group.qc.location)
-  config_folder = "/mnt/subsurface-qc"
-  storage_name  = "${substr(var.name_prefix, 0, min(11, length(var.name_prefix)))}${substr(sha1("${data.azurerm_resource_group.qc.id}/${var.name_prefix}"), 0, 13)}"
+  location     = coalesce(var.location, data.azurerm_resource_group.qc.location)
+  storage_name = "${substr(var.name_prefix, 0, min(11, length(var.name_prefix)))}${substr(sha1("${data.azurerm_resource_group.qc.id}/${var.name_prefix}"), 0, 13)}"
 
   deliveries_scope = "${azurerm_storage_account.qc.id}/blobServices/default/containers/${azurerm_storage_container.deliveries.name}"
   results_scope    = "${azurerm_storage_account.qc.id}/blobServices/default/containers/${azurerm_storage_container.results.name}"
   deliveries_root  = "abfss://deliveries@${azurerm_storage_account.qc.primary_dfs_host}/"
-  results_location = "abfss://qc-results@${azurerm_storage_account.qc.primary_dfs_host}/checks/"
+  results_location = "abfss://qc-results@${azurerm_storage_account.qc.primary_dfs_host}/"
 
   # service_settings over the template's defaults, and the keys the template
   # owns over both. auth is a word or an object, so it is decoded from JSON to
@@ -42,14 +42,22 @@ locals {
     listen        = "0.0.0.0:8080"
     rules         = var.rules
     roots         = concat([local.deliveries_root], var.extra_roots)
-    auth          = jsondecode(var.auth == "none" ? jsonencode("none") : jsonencode({ tokens_file = "${local.config_folder}/qc-tokens" }))
+    auth          = jsondecode(var.auth == "none" ? jsonencode("none") : jsonencode({ tokens_env = "QC_TOKENS" }))
     results       = local.results_location
     drain_seconds = var.drain_seconds
   })
 
-  with_tokens          = var.auth == "tokens" && nonsensitive(length(var.tokens)) > 0
-  registry_by_identity = var.registry_server != "" && nonsensitive(var.registry_password == "")
-  grants_registry      = local.registry_by_identity && var.registry_resource_id != ""
+  # Each key of the configuration as the service's environment variable, SSQC_
+  # and the key in capitals, holding the value as JSON, which the service reads
+  # as YAML.
+  setting_variables = { for key, value in local.configuration : "SSQC_${upper(key)}" => jsonencode(value) }
+
+  # The callers' tokens from Key Vault, read by Container Apps with the app's
+  # identity so they never pass through the deployment, else from var.tokens.
+  tokens_from_key_vault = var.auth == "tokens" && var.tokens_key_vault_secret_id != ""
+  with_tokens           = local.tokens_from_key_vault || (var.auth == "tokens" && nonsensitive(length(var.tokens)) > 0)
+  registry_by_identity  = var.registry_server != "" && nonsensitive(var.registry_password == "")
+  grants_registry       = local.registry_by_identity && var.registry_resource_id != ""
 }
 
 resource "azurerm_log_analytics_workspace" "qc" {
@@ -113,7 +121,7 @@ resource "azurerm_storage_management_policy" "qc" {
 
     filters {
       blob_types   = ["blockBlob"]
-      prefix_match = ["qc-results/"]
+      prefix_match = ["qc-results/checks/"]
     }
 
     actions {
@@ -165,6 +173,15 @@ resource "azurerm_role_assignment" "pulls_images" {
   principal_type       = "ServicePrincipal"
 }
 
+resource "azurerm_role_assignment" "reads_key_vault" {
+  count = var.key_vault_id != "" ? 1 : 0
+
+  scope                = var.key_vault_id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.qc.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
 resource "azurerm_container_app" "qc" {
   name                         = var.name_prefix
   container_app_environment_id = azurerm_container_app_environment.qc.id
@@ -187,16 +204,15 @@ resource "azurerm_container_app" "qc" {
     }
   }
 
-  secret {
-    name  = "service-config"
-    value = jsonencode(local.configuration)
-  }
-
+  # The callers' tokens, with commas between them, given to the service as
+  # QC_TOKENS (auth.tokens_env).
   dynamic "secret" {
     for_each = local.with_tokens ? ["qc-tokens"] : []
     content {
-      name  = secret.value
-      value = join("\n", [for token in var.tokens : trimspace(token)])
+      name                = secret.value
+      value               = local.tokens_from_key_vault ? null : join(",", [for token in var.tokens : trimspace(token) if trimspace(token) != ""])
+      key_vault_secret_id = local.tokens_from_key_vault ? var.tokens_key_vault_secret_id : null
+      identity            = local.tokens_from_key_vault ? azurerm_user_assigned_identity.qc.id : null
     }
   }
 
@@ -239,12 +255,28 @@ resource "azurerm_container_app" "qc" {
       image  = var.image
       cpu    = var.cpu_cores
       memory = var.memory
-      args   = ["serve", "--config", "${local.config_folder}/service-config"]
+      args   = ["serve"]
 
       # The identity the service reads and writes storage as.
       env {
         name  = "AZURE_CLIENT_ID"
         value = azurerm_user_assigned_identity.qc.client_id
+      }
+
+      dynamic "env" {
+        for_each = local.with_tokens ? ["qc-tokens"] : []
+        content {
+          name        = "QC_TOKENS"
+          secret_name = env.value
+        }
+      }
+
+      dynamic "env" {
+        for_each = local.setting_variables
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       startup_probe {
@@ -274,17 +306,6 @@ resource "azurerm_container_app" "qc" {
         timeout                 = 5
         failure_count_threshold = 3
       }
-
-      volume_mounts {
-        name = "configuration"
-        path = local.config_folder
-      }
-    }
-
-    # Every secret of the app is a file of this folder, named as the secret.
-    volume {
-      name         = "configuration"
-      storage_type = "Secret"
     }
 
     http_scale_rule {
@@ -306,6 +327,8 @@ resource "azurerm_container_app" "qc" {
     azurerm_role_assignment.reads_deliveries,
     azurerm_role_assignment.writes_results,
     azurerm_role_assignment.pulls_images,
+    # A revision reads its Key Vault secrets as it starts.
+    azurerm_role_assignment.reads_key_vault,
   ]
 
   lifecycle {

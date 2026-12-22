@@ -114,7 +114,9 @@ ssqc rules check ./my-rules
 ```
 
 `rules check` reads every dataset the rules use, so a master data file that is
-missing or malformed is found before any delivery is.
+missing or malformed is found before any delivery is. The folder goes into your
+rules repository as it is, master data and all, and everyone who checks with the
+repository has both ([Keeping master data current](#keeping-master-data-current)).
 
 ## Datasets
 
@@ -122,7 +124,7 @@ A pack declares its datasets under `datasets`, each by the name rules read it by
 
 | Key | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `file` | text | yes, or `delivery` | | The file, relative to the rule file that declares it, with `/` between folders. It is below that file's folder: an absolute path, a drive, a URL or a `..` is refused, so master data travels with the rules and a run reads nothing outside them |
+| `file` | text | yes, or `delivery` | | The file, relative to the rule file that declares it, with `/` between folders. It is below that file's folder: an absolute path, a drive, a URL or a `..` is refused, so master data travels with the rules and a run reads nothing outside them. Its extension is `.csv`, `.tsv`, `.tab`, `.txt`, `.json`, `.ndjson` or `.jsonl`, whatever `format` says: QC reads master data of these types alone |
 | `delivery` | mapping | yes, or `file` | | Instead of a file, the files of the run itself, a row for each key they give ([A dataset made of the delivery](#a-dataset-made-of-the-delivery)) |
 | `format` | `csv`, `tsv`, `json` or `ndjson` | no | from the extension | How the file is written. The extension says when it is `.csv`, `.tsv` or `.tab`, `.json`, `.ndjson` or `.jsonl` |
 | `delimiter` | one character | no | `,` | The character between the values of a CSV row: `;`, `\|`, or `tab`. Not for TSV or JSON |
@@ -130,7 +132,8 @@ A pack declares its datasets under `datasets`, each by the name rules read it by
 | `key` | a column, or a list | no | none | The columns that name one row: every row has a value in each, and no two rows the same values in all of them, or the dataset is refused when it is read |
 | `columns` | a list | no | every column | The columns the file must hold, and the only ones rules may name. Only these and the key are kept in memory |
 | `null_values` | a list of texts | no | none | Values that are no value, besides an empty one, compared with the space around them trimmed and case ignored. Quote them in YAML: `['NULL', 'N/A', '-999.25']` |
-| `fetch` | mapping | no | none | A program that brings the file up to date before a run reads it ([Keeping master data current](#keeping-master-data-current)) |
+| `fetch` | mapping | no | none | The script that brings the file up to date in the rules repository ([The script](#the-script)). A check never runs it |
+| `max_age` | text | no | none | How long ago its source may last have been asked: `48h`, `7d` ([How old it may be](#how-old-it-may-be)). For a dataset with `fetch` |
 | `description` | text | no | | What the dataset holds, for whoever reads the pack |
 
 Dataset names are letters, digits, `_` and `-`, and are one space across every
@@ -170,7 +173,7 @@ run says what it read and its SHA-256, so findings can be tied to the master
 data they were judged against:
 
 ```text
-dataset: wells: 1204 rows, 7 columns, from my-rules/masters/wells.csv (sha256 3f9a1c0e2b7d)
+dataset: wells: 1204 rows, 7 columns, from my-rules/masters/wells.csv (sha256 3f9a1c0e2b7d); from 2026-12-20 06:00 UTC
 ```
 
 ## Lookups
@@ -387,74 +390,124 @@ with the others of its well therefore needs them checked together.
 
 ## Keeping master data current
 
-QC reads master data from files; it never calls an API or a database itself. A
-dataset can name the program that fetches it, and the command line runs that
-program before the run reads the dataset:
+The master data is kept in the rules repository, beside the rules that read it,
+and it goes wherever the rules go: a check brings both together. So whoever
+checks a file has nothing to do first, and a check never runs a script.
+
+```text
+the well register's API
+        │  once a day, the repository's own job: ssqc master-data update
+        ▼
+your rules repository:  rules/acme.yaml  rules/masters/wells.csv  rules/masters/.master-data.json
+        │  before a check, when there is something new
+        ▼
+every desktop and the QC service
+```
+
+Each result says the day its master data is from: the screen's heading, the
+browser page, the report and the [QC file](qc-file.md).
+
+### The job
+
+One job of the rules repository keeps its registers up to date. A ready one for
+GitHub Actions is [examples/github/master-data.yml](../examples/github/master-data.yml):
+copy it to `.github/workflows/` of your rules repository, name your folder and
+your secrets in it, and choose its hours. It runs:
+
+```sh
+ssqc master-data update ./rules
+```
+
+which runs the script of every dataset that names one, holds what it brought to
+what the dataset must be, puts it in the file's place, and writes
+`.master-data.json` beside it. The job then runs `ssqc rules check` and commits
+both. `--only wells,curves` updates some, and `--python <program>` names the
+Python the scripts run with (`python3`, and `python` on Windows). It prints a
+line for each register and ends with status 1 when one could not be updated; the
+others are updated all the same.
+
+On a branch that only takes pull requests, let the job's GitHub App or account
+pass the rule, or have the job open a pull request with what changed.
+
+A register with no script is kept by hand: change the file in the repository.
+The job notes the day it first saw the new version.
+
+The day is held to the file's exact bytes. If anyone works in the repository on
+Windows, keep Git from changing the line ends of the registers, which would look
+like a change by hand: a line `rules/masters/* -text` in `.gitattributes`.
+
+### The script
+
+A dataset names its script with `fetch`:
 
 ```yaml
 datasets:
   wells:
     file: masters/wells.csv
     key: UWI
+    max_age: 48h
     fetch:
-      run: [python, scripts/fetch_wells.py]
+      run: scripts/fetch_wells.py
       timeout: 300
       env: [WELLS_API_URL, WELLS_API_TOKEN]
 ```
 
 | Key | Type | Required | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `run` | a program, or a list of it and its arguments | yes | | The program and its arguments. A program named with a folder (`scripts/fetch.sh`) is relative to the rule file, as `file` is; one named alone (`python`, `bash`) is found on the `PATH`. Arguments are passed as written |
-| `timeout` | seconds, 1 to 86400 | no | 600 | How long it may take. Past it the program is stopped, and the file kept as it was |
+| `run` | a script, or a list of it and its arguments | yes | | A Python script (`.py`), relative to the rule file as `file` is, and below its folder. Arguments are passed as written. `python` may be written before it |
+| `timeout` | seconds, 1 to 86400 | no | 600 | How long it may take. Past it the script is stopped, and the file kept as it was |
 | `env` | a list of names | no | none | The environment variables passed to it: the names of its credentials, never their values |
+| `max_shrink` | a number, 0 to 1 | no | 0.2 | The share of its rows a new version may lack of the one before it |
 
-### The contract
+Only a Python script that is itself a file of the rules folder runs. Another
+program, code written in the rule file (`python -c ...`), a module, and a path
+that leads out of the folder, through a link too, are refused. Who can change
+what runs is therefore who can change the rules repository, and its reviews
+cover both.
 
-The program runs in the folder of the rule file that declares the dataset,
-with these environment variables:
+The script runs in the folder of the rule file that declares the dataset, with
+these environment variables:
 
 | Variable | Holds |
 | --- | --- |
 | `QC_DATASET_NAME` | The dataset's name |
 | `QC_DATASET_FILE` | The dataset's file, as it is now (it may not exist yet) |
-| `QC_DATASET_OUT` | Where to write a new version, beside the file |
+| `QC_DATASET_DATE` | The day the data of that file is from, as `2026-12-20T06:00:00Z`; not set when it is not known |
+| `QC_DATASET_OUT` | Where to write a new version |
 | `QC_DATASET_FORMAT` | `csv`, `tsv`, `json` or `ndjson` |
+| `QC_DATASET_DATE_OUT` | Where the script may write the day the new data is from: a date (`2026-12-20`), or a time (`2026-12-20T06:00:00Z`). Without it, the day is when the script ran; a script that gave a day and then finds nothing new keeps it |
 
 and nothing else of the environment but what a program needs to start: `PATH`,
 the system's own variables (`SYSTEMROOT`, `COMSPEC` and the like on Windows),
 the temporary folder, the home folder, the locale, and the names in `env`.
 
-| The program | QC |
+| The script | What becomes of the register |
 | --- | --- |
-| ends with status 0 and writes nothing | The file is current: it is read as it is. This is the early exit: the program decides, by an ETag, a last-modified date, a version number of the API or the time of day, that there is nothing new, and stops |
-| ends with status 0 having written `QC_DATASET_OUT` | The new version is read as the dataset, with every check a dataset's file gets. Only then does it take the file's place, in one rename. A new version that is not the dataset is removed, and the file kept |
-| ends with any other status, or is not done within `timeout` | The file is kept as it was and read. The run says the fetch failed, with the end of what the program wrote to standard error |
-| fails, and there is no file yet | The run cannot be made, and says why, with both reasons |
+| ends with status 0 and writes nothing | `current`: its source has nothing new. The file stays, and the day it was confirmed is noted |
+| ends with status 0 having written `QC_DATASET_OUT` | `updated`: the new version takes the file's place, once it reads as the dataset, holds rows, and has not lost more of them than `max_shrink` (a loss of five rows or fewer is always let through) |
+| writes something else: not the dataset, no row, or too few | `refused`, with why. The file stays |
+| ends with any other status, or is not done within `timeout` | `failed`, with the end of what it wrote to standard error. The file stays |
 
-Every run says what each fetch came to, beside the dataset's SHA-256:
+So an API that answers with nothing, or with half of its wells, never takes the
+place of a good register. When wells did go, raise `max_shrink` for that run.
 
-```text
-dataset: wells: 1204 rows, 7 columns, from my-rules/masters/wells.csv (sha256 3f9a1c0e2b7d); fetched: current
-```
-
-A program in Python, for one:
+A script, for one:
 
 ```python
 import csv, email.utils, json, os, sys, urllib.error, urllib.request
+from datetime import datetime
 
-current = os.environ["QC_DATASET_FILE"]
 request = urllib.request.Request(os.environ["WELLS_API_URL"])
 request.add_header("Authorization", "Bearer " + os.environ["WELLS_API_TOKEN"])
-if os.path.exists(current):
-    # The file changes only when QC took a new version, so its time is the
-    # time of the master data it holds.
-    since = email.utils.formatdate(os.path.getmtime(current), usegmt=True)
-    request.add_header("If-Modified-Since", since)
+known = os.environ.get("QC_DATASET_DATE")
+if known:
+    since = datetime.fromisoformat(known.replace("Z", "+00:00"))
+    request.add_header("If-Modified-Since", email.utils.format_datetime(since, usegmt=True))
 try:
     response = urllib.request.urlopen(request, timeout=120)
 except urllib.error.HTTPError as error:
     if error.code == 304:
-        sys.exit(0)  # nothing new: QC reads the file as it is
+        sys.exit(0)  # nothing new: the register stays as it is
     raise
 wells = json.load(response)["wells"]
 columns = ["uwi", "name", "field", "kb_m", "td_m", "status"]
@@ -463,19 +516,53 @@ with open(os.environ["QC_DATASET_OUT"], "w", newline="", encoding="utf-8") as ou
     writer.writerow(["UWI", "WELL_NAME", "FIELD", "KB_M", "TD_M", "STATUS"])
     for well in wells:
         writer.writerow([well.get(column, "") for column in columns])
+changed = response.headers.get("Last-Modified")
+if changed:
+    with open(os.environ["QC_DATASET_DATE_OUT"], "w", encoding="utf-8") as out:
+        out.write(email.utils.parsedate_to_datetime(changed).isoformat())
 ```
 
-### Where a fetch runs
+### How old it may be
 
-- **The command line** runs a dataset's fetch program on `check` and
-  `rules check`, from the rule files it was given. `--no-fetch` reads every
-  file as it is, for a run that must not reach the network or a CI job without
-  the credentials.
-- **`rules list`** reads no master data and runs no program.
-- **DeltaForge's `SSQC` statement** never runs a program a pack names: it reads
-  the dataset's file in the zone as it is, and its record says so.
-- A dataset whose file is not on the machine running QC (a cloud path) is read
-  as it is.
+`max_age` says how long ago a dataset's source may last have been asked: `90m`,
+`48h`, `7d` or `2w`. It is of a dataset with a script. Past it:
 
-Keep the masters folder out of version control when it is fetched (add it to
-`.gitignore`), or commit it when the master data is reviewed like the rules.
+- **On a desktop** the check runs, and says the master data is older than it may
+  be: in the heading, on standard error, and in the QC file (`too_old`).
+- **In the service** no new file is judged: it is answered `retry`, with why, until
+  the repository has the register current. A file that was judged before by the
+  same data keeps its answer.
+
+Without `max_age` nothing is held back, and each result still says the day.
+
+### What is there, and how current
+
+```sh
+ssqc master-data list
+```
+
+lists every register the rules read: its state, the day its data is from, when
+its source was last asked and when it last changed. With no path it reads the
+rules of your configuration, so it shows what your checks judge by; with a path,
+those rules. It ends with status 1 when a register is missing, cannot be read or
+is too old. The service answers the same at
+[`GET /v1/master-data`](service.md#master-data).
+
+| State | Meaning |
+| --- | --- |
+| `current` | Its script last ended well, or it is kept by hand |
+| `update failed` | Its last update did not end well; the version before it is used |
+| `too old` | Its source was last asked longer ago than `max_age` |
+| `changed by hand` | Its file was changed since it was last recorded, so nothing says which day it is from |
+| `not dated` | Nothing was recorded of it yet: run `ssqc master-data update` in the repository |
+| `missing`, `unreadable` | Its file is not there, or is not the dataset; the message says where it belongs in the repository |
+
+### When a register is missing
+
+`ssqc rules check` refuses rules whose master data is not there, so run it on
+every change to the repository, and nothing incomplete goes live. The service
+never serves such rules: the last good ones stay. A check that meets one all the
+same stops, and names the file and the page of the repository it belongs on.
+
+DeltaForge's `SSQC` statement reads the dataset's file in the zone as it is, and
+runs no script either.

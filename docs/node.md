@@ -47,7 +47,7 @@ without installing anything, `npx deltaforge-subsurface-qc` takes the same
 arguments.
 
 ```sh
-npx deltaforge-subsurface-qc check ./delivery --rules ./my-rules --format json --output findings.json
+npx deltaforge-subsurface-qc check ./delivery --rules ./my-rules --output delivery.qc.json
 ```
 
 Ctrl-C reaches the program from the terminal. On Linux and macOS, `SIGTERM`
@@ -70,7 +70,7 @@ for (const finding of result.failures) {
 ```text
 qc.check(paths, { rules, packs, groups, subgroups, tests, exclude, status,
                   minSeverity, builtIn, parameters, readAs, outcomes, examples,
-                  recurse, failOn, jobs, parallelism, fetch, timeout, signal })
+                  recurse, failOn, jobs, parallelism, timeout, signal })
   -> Promise<CheckResult>
 ```
 
@@ -82,7 +82,7 @@ option is an option of `ssqc check`:
 | --- | --- | --- |
 | `rules` | `--rules` | A rule file or folder, or an array of them, run beside the built-in library |
 | `packs` | `--packs` | The packs to run: `all` (the default) or pack names |
-| `groups`, `subgroups` | `--group`, `--subgroup` | The groups and subgroups to run, together; none runs the default set, the Standard rules and your own |
+| `groups`, `subgroups` | `--group`, `--subgroup` | The groups and subgroups to run, together; none runs the default set, the Standard rules and your own. `+name` adds one to the default set and `-name` leaves one out (`"+Extended"`); a name alone runs only what is named |
 | `tests`, `exclude` | `--test`, `--exclude` | Only these rule ids, or not these; an id may end in `*` |
 | `status` | `--status` | `active` (the default), `inactive`, `development`, or `all` |
 | `minSeverity` | `--min-severity` | Only the rules of this severity or above |
@@ -94,7 +94,6 @@ option is an option of `ssqc check`:
 | `recurse: false` | `--no-recurse` | Do not check the folders below the paths |
 | `failOn` | `--fail-on` | The severity at which `exitCode` is 1 |
 | `jobs`, `parallelism` | `--jobs`, `--parallelism` | How many files are checked at once, and how many blocks of one large file are read at once (a number, or `auto`) |
-| `fetch: false` | `--no-fetch` | Read each dataset's file as it is, without its fetch program |
 | `timeout` | | Milliseconds the check may take; past it, the program is stopped and the promise rejects with a `QcError` |
 | `signal` | | An `AbortSignal`; when it aborts, the program is stopped and the promise rejects with the signal's reason |
 
@@ -115,6 +114,7 @@ not take, or a value of the wrong type, throws a `TypeError`.
 | `errors` | The files that could not be checked, and why |
 | `skipped` | The files of the paths that were not checked, and why |
 | `datasets` | The master data the findings were judged against: each dataset's rows, columns, file and SHA-256 |
+| `rules` | What became of the rules a configuration names ([The configuration file](command-line.md#the-configuration-file)) when it is worth saying: an update that failed, so the check read them as they were |
 
 A run that cannot be made at all (a path that is not there, an option, or a
 rule pack that is wrong) rejects with a `qc.QcError` carrying the program's
@@ -158,11 +158,44 @@ It returns a `MetadataResult`:
 See [The metadata of a file](command-line.md#the-metadata-of-a-file) for what
 each column holds and how to check a parse or a copy by it.
 
+## `metadataFile`
+
+The metadata file of each file, the one `ssqc metadata --output` and the
+screen's `m` write: the key numbers to check an import of the file by, in one
+structure for every format ([The metadata file](qc-file.md#the-metadata-file)).
+A log's curves each with their count and sum, a seismic file's traces, a
+model's porosity, each with values at known places. No rule runs.
+
+```js
+const written = await qc.metadataFile("./delivery");
+for (const document of written.documents) {
+  for (const curve of document.curves || []) {            // a log's every curve
+    console.log(document.file.name, curve.name, curve.values, curve.sum);
+  }
+  for (const item of document.items || []) {              // the key items of any format
+    console.log(document.file.name, item.type, item.name, item.min, item.max);
+  }
+}
+```
+
+| Function | Command | Options |
+| --- | --- | --- |
+| `qc.metadataFile(paths, {...})` | `ssqc metadata --output` | `readAs`, `hash`, `options`, `recurse`, `jobs`, `parallelism`, `timeout`, `signal`, as for `metadata` |
+
+It returns a `MetadataFileResult`:
+
+| Field | What it holds |
+| --- | --- |
+| `documents` | An object per file: its metadata file (`format`, `file`, `kind`, `about`, `counts`, `ranges`, `parts`, `items`, `curves`, `errors`; a section with nothing to say is left out) |
+| `exitCode` | 0 when every file could be read, 1 when a part of one could not (its document's `errors` says why), 2 when a file could not be opened |
+| `ok` | `exitCode === 0` |
+| `summary`, `errors` | As for `metadata` |
+
 ## Rule packs and formats
 
 | Function | Command | Resolves to |
 | --- | --- | --- |
-| `qc.rulesCheck(paths, { builtIn, fetch })` | `ssqc rules check` | `rows` (each with `subject`, `result`, `rules`, `message`) and `sound`, whether every pack parses and compiles and every dataset reads |
+| `qc.rulesCheck(paths, { builtIn })` | `ssqc rules check` | `rows` (each with `subject`, `result`, `rules`, `message`) and `sound`, whether every pack parses and compiles and every dataset reads |
 | `qc.rulesList("las", { rules, packs, ... })` | `ssqc rules list --as` | An object per rule a check of that format runs: `rule_id`, `pack`, `group`, `subgroup`, `status`, `severity`, `category`, `dimension`, `title` |
 | `qc.formats()` | `ssqc formats` | An object per format: `format`, `name`, `extensions` |
 | `qc.version()` | `ssqc --version` | `version`, and `ruleLibrary`, the commit of the built-in library the program carries |

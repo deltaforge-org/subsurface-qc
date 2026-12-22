@@ -1,0 +1,45 @@
+# ssqc.yaml: the configuration a business hands ssqc out with, put in the
+# program's own folder (beside ssqc.exe), or named by SSQC_CONFIG. Every check
+# of that copy of ssqc then runs the business's rules, a file dropped on the
+# program included. See docs/command-line.md, "The configuration file".
+
+# The business's rules, kept in private GitHub repositories and read beside
+# the built-in library: the company's own packs (its master data checks among
+# them) and a project's. ssqc brings each folder before a run, with no git on
+# the computer; when GitHub cannot be reached, the check runs the commit it
+# brought last and says so. Their rules are read in this order.
+repositories:
+  - url: https://github.com/acme/qc-rules
+    ref: main
+    path: rules
+    # A fine-grained personal access token that may only read this repository
+    # (Contents: read), kept in Azure Key Vault and read with the person's
+    # Azure sign-in (az login). ${keychain:qc-rules-token} reads it from this
+    # computer's credential store instead (ssqc secret set qc-rules-token puts
+    # it there). A GitHub App takes the token's place:
+    #   app: { id: 123456, key: "${keyvault:acme-kv/qc-rules-app-key}" }
+    token: ${keyvault:acme-kv/qc-rules-token}
+  # A project's rules. Its packs say `enabled: false`, so their groups run
+  # only when chosen: e on the screen, or --group +<group>.
+  - url: https://github.com/acme/project-qc-rules
+    path: rules
+    token: ${keyvault:acme-kv/project-qc-rules-token}
+
+# The built-in library runs beside the business's rules (built_in: true, the
+# default). A pack of the business's changes it where it judges otherwise: an
+# override turns a rule, a subgroup or a whole group of it off, so the
+# business's own rules take its place, as
+#   overrides: [{ pack: las, group: Standard, enabled: false }]
+# built_in: false leaves the whole library out, for a business that keeps its
+# own copy of it.
+
+# Set for every check: a tolerance of the library's las pack.
+parameters:
+  las.depth_tolerance: 0.01
+
+# Where the screen's s writes the QC file, and m the metadata.
+reports: ${USERPROFILE}/Documents/QC reports
+
+# The business's look for the browser viewer (w on the screen): its colours,
+# fonts and logo, shipped in the brand folder beside this file.
+viewer_style: brand/viewer.css

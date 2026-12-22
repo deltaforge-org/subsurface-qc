@@ -1,0 +1,310 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "x-osdu-schema-source": "deltaforge:qc:work-product-component--QualityAssurance:1.0.0",
+  "title": "QualityAssurance",
+  "description": "The assurance that a file was validated before it was loaded: which file, told by the SHA-256 of its bytes; how it came out; the rules and the master data it was judged by; and every test that ran on it, with what was expected and what the file holds. The data block is the QC file DeltaForge Subsurface QC writes for a source file (<name>.qc.json), as it stands, with EvaluatedRecordID added.",
+  "type": "object",
+  "x-osdu-review-status": "Pending",
+  "x-osdu-inheriting-from-kind": [
+    { "name": "WorkProductComponent", "kind": "osdu:wks:AbstractWPCGroupType:1.2.0" }
+  ],
+  "required": ["kind", "acl", "legal", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Entity ID",
+      "description": "The id of this record, without its version.",
+      "type": "string",
+      "pattern": "^[\\w\\-\\.]+:work-product-component\\-\\-QualityAssurance:[\\w\\-\\.\\:\\%]+$"
+    },
+    "kind": {
+      "title": "Entity Kind",
+      "description": "The schema of this record, as {Authority}:{Source}:{Type}:{Version}.",
+      "type": "string",
+      "pattern": "^[\\w\\-\\.]+:[\\w\\-\\.]+:[\\w\\-\\.]+:[0-9]+.[0-9]+.[0-9]+$"
+    },
+    "version": {
+      "title": "Version Number",
+      "description": "The version of this record; set by the platform.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "acl": {
+      "title": "Access Control List",
+      "description": "Who may read and change this record.",
+      "$ref": "osdu:wks:AbstractAccessControlList:1.0.0"
+    },
+    "legal": {
+      "title": "Legal Tags",
+      "description": "The legal tags of this record.",
+      "$ref": "osdu:wks:AbstractLegalTags:1.0.0"
+    },
+    "tags": {
+      "title": "Tag Dictionary",
+      "description": "Text values by text keys.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "createTime": {
+      "title": "Creation Date Time",
+      "description": "When this record was first created; set by the platform.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "createUser": {
+      "title": "Creation User",
+      "description": "Who first created this record; set by the platform.",
+      "type": "string"
+    },
+    "modifyTime": {
+      "title": "Version Date Time",
+      "description": "When this version was created; set by the platform.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "modifyUser": {
+      "title": "Version User",
+      "description": "Who created this version; set by the platform.",
+      "type": "string"
+    },
+    "ancestry": {
+      "title": "Ancestry",
+      "description": "The records this one is made from.",
+      "$ref": "osdu:wks:AbstractLegalParentList:1.0.0"
+    },
+    "meta": {
+      "title": "Frame of Reference Meta Data",
+      "description": "The frames of reference of this record's values.",
+      "type": "array",
+      "items": { "$ref": "osdu:wks:AbstractMetaItem:1.0.0" }
+    },
+    "data": {
+      "allOf": [
+        { "$ref": "osdu:wks:AbstractCommonResources:1.0.0" },
+        { "$ref": "osdu:wks:AbstractWPCGroupType:1.2.0" },
+        { "$ref": "osdu:wks:AbstractWorkProductComponent:1.1.0" },
+        {
+          "type": "object",
+          "title": "Quality assurance of a file",
+          "required": ["format", "file", "verdict", "ready", "summary", "run", "tests"],
+          "properties": {
+            "EvaluatedRecordID": {
+              "type": "string",
+              "title": "Evaluated Record ID",
+              "description": "The record loaded from the file, with its version. The pipeline adds it once the file is loaded; it has the name the standard DataQuality record gives it.",
+              "pattern": "^[\\w\\-\\.]+:(master-data\\-\\-[\\w\\-\\.]+|work-product-component\\-\\-[\\w\\-\\.]+|work-product\\-\\-[\\w\\-\\.]+|dataset\\-\\-[\\w\\-\\.]+):[\\w\\-\\.\\:\\%]+:[0-9]*$",
+              "x-osdu-relationship": [
+                { "GroupType": "master-data" },
+                { "GroupType": "work-product-component" },
+                { "GroupType": "work-product" },
+                { "GroupType": "dataset" }
+              ]
+            },
+            "format": {
+              "type": "string",
+              "title": "Format Version",
+              "description": "The version of the QC file's format, which is this schema's."
+            },
+            "producer": {
+              "type": "object",
+              "title": "Producer",
+              "description": "The program that wrote the QC file.",
+              "properties": {
+                "name": { "type": "string", "title": "Name", "description": "The product: DeltaForge Subsurface QC." },
+                "program": { "type": "string", "title": "Program", "description": "The program's command: ssqc." },
+                "version": { "type": "string", "title": "Version", "description": "The program's version." }
+              }
+            },
+            "file": {
+              "type": "object",
+              "title": "File",
+              "description": "The file that was validated.",
+              "required": ["path", "name"],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "title": "Path",
+                  "description": "Where the file was when it was checked."
+                },
+                "name": { "type": "string", "title": "Name", "description": "The file's name." },
+                "format": { "type": "string", "title": "Format", "description": "The format its content is: las, dlis, segy." },
+                "format_version": {
+                  "type": "string",
+                  "title": "Format Version",
+                  "description": "The version of the format the file says it is."
+                },
+                "size": { "type": "integer", "title": "Size", "description": "Its size in bytes." },
+                "modified": {
+                  "type": "string",
+                  "title": "Modified",
+                  "description": "When it was last changed, as its storage said.",
+                  "format": "date-time"
+                },
+                "version": {
+                  "type": "string",
+                  "title": "Storage Version",
+                  "description": "The version of the file in its storage, such as an Azure ETag."
+                },
+                "sha256": {
+                  "type": "string",
+                  "title": "SHA-256",
+                  "description": "The SHA-256 of the file's bytes: the file this assurance is of, wherever a copy of it is."
+                }
+              }
+            },
+            "verdict": {
+              "type": "string",
+              "title": "Verdict",
+              "description": "How the file came out, by the worst test that failed: valid, warnings, errors or invalid (a critical test failed); unknown when it could not be checked.",
+              "enum": ["valid", "warnings", "errors", "invalid", "unknown"]
+            },
+            "ready": {
+              "type": "boolean",
+              "title": "Ready",
+              "description": "Whether the file could be loaded: no test failed at the level the run blocks at, or above."
+            },
+            "summary": {
+              "type": "object",
+              "title": "Summary",
+              "description": "How many tests came out so.",
+              "required": ["failed", "critical", "errors", "warnings", "info", "not_checked", "passed", "not_applied"],
+              "properties": {
+                "failed": { "type": "integer", "title": "Failed", "description": "The tests that failed." },
+                "critical": { "type": "integer", "title": "Critical", "description": "Of those that failed, the critical ones." },
+                "errors": { "type": "integer", "title": "Errors", "description": "Of those that failed, the errors." },
+                "warnings": { "type": "integer", "title": "Warnings", "description": "Of those that failed, the warnings." },
+                "info": { "type": "integer", "title": "Info", "description": "Of those that failed, the notes." },
+                "not_checked": {
+                  "type": "integer",
+                  "title": "Not Checked",
+                  "description": "The tests that could not be judged on this file."
+                },
+                "passed": { "type": "integer", "title": "Passed", "description": "The tests that passed." },
+                "not_applied": {
+                  "type": "integer",
+                  "title": "Not Applied",
+                  "description": "The tests of the run that were not for this file."
+                }
+              }
+            },
+            "run": {
+              "type": "object",
+              "title": "Run",
+              "description": "When the file was checked, by what program, and by which rules and master data.",
+              "required": ["blocks_at"],
+              "properties": {
+                "id": { "type": "string", "title": "Run ID", "description": "The id of the check." },
+                "checked_at": {
+                  "type": "string",
+                  "title": "Checked At",
+                  "description": "When the check began.",
+                  "format": "date-time"
+                },
+                "tool": { "type": "string", "title": "Tool", "description": "The program that checked it, and its version." },
+                "rule_library": {
+                  "type": "string",
+                  "title": "Rule Library",
+                  "description": "The commit of the built-in rule library it was judged by."
+                },
+                "own_rules": {
+                  "type": "string",
+                  "title": "Own Rules",
+                  "description": "The SHA-256 of the business's own rules it was judged by."
+                },
+                "blocks_at": {
+                  "type": "string",
+                  "title": "Blocks At",
+                  "description": "The level from which a failed test keeps a file back.",
+                  "enum": ["info", "warning", "error", "critical", "never"]
+                },
+                "master_data": {
+                  "type": "array",
+                  "title": "Master Data",
+                  "description": "The master data it was judged against.",
+                  "x-osdu-indexing": { "type": "nested" },
+                  "items": {
+                    "type": "object",
+                    "required": ["name", "file", "sha256"],
+                    "properties": {
+                      "name": { "type": "string", "title": "Name", "description": "The dataset's name." },
+                      "file": { "type": "string", "title": "File", "description": "The file it was read from." },
+                      "sha256": { "type": "string", "title": "SHA-256", "description": "The SHA-256 of that file." },
+                      "rows": { "type": "integer", "title": "Rows", "description": "How many rows it had." },
+                      "from": { "type": "string", "format": "date-time", "title": "From", "description": "The day its data is from." },
+                      "checked_at": { "type": "string", "format": "date-time", "title": "Checked At", "description": "When its source was last asked and answered." },
+                      "changed_at": { "type": "string", "format": "date-time", "title": "Changed At", "description": "When it last changed." },
+                      "too_old": { "type": "boolean", "title": "Too Old", "description": "Whether it was older than its rules let it be when the file was judged." }
+                    }
+                  }
+                }
+              }
+            },
+            "error": {
+              "type": "string",
+              "title": "Error",
+              "description": "Why the file could not be checked at all."
+            },
+            "not_counted": {
+              "type": "array",
+              "title": "Not Counted",
+              "description": "The results the check was asked to leave out.",
+              "items": { "type": "string" }
+            },
+            "tests": {
+              "type": "array",
+              "title": "Tests",
+              "description": "Every test that ran on the file, those that failed first.",
+              "x-osdu-indexing": { "type": "nested" },
+              "items": {
+                "type": "object",
+                "required": ["test", "title", "result", "level"],
+                "properties": {
+                  "test": { "type": "string", "title": "Test", "description": "The id of the test." },
+                  "title": { "type": "string", "title": "Title", "description": "What it checks." },
+                  "result": {
+                    "type": "string",
+                    "title": "Result",
+                    "description": "How it came out.",
+                    "enum": ["failed", "not_checked", "passed"]
+                  },
+                  "level": {
+                    "type": "string",
+                    "title": "Level",
+                    "description": "How much a failure of it matters.",
+                    "enum": ["info", "warning", "error", "critical"]
+                  },
+                  "dimension": {
+                    "type": "string",
+                    "title": "Dimension",
+                    "description": "The dimension of quality it measures: completeness, validity, consistency, conformity, uniqueness, accuracy or integrity."
+                  },
+                  "category": { "type": "string", "title": "Category", "description": "What it looks at: the file, its header, its data." },
+                  "pack": { "type": "string", "title": "Pack", "description": "The rule pack it is in." },
+                  "group": { "type": "string", "title": "Group", "description": "The group it is in." },
+                  "subgroup": { "type": "string", "title": "Subgroup", "description": "The subgroup it is in." },
+                  "status": { "type": "string", "title": "Status", "description": "The status of its rule: active, development or inactive." },
+                  "expected": { "type": "string", "title": "Expected", "description": "What was expected." },
+                  "actual": { "type": "string", "title": "Actual", "description": "What the file holds." },
+                  "where": {
+                    "type": "array",
+                    "title": "Where",
+                    "description": "The places it failed at, as many as the check lists.",
+                    "items": { "type": "string" }
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "title": "Failures",
+                    "description": "How many places it failed at in all, when more than are listed."
+                  },
+                  "why": { "type": "string", "title": "Why", "description": "Why it could not be judged." },
+                  "fix": { "type": "string", "title": "Fix", "description": "How to fix a failure." },
+                  "reference": { "type": "string", "title": "Reference", "description": "The standard or practice it comes from." }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

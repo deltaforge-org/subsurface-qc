@@ -8,21 +8,22 @@
 //   - a Log Analytics workspace and a Container Apps environment that sends it
 //     the service's lines;
 //   - a user-assigned managed identity, the one identity the service runs as:
-//     it reads the deliveries, writes the asynchronous checks, and pulls the
+//     it reads the deliveries, writes the results, and pulls the
 //     image from a private registry when one is named without a password;
 //   - an ADLS Gen2 storage account that takes no shared key, with a container
 //     `deliveries` (a root checks may read) and a container `qc-results` (where
-//     asynchronous checks are kept), and a lifecycle rule that deletes the
-//     checks after `resultsRetentionDays`;
-//   - the container app: the service's configuration written from these
-//     parameters and mounted with the callers' tokens as files, its probes, and
+//     the QC file of each file and asynchronous checks are kept), and a
+//     lifecycle rule that deletes the checks after `resultsRetentionDays`;
+//   - the container app: the service's settings from these parameters as its
+//     environment variables, the callers' tokens from a secret, its probes, and
 //     an HTTP and a CPU scale rule.
 //
-// The configuration is the template's, mounted at /mnt/subsurface-qc: an
-// image's own /etc/subsurface-qc/service.yaml is not read. With no `rules` the
-// service runs the built-in library alone, as the published image is; an image
-// built FROM it with your rules (examples/service/Dockerfile) names them in
-// `rules`. See README.md.
+// The settings are the template's: each key of the service's configuration is
+// the variable SSQC_ and the key in capitals (docs/service.md), and the app
+// runs `serve` with no file, so an image's own /etc/subsurface-qc/service.yaml
+// is not read. With no `rules` the service runs the built-in library alone, as
+// the published image is; an image built FROM it with your rules
+// (examples/service/Dockerfile) names them in `rules`. See README.md.
 
 @description('Location for all resources.')
 param location string = resourceGroup().location
@@ -62,6 +63,12 @@ param auth string = 'tokens'
 @secure()
 param tokens string = ''
 
+@description('The callers\' tokens kept in Azure Key Vault, in place of the tokens parameter: the URL of the secret holding them with commas between them (https://<vault>.vault.azure.net/secrets/<name>), which Container Apps reads with the app\'s identity. The identity needs Key Vault Secrets User on the vault (keyVaultResourceId grants it).')
+param tokensKeyVaultSecretUrl string = ''
+
+@description('The resource id of an Azure Key Vault whose secrets the app\'s identity may read (Key Vault Secrets User): the vault tokensKeyVaultSecretUrl names, and the one \${keyvault:...} references of serviceSettings (the rules repository\'s token or GitHub App key) name. Empty grants nothing.')
+param keyVaultResourceId string = ''
+
 @description('Whether the service takes requests from outside the Container Apps environment.')
 param externalIngress bool = false
 
@@ -93,7 +100,7 @@ param resultsRetentionDays int = 30
 ])
 param storageSku string = 'Standard_LRS'
 
-@description('More keys of the service\'s configuration (docs/service.md): max_runs, queue_seconds, run_seconds, max_files, jobs, max_queued, rules_refresh_seconds, rules_update, built_in, fetch. listen, rules, roots, auth, results and drain_seconds are the template\'s; max_runs is httpConcurrency unless given here.')
+@description('More keys of the service\'s configuration (docs/service.md): repositories (the rules repositories on GitHub, a list, each one\'s token or GitHub App key a \${keyvault:vault/name} reference read with the app\'s identity), max_runs, queue_seconds, run_seconds, max_files, jobs, max_queued, rules_refresh_seconds, rules_update, built_in, block_on, metadata, settle_seconds. listen, rules, roots, auth, results and drain_seconds are the template\'s; max_runs is httpConcurrency unless given here.')
 param serviceSettings object = {}
 
 @description('Seconds a replica told to stop gives the checks it holds; the platform\'s grace period is 20 seconds more.')
@@ -139,11 +146,10 @@ param tags object = {}
 var blobDataReaderRole = '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
 var blobDataContributorRole = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 
-var configFolder = '/mnt/subsurface-qc'
 var storageName = '${take(namePrefix, 11)}${uniqueString(resourceGroup().id, namePrefix)}'
 var dfsHost = '${storageName}.dfs.${environment().suffixes.storage}'
 var deliveriesRoot = 'abfss://deliveries@${dfsHost}/'
-var resultsLocation = 'abfss://qc-results@${dfsHost}/checks/'
+var resultsLocation = 'abfss://qc-results@${dfsHost}/'
 var registryByIdentity = !empty(registryServer) && empty(registryPassword)
 var grantsRegistry = registryByIdentity && !empty(registryResourceId)
 var registryParts = split(registryResourceId, '/')
@@ -159,13 +165,21 @@ var configuration = union({
     deliveriesRoot
   ], extraRoots)
   auth: auth == 'none' ? 'none' : {
-    tokens_file: '${configFolder}/qc-tokens'
+    tokens_env: 'QC_TOKENS'
   }
   results: resultsLocation
   drain_seconds: drainSeconds
 })
 
-var tokenLines = join(map(filter(split(tokens, ','), token => !empty(trim(token))), token => trim(token)), '\n')
+var tokenList = join(map(filter(split(tokens, ','), token => !empty(trim(token))), token => trim(token)), ',')
+
+// Each key of the configuration as the service's environment variable, SSQC_
+// and the key in capitals, holding the value as JSON, which the service reads
+// as YAML: string([value]) is the value's JSON inside [ ], whatever its type.
+var settingVariables = [for setting in items(configuration): {
+  name: 'SSQC_${toUpper(setting.key)}'
+  value: substring(string([setting.value]), 1, max(0, length(string([setting.value])) - 2))
+}]
 
 var appRegistries = empty(registryServer) ? [] : (registryByIdentity
   ? [
@@ -182,20 +196,33 @@ var appRegistries = empty(registryServer) ? [] : (registryByIdentity
       }
     ])
 
-// Every secret but the registry's password is a file of configFolder.
-var fileSecrets = concat([
-  {
-    name: 'service-config'
-    value: string(configuration)
-  }
-], auth == 'tokens' && !empty(tokenLines) ? [
+// The callers' tokens, with commas between them, given to the service as
+// QC_TOKENS (auth.tokens_env): from Key Vault when tokensKeyVaultSecretUrl
+// names them there, read by Container Apps with the app's identity, so they
+// never pass through the deployment; else the tokens parameter.
+var tokensFromKeyVault = auth == 'tokens' && !empty(tokensKeyVaultSecretUrl)
+var tokenSecrets = tokensFromKeyVault ? [
   {
     name: 'qc-tokens'
-    value: tokenLines
+    keyVaultUrl: tokensKeyVaultSecretUrl
+    identity: identity.id
+  }
+] : (auth == 'tokens' && !empty(tokenList) ? [
+  {
+    name: 'qc-tokens'
+    value: tokenList
   }
 ] : [])
 
-var appSecrets = concat(fileSecrets, empty(registryServer) || registryByIdentity ? [] : [
+var grantsKeyVault = !empty(keyVaultResourceId)
+var keyVaultParts = split(keyVaultResourceId, '/')
+
+var tokenVariables = [for secret in tokenSecrets: {
+  name: 'QC_TOKENS'
+  secretRef: secret.name
+}]
+
+var appSecrets = concat(tokenSecrets, empty(registryServer) || registryByIdentity ? [] : [
   {
     name: 'registry-password'
     value: registryPassword
@@ -315,7 +342,7 @@ resource retention 'Microsoft.Storage/storageAccounts/managementPolicies@2026-04
                 'blockBlob'
               ]
               prefixMatch: [
-                'qc-results/'
+                'qc-results/checks/'
               ]
             }
             actions: {
@@ -374,6 +401,15 @@ module registryPull 'modules/registry-pull.bicep' = if (grantsRegistry) {
   }
 }
 
+module keyVaultReader 'modules/key-vault-reader.bicep' = if (grantsKeyVault) {
+  name: '${namePrefix}-key-vault-reader'
+  scope: resourceGroup(grantsKeyVault ? keyVaultParts[2] : subscription().subscriptionId, grantsKeyVault ? keyVaultParts[4] : resourceGroup().name)
+  params: {
+    vaultName: grantsKeyVault ? last(keyVaultParts) : ''
+    principalId: identity.properties.principalId
+  }
+}
+
 module storageReaders 'modules/storage-reader.bicep' = [for (accountId, index) in readStorageAccountIds: {
   name: '${namePrefix}-storage-reader-${index}'
   scope: resourceGroup(split(accountId, '/')[2], split(accountId, '/')[4])
@@ -425,16 +461,14 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
           image: image
           args: [
             'serve'
-            '--config'
-            '${configFolder}/service-config'
           ]
-          env: [
+          env: concat([
             {
               // The identity the service reads and writes storage as.
               name: 'AZURE_CLIENT_ID'
               value: identity.properties.clientId
             }
-          ]
+          ], tokenVariables, settingVariables)
           resources: {
             cpu: json(cpuCores)
             memory: memory
@@ -472,22 +506,6 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
               failureThreshold: 3
             }
           ]
-          volumeMounts: [
-            {
-              volumeName: 'configuration'
-              mountPath: configFolder
-            }
-          ]
-        }
-      ]
-      volumes: [
-        {
-          name: 'configuration'
-          storageType: 'Secret'
-          secrets: [for secret in fileSecrets: {
-            secretRef: secret.name
-            path: secret.name
-          }]
         }
       ]
       scale: {
@@ -520,13 +538,15 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
     readsDeliveries
     writesResults
     registryPull
+    // A revision reads its Key Vault secrets as it starts.
+    keyVaultReader
   ]
 }
 
 var serviceFqdn = app.properties.configuration.ingress.fqdn
 
 output step1_PutDeliveries string = 'Put deliveries in the container deliveries of storage account ${storage.name}, as a delivery writer (Storage Blob Data Contributor on the container; deliveryWriters grants it): az storage blob upload-batch --auth-mode login --account-name ${storage.name} --destination deliveries --destination-path <folder> --source <local folder>.'
-output step2_CheckADelivery string = 'POST https://${serviceFqdn}/v1/check with Authorization: Bearer <token> and {"location": "${deliveriesRoot}<folder>/"}. A check longer than the 240 seconds the ingress allows a request: POST /v1/checks, then GET /v1/checks/<id> until it is done. The API is in docs/service.md of github.com/deltaforge-org/subsurface-qc.'
+output step2_CheckADelivery string = 'POST https://${serviceFqdn}/v1/folder with Authorization: Bearer <token> and {"location": "${deliveriesRoot}<folder>/"}: the delivery\'s verdict, the files that are ready, and those kept back with why. An answer that takes long is 202 with the address to ask again. The API is in docs/service.md of github.com/deltaforge-org/subsurface-qc.'
 output step3_ReadTheServiceLines string = 'Each check and request is a line in Log Analytics workspace ${logs.name}: ContainerAppConsoleLogs_CL where ContainerAppName_s is ${app.name}.'
 
 @description('The service\'s API, behind the ingress.')
@@ -541,10 +561,10 @@ output appName string = app.name
 @description('The root deliveries are put under for a check.')
 output deliveriesRoot string = deliveriesRoot
 
-@description('Where the asynchronous checks are kept.')
+@description('Where the QC file of each file and the asynchronous checks are kept.')
 output resultsLocation string = resultsLocation
 
-@description('The storage account of the deliveries and the checks.')
+@description('The storage account of the deliveries and the results.')
 output storageAccountName string = storage.name
 
 @description('The principal id of the identity the service runs as, for granting it more storage or a registry.')
