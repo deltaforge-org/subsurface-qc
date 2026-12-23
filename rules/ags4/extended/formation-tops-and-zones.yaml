@@ -159,3 +159,71 @@ rules:
       where: >-
         matches(text(GEOL_TOP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
         and unitDimension(unitOf(GEOL_TOP)) = 'length'
+
+  - id: ags4.extended.stratum_hole_listed
+    title: Every stratum described is of a hole the LOCA group lists
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      Every LOCA_ID of the GEOL group, the hole a stratum is described in, is
+      a LOCA_ID of the LOCA group. Rule 10c of the AGS4 rules links a row to
+      its parent by its key fields and has every entry of a group's key fields
+      given in its parent group, which the file must include; the parent group
+      of GEOL is LOCA (section 3.6), linked by LOCA_ID. A row of a hole LOCA
+      does not list is data of no location: nothing gives its position, its
+      ground level or its final depth. So is every row of a file without a
+      LOCA group. A row that gives no LOCA_ID is not judged here.
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 10c (every entry made in
+      the KEY fields in any group must have an equivalent entry in its parent
+      group, which must be included in the data file), and section 3.6 (the
+      parent group of GEOL is LOCA); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Add the hole to the LOCA group, or correct the LOCA_ID of its strata.
+    check:
+      kind: reference_resolves
+      part: {group: GEOL}
+      columns: [LOCA_ID]
+      target: {part: {group: LOCA}, column: LOCA_ID}
+
+  - id: ags4.extended.stratum_base_within_hole
+    title: No stratum is described below the final depth of its hole
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the GEOL group, the depth to the base of the
+      description, GEOL_BASE, is at most the final depth of its hole,
+      LOCA_FDEP: a stratum is described where the hole reached, and a base
+      below the bottom of the hole is a depth in the wrong unit, a slip, or a
+      description of another hole. The final depth is the LOCA row's of the
+      same LOCA_ID, read beside each row by its key. The two are taken to
+      metres where both units are lengths QC knows, and compared as written
+      where the two declare one unit. A row of a hole LOCA does not list, or
+      lists without a final depth (as LOCA does for a location that is not a
+      hole), a value that is not written as a number, and two units that
+      differ and are not both lengths QC knows, are not judged.
+    reference: >
+      AGS4 4.1.1 (March 2022), group LOCA, heading LOCA_FDEP (final depth,
+      2DP, m), group GEOL, heading GEOL_BASE (depth to the base of
+      description, KEY, 2DP, m), Rule 8 (values in the units the group's UNIT
+      row declares) and Rule 10c (a row linked to its LOCA row by LOCA_ID);
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Check the strata depths and the hole's final depth, and the units the two groups declare.
+    check:
+      kind: row_assert
+      part: {group: GEOL}
+      pair:
+        part: {group: LOCA}
+        keys: LOCA_ID
+        columns: {HOLE_FDEP: LOCA_FDEP}
+      that: >-
+        iif(unitDimension(unitOf(GEOL_BASE)) = 'length' and unitDimension(unitOf(HOLE_FDEP)) = 'length',
+        convert(number(GEOL_BASE), unitOf(GEOL_BASE), 'm') - convert(number(HOLE_FDEP), unitOf(HOLE_FDEP), 'm'),
+        number(GEOL_BASE) - number(HOLE_FDEP)) <= 0
+      where: >-
+        matches(text(GEOL_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and matches(text(HOLE_FDEP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and (upper(trim(unitOf(GEOL_BASE))) = upper(trim(unitOf(HOLE_FDEP)))
+        or (unitDimension(unitOf(GEOL_BASE)) = 'length' and unitDimension(unitOf(HOLE_FDEP)) = 'length'))

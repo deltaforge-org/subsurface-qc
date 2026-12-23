@@ -257,3 +257,145 @@ rules:
     check:
       kind: assert
       that: matches($header.projection.wkt, '(?i)\\b(SPHEROID|ELLIPSOID)\\[')
+
+  # The rules below read the shapes part (shapes = 'true'), a row a record
+  # with what its geometry is: whether its rings are closed and which way they
+  # run, whether its edges cross, its degenerate parts and its coordinates
+  # that are not numbers. Each counts the records that break it, so it fails
+  # once for a file with any, naming them by their record number.
+  - id: shapefile.extended.rings_closed
+    title: Every ring of every polygon is closed
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every ring of a polygon ends at the vertex it starts at: its first and
+      last vertex have the same X and Y. An open ring leaves which side is
+      inside the polygon to whatever the reader guesses, and software that
+      closes it silently draws an edge the delivery never had. A polygon
+      with a coordinate that is not a finite number is
+      coordinates_finite's to report.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), the Polygon shape
+      (the rings are closed: the first and last vertex of a ring must be the
+      same; a ring is a connected sequence of four or more points forming a
+      closed loop); inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Close each ring by repeating its first vertex at its end, in the software that drew it.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: rings_closed = true
+      where: >-
+        shape_type in ['Polygon', 'PolygonZ', 'PolygonM']
+        and geometry_readable = true and non_finite = false
+
+  - id: shapefile.extended.rings_do_not_cross
+    title: No edge of a polygon crosses another
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      No edge of a polygon's rings crosses another edge, of its own ring or of
+      another ring of the polygon: rings may touch at a vertex but not along
+      an edge, and edges in line with one another that overlap cross. A
+      polygon whose edges cross (a bow tie, a hole that pokes out of its
+      outer ring) has no single inside, and its area and what lies in it
+      differ from one reader to the next. A polygon too large for the reader
+      to test, which it notes (shapefile.crossings_not_tested), is not judged.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), the Polygon shape
+      (polygons stored in a shapefile must be clean: no self-intersections, a
+      segment of one ring may not intersect a segment of another, rings may
+      touch at vertices but not along segments, colinear segments are
+      considered intersecting); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Repair the polygon where its edges cross, in the software that drew it.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: rings_cross = false
+      where: >-
+        shape_type in ['Polygon', 'PolygonZ', 'PolygonM']
+        and geometry_readable = true and non_finite = false
+        and not empty(rings_cross)
+
+  - id: shapefile.extended.outer_rings_clockwise
+    title: Every outer ring of every polygon runs clockwise
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every outer ring of a polygon lists its vertices clockwise, so the
+      polygon's inside is to the right of a walk along it. A polygon written
+      counterclockwise is read as a hole with nothing around it by software
+      that follows the description: its area comes out negative and what
+      lies inside it is taken to be outside. A polygon written wholly the
+      wrong way round, its holes clockwise too, fails here. A ring of no area
+      runs neither way and fails; such a ring is a degenerate part too.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), the Polygon shape
+      (the neighborhood to the right of an observer walking along the ring in
+      vertex order is the inside of the polygon; vertices for a single,
+      ringed polygon are always in clockwise order, and rings defining holes
+      counterclockwise); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Reverse the order of the vertices of each outer ring that runs counterclockwise.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: outer_rings_clockwise = true
+      where: >-
+        shape_type in ['Polygon', 'PolygonZ', 'PolygonM']
+        and geometry_readable = true and non_finite = false
+
+  - id: shapefile.extended.parts_not_degenerate
+    title: No part of a line or polygon is degenerate
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      No part of a line or polygon is degenerate: every part of a line has at
+      least two points and some length, and every ring of a polygon has at
+      least four points and some area. A part of one point, of two points in
+      one place, or a ring folded flat is a slip of the digitising or of a
+      conversion: it draws nothing, yet is counted as a part and holds a
+      place in the record.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), the PolyLine shape (a
+      part is a connected sequence of two or more points), the Polygon shape
+      (a ring is a connected sequence of four or more points), and the note
+      that degenerate, zero length or zero area parts are not allowed;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Delete the degenerate parts, or digitise them again.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: degenerate_parts = 0
+      where: >-
+        shape_type in ['PolyLine', 'PolyLineZ', 'PolyLineM', 'Polygon', 'PolygonZ', 'PolygonM']
+        and geometry_readable = true and non_finite = false
+
+  - id: shapefile.extended.coordinates_finite
+    title: Every coordinate of every shape is a number
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      Every X, Y, Z and measure of every shape's points is a finite number:
+      not NaN, and not positive or negative infinity. Such a value puts a
+      point nowhere, and a bounding box, an area or a distance computed with
+      it is NaN too. A measure less than -10^38 is the format's no-data
+      value, and is finite.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), Numeric Types
+      (positive infinity, negative infinity and Not-a-Number values are not
+      allowed in shapefiles; a number smaller than -10^38 is a no-data value,
+      used only for measures); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the shapes again with every coordinate a number, or delete the point that has none.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: non_finite = false
+      where: geometry_readable = true

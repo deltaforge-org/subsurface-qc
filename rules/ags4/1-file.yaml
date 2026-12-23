@@ -48,3 +48,154 @@ rules:
       kind: value_matches
       columns: [text]
       pattern: '^[\x00-\x7F]*$'
+
+  # The rules below read what the reader notes of a file's rows as it reads
+  # them (structure = 'rows' lists each row with what it noted). They are in
+  # development until a run over real deliveries shows what they report.
+  - id: ags4.structure.no_byte_order_mark
+    title: The file does not open with a byte order mark
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The first bytes of the file are its first row, not a byte order mark (the
+      bytes EF BB BF that some editors write at the head of a UTF-8 file). A
+      byte order mark is not ASCII, and a reader that does not expect it reads
+      the first descriptor as something other than GROUP. The reader passes
+      over it and notes it (ags4.byte_order_mark).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 1 ("The data file shall be
+      entirely composed of ASCII characters")
+    remediation: Save the file as ASCII, or as UTF-8 without a byte order mark.
+    check: { kind: reader_note, note: ags4.byte_order_mark }
+
+  - id: ags4.structure.line_ends_crlf
+    title: Every row ends with a carriage return and a line feed
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      Every line of the file ends with a carriage return and a line feed
+      (ASCII 13 and 10), as Rule 2a delimits rows. A line that ends in a line
+      feed alone, as a file saved on Linux or macOS does, or a carriage return
+      alone, breaks a reader that splits rows as the rule has them. The reader
+      reads both and notes how many lines end otherwise
+      (ags4.line_endings_not_crlf).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 2a (each row is on a
+      separate line, delimited by a carriage return, ASCII 13, and a line
+      feed, ASCII 10)
+    remediation: Write the file again with CRLF line ends.
+    check: { kind: reader_note, note: ags4.line_endings_not_crlf }
+
+  - id: ags4.structure.descriptors_known
+    title: Every row starts with GROUP, HEADING, UNIT, TYPE or DATA
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The first field of every row that is not blank is a data descriptor:
+      GROUP, HEADING, UNIT, TYPE or DATA. A row with any other first field
+      (a remark, a total, a row a spreadsheet added) is not data the format
+      defines; the reader passes over it and notes how many
+      (ags4.unknown_descriptors).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rules 3 and 4 (each row starts
+      with a data descriptor that defines its contents: GROUP, HEADING,
+      UNIT, TYPE or DATA)
+    remediation: Remove the rows that are not of a group, or give them the descriptor of the row they are.
+    check: { kind: reader_note, note: ags4.unknown_descriptors }
+
+  - id: ags4.structure.field_counts
+    title: Every UNIT, TYPE and DATA row has a field for each heading
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      Every UNIT, TYPE and DATA row of a group has as many fields after its
+      descriptor as the group's HEADING row has headings. A row with fewer or
+      more puts its values under the wrong headings, or leaves them under
+      none. The reader notes how many rows differ
+      (ags4.field_count_mismatch).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rules 3 and 4 (the rows of a
+      group other than the GROUP row have a number of data items defined by
+      the HEADING row)
+    remediation: Give each row a field for every heading, empty where it has no value.
+    check: { kind: reader_note, note: ags4.field_count_mismatch }
+
+  - id: ags4.structure.fields_quoted
+    title: Every field is in double quotes
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      Every field of every row (the descriptor, the group name, the headings,
+      units, types and values) is enclosed in double quotes. A value without
+      them, as a spreadsheet saving CSV writes a number, cannot hold a comma
+      and is read differently by different readers. The reader reads such a
+      field all the same and notes how many (ags4.unquoted_fields).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 5 (data descriptors, group
+      names, headings, units, types and data variables are enclosed in
+      double quotes)
+    remediation: Write the file again with every field in double quotes.
+    check: { kind: reader_note, note: ags4.unquoted_fields }
+
+  - id: ags4.structure.quotes_doubled
+    title: Every quote inside a value is written twice
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      A double quote inside a value is written as two ("he said ""hello"""),
+      so the value's own quotes are told from the quotes around it. A single
+      quote inside a value ends the value early for a reader that follows
+      the rule. The reader keeps such a quote in the value where no comma
+      follows it, and notes how many (ags4.undoubled_quotes).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 5 (any quotes within a
+      data item must be defined with a second quote, as "he said ""hello""")
+    remediation: Write every quote inside a value twice.
+    check: { kind: reader_note, note: ags4.undoubled_quotes }
+
+  - id: ags4.structure.rows_on_one_line
+    title: No value holds a line end
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      Every row is written on one line: no carriage return or line feed is
+      inside a value or between the values of a row. A remark with a line
+      end pasted into it splits its row in two for a reader that reads a row
+      a line. The reader joins such a row where its quotes say so and notes
+      how many (ags4.line_breaks_in_values).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 6 (no carriage returns or
+      line feeds are allowed in or between data variables within a DATA row)
+    remediation: Replace the line ends inside values with spaces.
+    check: { kind: reader_note, note: ags4.line_breaks_in_values }
+
+  - id: ags4.structure.comma_separated
+    title: The fields of every row are separated by commas
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The fields of each row are separated by commas. A file whose fields
+      are separated by tabs, as a spreadsheet saving tab-delimited text
+      writes them, is not an AGS4 file to a reader that follows the rule.
+      The reader reads it all the same and notes it (ags4.tab_delimited).
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 6 (the fields in each line
+      are separated by a comma)
+    remediation: Write the file again with commas between the fields.
+    check: { kind: reader_note, note: ags4.tab_delimited }

@@ -123,3 +123,73 @@ rules:
       Energistics common v2.0 (RESQML 2.0.1), Abstract.xsd, Citation, Creation (minOccurs 1, maxOccurs 1)
     remediation: Write the object's creation time in its citation.
     check: { kind: null_fraction, columns: [creation], max: 0 }
+
+  # The rules below read what the reader notes of a package as it opens it,
+  # and the statistics of each array of values (array_statistics = 'true').
+  # They are in development until a run over real deliveries shows what they
+  # report.
+  - id: resqml.structure.content_types_present
+    title: The package lists the content types of its parts
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The .epc package holds its [Content_Types].xml part, which says what
+      each of its parts is. Without it the package is not an Open Packaging
+      Conventions package, and software that follows the conventions refuses
+      it or cannot tell a RESQML object from any other XML. The reader opens
+      such a package all the same and notes it
+      (resqml.content_types_missing).
+    reference: >
+      Energistics Packaging Conventions (EPC) v1.0, section 3.3 (the content
+      types part of a package), and RESQML 2.0.1, section 3.2.6, Table
+      3.2.6-1 (the parts of an EPC package)
+    remediation: Write the package again with software that writes its [Content_Types].xml.
+    check: { kind: reader_note, note: resqml.content_types_missing }
+
+  - id: resqml.structure.hdf5_present
+    title: Every HDF5 file the package names is delivered beside it
+    severity: error
+    category: structure
+    dimension: completeness
+    status: development
+    description: >
+      Every HDF5 file the package names in an externalResource relationship
+      (or a RESQML 2.2 array) is where the relationship says, beside the
+      package. The arrays of a model (its geometry and every property value)
+      are in that file, so a package without it is the model's description
+      with none of its numbers. The reader notes how many files are missing
+      (resqml.hdf5_missing).
+    reference: >
+      RESQML 2.0.1, section 3.2.6.1 (the HDF5 file of a package, named by an
+      externalResource relationship of its EpcExternalPartReference)
+    remediation: Deliver every HDF5 file the package names, beside it, under the name its relationship gives.
+    check: { kind: reader_note, note: resqml.hdf5_missing }
+
+  - id: resqml.objects.values_within_declared_range
+    title: Every continuous property's values are within the range it declares
+    severity: warning
+    category: data
+    dimension: consistency
+    status: development
+    description: >
+      Where a continuous property declares the least and the greatest of its
+      values (MinimumValue and MaximumValue), the values of its arrays in the
+      HDF5 file, NaN and the declared null value left out, are within them. A
+      range that disagrees with the values is of another version of the
+      property, or of values changed after it was written, and software
+      that scales a display or checks a cut-off by it reads the property
+      wrongly. A property that declares no range, or whose array is not in
+      the delivery, is not judged.
+    reference: >
+      RESQML 2.0.1, section 8.2 (ContinuousProperty, MinimumValue and
+      MaximumValue: the least and greatest of the property's values)
+    remediation: Write the property's range again from its values, or deliver the values the range was written for.
+    check:
+      kind: row_assert
+      part: {array_statistics: 'true'}
+      that: minimum >= declared_minimum and maximum <= declared_maximum
+      where: >-
+        not empty(declared_minimum) and not empty(declared_maximum)
+        and not empty(minimum) and not empty(maximum)

@@ -1,0 +1,93 @@
+# Pack grdecl, group Extended, subgroup Coordinates and coordinate systems.
+# The pack's title and description are in its first file.
+#
+# Extended rules are our own, inspired by the data-quality rules of industry
+# standards such as PPDM; here they are written anew, in our own words, over
+# the corner-point geometry of a GRDECL grid: the depths ZCORN gives each
+# cell's eight corners on the pillars of COORD, read with cell_geometry =
+# 'true', which computes each cell's volume and thickness from its corners as
+# the cells stream. They inform rather than judge: each fails as a warning,
+# which marks a file "with warnings" and does not fail a run. They run only
+# when chosen (enabled: false below): when a run names their group or their
+# subgroup (--group Extended, or --subgroup 'Coordinates and coordinate
+# systems' beside --group Standard), or when a business's pack turns them on.
+# A pack can also raise one:
+#
+#   overrides:
+#     - { group: Extended, subgroup: 'Coordinates and coordinate systems', enabled: true }
+#     - { rule: grdecl.extended.cells_not_inverted, severity: error }
+#
+# A cell is active by ACTNUM, every cell where the file has none. A file of
+# properties alone, without COORD and ZCORN, has no corners and is not judged.
+pack: grdecl
+formats: [grdecl]
+group: Extended
+subgroup: 'Coordinates and coordinate systems'
+status: active
+enabled: false
+parameters:
+  min_cell_volume:
+    default: 1.0e-6
+    description: >
+      The least bulk volume an active cell may have, in the cube of the
+      grid's unit of length (m3 for a grid in metres). 1.0e-6 is the default
+      of MINPV in OPM Flow (rm3 in metric units), the pore volume below which
+      the simulator makes a cell inactive; a cell's pore volume is never more
+      than its bulk volume, so a cell of no more bulk volume is made inactive
+      whatever its porosity. A cell computed from corners far from the
+      origin carries a little rounding, so a cell of no thickness may come
+      to a volume of 1.0e-10 rather than 0, which this bound passes over.
+rules:
+  - id: grdecl.extended.cells_not_inverted
+    title: No active cell has its base above its top
+    severity: warning
+    category: data
+    dimension: validity
+    description: >
+      On each of the four pillars of every active cell, the depth ZCORN gives
+      the cell's base is at least the depth it gives its top: the cell's
+      least thickness over its pillars is zero or more. A cell whose base is
+      above its top on any pillar is inverted there, as where a horizon was
+      picked below the one under it or two surfaces cross at a fault; its
+      volume and the flow across it are wrong, and a simulator stops on it or
+      deactivates it. A pinched-out cell, of no thickness, is not inverted.
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.220 ZCORN (the depths
+      of the top of a layer are given first, one for each corner of each
+      cell, then the depths of its bottom; 8 x NX x NY x NZ depths) and
+      section 6.3.22 COORD (the pillars the corners lie on); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Rebuild the grid's layers where a base lies above its top, or deactivate the cells with ACTNUM.
+    check:
+      kind: row_assert
+      part: {cell_geometry: 'true'}
+      that: min_thickness >= 0
+      where: coalesce(actnum, 1) != 0 and not empty(min_thickness)
+
+  - id: grdecl.extended.active_cells_have_volume
+    title: Every active cell has a volume
+    severity: warning
+    category: data
+    dimension: validity
+    status: development
+    description: >
+      Every active cell's bulk volume, the volume its eight corners span, is
+      more than min_cell_volume (1.0e-6 unless a run sets it, the default
+      pore volume below which OPM Flow makes a cell inactive). An active cell
+      of no volume holds no pore volume, so the simulator deactivates it or
+      joins the cells above and below it across it, whatever its ACTNUM
+      says. A pinch-out of no thickness is
+      sound geometry that a model handles with PINCH and MINPV, so the rule
+      is in development: a run asks for it (--status all), or a business
+      that marks such cells inactive itself copies it with status: active.
+    reference: >
+      OPM Flow Reference Manual (2025-10), sections 6.3.22 COORD and 6.3.220
+      ZCORN (the corner-point cell), 6.3.123 MINPV (cells whose pore volume
+      is below 1.0e-6 by default made inactive) and 6.3.175 PINCH;
+      inspired by the data-quality rules of industry standards such as PPDM
+    remediation: Mark the cells of no volume inactive in ACTNUM, or rebuild the layers they are in.
+    check:
+      kind: row_assert
+      part: {cell_geometry: 'true'}
+      that: bulk_volume > $param.min_cell_volume
+      where: coalesce(actnum, 1) != 0 and not empty(bulk_volume)

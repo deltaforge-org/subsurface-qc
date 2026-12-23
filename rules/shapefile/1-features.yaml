@@ -47,3 +47,54 @@ rules:
       dBASE record deletion flag
     remediation: Pack the dBASE table, removing the shapes of its deleted records too, or clear the flag.
     check: { kind: value_in, columns: [dbf_deleted], in: ['false'] }
+
+  - id: shapefile.features.record_counts_agree
+    title: The main file, the index and the dBASE table hold as many records
+    severity: error
+    category: structure
+    dimension: integrity
+    status: development
+    description: >
+      The index (.shx) holds an entry for every record of the main file
+      (.shp), and the dBASE table (.dbf) declares one record for every shape,
+      as the header view counts them: the main file's records from its header
+      to the file length it gives, the index's eight-byte entries, and the
+      record count of the dBASE header. A shapefile whose three files differ
+      pairs shapes with the wrong attributes, or leaves some with none, from
+      the first record that is missing on. A shapefile delivered without its
+      .shx or .dbf is not judged for the file it lacks.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), Organization of the
+      Index File (the I'th record of the index stores the offset and content
+      length of the I'th record of the main file) and Organization of the
+      dBASE File (the table must contain one record per shape feature, in
+      the order of the shapes)
+    remediation: Deliver the .shp, .shx and .dbf written together by one program, or rebuild the index from the main file.
+    check:
+      kind: assert
+      that: >-
+        (empty($header.`record counts`.shx)
+        or number($header.`record counts`.shx) = number($header.`record counts`.shp))
+        and (empty($header.`record counts`.dbf)
+        or number($header.`record counts`.dbf) = number($header.`record counts`.shp))
+
+  - id: shapefile.features.record_numbers_from_one
+    title: The records are numbered from 1, one after another
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The record number each record header of the main file writes is 1 for
+      the first record and one more for each record after it. A file whose
+      numbers start elsewhere, skip or repeat was joined or cut by software
+      that did not renumber it, and a reader that finds a record by its
+      number finds another one.
+    reference: >
+      ESRI Shapefile Technical Description (July 1998), Organization of the
+      Main File, record headers (record numbers begin at 1)
+    remediation: Write the shapefile again, so its records are numbered in order.
+    check:
+      kind: row_assert
+      part: {shapes: 'true'}
+      that: record_number = record_index + 1
