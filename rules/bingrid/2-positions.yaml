@@ -117,3 +117,50 @@ rules:
     check:
       kind: unique
       columns: [record_type, bin_i, bin_j, perimeter_number, point_group, point_number]
+
+  # The rules below read what the reader notes of the perimeters by the end
+  # of a file. They are in development until a run over real deliveries
+  # shows what they report.
+  - id: bingrid.positions.perimeters_closed
+    title: Every perimeter ends at the point it starts at
+    severity: warning
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      Every coverage perimeter lists its points in order around it and
+      repeats its first point as its last, so an n-sided perimeter has n+1
+      points. A perimeter whose last point is not its first leaves its
+      closing side to whatever a reader assumes, and the area it bounds, and
+      whether a bin is inside it, differ from one reader to the next. The
+      reader reads it as written and notes it (bingrid.perimeter_not_closed),
+      a point group of an M6 perimeter (P6/11) or the nodes of an H29##,
+      H32##, H35## or H38## perimeter (P6/98) at a time.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), section 11, M6 survey
+      perimeter records (the (n+1)th node repeats the first); UKOOA P6/98
+      (revision 3.0, May 2000), section 5, H29## (the coordinates of the
+      first node repeated at the end of the list as the (n+1)th node, with
+      H32##, H35## and H38## alike)
+    remediation: Repeat each perimeter's first point as its last.
+    check: { kind: reader_note, note: bingrid.perimeter_not_closed }
+
+  - id: bingrid.positions.closing_point_without_method
+    title: The closing point of every P6/11 perimeter gives no segment method
+    severity: info
+    category: data
+    dimension: conformity
+    status: development
+    description: >
+      The point that closes a P6/11 perimeter, repeating its first, gives no
+      segment computation method in M6 field 6: the method is of the segment
+      to the next point, and the closing point has none. A method there
+      suggests the perimeter goes on past its closing point, or that a point
+      was lost after it. The reader notes it (bingrid.closing_segment_method).
+      P6/98 has no segment method and is not judged.
+    reference: >
+      IOGP P6/11 (report 483-6, November 2012), section 11, M6 record field 6
+      (segment computation method to the next point; none for the (n+1)th
+      node)
+    remediation: Leave field 6 of each perimeter's closing point blank.
+    check: { kind: reader_note, note: bingrid.closing_segment_method }

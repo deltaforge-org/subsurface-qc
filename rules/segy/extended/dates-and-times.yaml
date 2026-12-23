@@ -50,3 +50,95 @@ rules:
         or (coalesce(number($header.`binary header`.revision_major), 0) >= 2
         and coalesce(number($header.`binary header`.time_basis), 0) != 0)
       where: year > 0 and (hour > 0 or minute > 0 or second > 0)
+
+  # The rules below inform (info) and show a rule kept to the revisions of
+  # the standard that asked for what it checks (`versions`): a file of
+  # another revision is not_applicable, saying which revision it declares.
+  - id: segy.extended.trace_year_four_digits_from_rev1
+    title: A trace of a rev 1 or later file writes the year it was recorded with four digits
+    severity: info
+    category: data
+    dimension: conformity
+    description: >
+      The 1975 standard is unclear whether the year of trace header bytes
+      157-158 is written with two digits or four, and both were used; rev 1
+      (2002) asks for the full four-digit year, as rev 2 does. The rule is kept
+      to rev 1, 2.0 and 2.1 files (versions), so a rev 0 file's year of two
+      digits is not held to it. Traces that give no year are not judged.
+    reference: >
+      SEG-Y rev 1 (May 2002) and rev 2.0 (January 2017), trace header bytes
+      157-158 (year data recorded, the full four-digit year); SEG-Y rev 0
+      (1975) for the two-digit years of before; inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the year each trace was recorded with its four digits.
+    versions: ['1.0', '2.0', '2.1']
+    check:
+      kind: row_assert
+      that: year >= 1000
+      where: year > 0
+
+  - id: segy.extended.time_basis_of_rev0
+    title: A trace of a rev 0 file gives a time basis code of rev 0
+    severity: info
+    category: data
+    dimension: validity
+    description: >
+      Rev 0 (1975) knows three time basis codes in trace header bytes
+      167-168: 1 local, 2 GMT and 3 other. UTC (4) came with rev 1 and GPS (5)
+      with rev 2, so a rev 0 file that gives either was written to a later
+      revision than it declares. The rule is kept to rev 0 files (versions);
+      a trace whose code is 0 says nothing and is not judged.
+    reference: >
+      SEG-Y rev 0 (1975), trace header bytes 167-168 (time basis code: 1
+      local, 2 GMT, 3 other); inspired by the data-quality rules of industry
+      standards such as PPDM
+    remediation: Write the time basis as rev 0 codes it, or declare the revision the file is written to.
+    versions: ['0']
+    check:
+      kind: row_assert
+      that: time_basis >= 1 and time_basis <= 3
+      where: time_basis != 0
+
+  - id: segy.extended.time_basis_of_rev1
+    title: A trace of a rev 1 file gives a time basis code of rev 1
+    severity: info
+    category: data
+    dimension: validity
+    description: >
+      Rev 1 (2002) adds UTC (4) to rev 0's codes (1 local, 2 GMT, 3 other) in
+      trace header bytes 167-168; GPS (5) came with rev 2. The rule is kept to
+      rev 1 files (versions); a trace whose code is 0 says nothing and is not
+      judged.
+    reference: >
+      SEG-Y rev 1 (May 2002), trace header bytes 167-168 (time basis code: 1
+      local, 2 GMT, 3 other, 4 UTC); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the time basis as rev 1 codes it, or declare the revision the file is written to.
+    versions: ['1.0']
+    check:
+      kind: row_assert
+      that: time_basis >= 1 and time_basis <= 4
+      where: time_basis != 0
+
+  - id: segy.extended.time_basis_of_rev2
+    title: A trace of a rev 2 file gives a time basis code of rev 2
+    severity: info
+    category: data
+    dimension: validity
+    description: >
+      Rev 2 (2017) adds GPS (5) to the codes of rev 1 (1 local, 2 GMT, 3
+      other, 4 UTC) in trace header bytes 167-168, and lets a trace's 0 leave
+      its clock to the binary header's code (bytes 3511-3512). The rule is kept
+      to rev 2.0 and 2.1 files (versions); a trace whose code is 0 is not
+      judged.
+    reference: >
+      SEG-Y rev 2.0 (January 2017) and rev 2.1 (October 2023), trace header
+      bytes 167-168 (time basis code, 5 GPS) and binary file header bytes
+      3511-3512; inspired by the data-quality rules of industry standards
+      such as PPDM
+    remediation: Write the time basis as rev 2 codes it.
+    versions: ['2.0', '2.1']
+    check:
+      kind: row_assert
+      that: time_basis >= 1 and time_basis <= 5
+      where: time_basis != 0

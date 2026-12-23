@@ -193,3 +193,39 @@ rules:
       columns: [easting, northing]
       max: 0
       where: {column: record_type, in: [M1]}
+
+  - id: ukooa.extended.error_ellipse_where_quality_defined
+    title: Every position whose record type defines its quality gives its error ellipse
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    versions: [p111]
+    description: >
+      Every S1, P1 and R1 position of a P1/11 file whose record type has a
+      quality definition (H1,1,0,1 for S1 and P1, H1,2,0,1 for R1) at a
+      confidence level above zero gives the semi-major axis of its error
+      ellipse (field 22; on a land record, the radial error estimate in its
+      place). The definition says each position of the type carries its
+      quality, at that confidence; a position without it is one the
+      processor cannot weigh, nor tell from a position of the quality the
+      header promises. A record type defined at a confidence of zero (no
+      quality data recorded, as a file converted from an older format says)
+      is not judged, nor is a file without the definitions. The rule reads
+      the quality view (quality = 'true'). It is in development: the user
+      guide describes the ellipse as what each position record allows, and
+      the format description, which says whether the fields are required, is
+      not in the reference library.
+    reference: >
+      IOGP P1/11 user guide (report 483-1u, November 2012), section 6.1.2
+      (H1,1,0,1 and H1,2,0,1 define each quality measure recorded with the
+      positions; each position record allows a 2-dimensional error ellipse
+      or 3-dimensional ellipsoid); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write each position's error ellipse, or define its record type's quality at a confidence level of zero.
+    check:
+      kind: row_assert
+      part: {quality: 'true'}
+      that: not empty(error_semi_major)
+      where: confidence_level > 0
+      empty_values: judge

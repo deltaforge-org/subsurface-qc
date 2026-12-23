@@ -113,3 +113,99 @@ rules:
       1; 0 indicates the cell is inactive)
     remediation: Write each cell's ACTNUM as 0 or 1.
     check: { kind: value_in, columns: [actnum], in: [0, 1] }
+
+  # The rules below read the notes the reader gives of every read of a file:
+  # arrays that do not fit the grid, and included files that are not there.
+  # They are in development until a run over real deliveries shows what they
+  # report.
+  - id: grdecl.cells.coord_fits_grid
+    title: COORD holds a top and a base point for every pillar
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The file's COORD holds 6 x (NX+1) x (NY+1) values, the x, y and z of a
+      top and a base point for each pillar of the grid SPECGRID gives. A
+      COORD of any other length was cut short or is of another grid, and the
+      cells have no corners. The reader notes it (grdecl.coord_count). A file
+      without COORD or ZCORN is not judged.
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.22 COORD (a total of 6
+      x (NX+1) x (NY+1) values must be specified), Table 6.15
+    remediation: Deliver the grid again with its whole COORD array, written for the dimensions SPECGRID gives.
+    check: { kind: reader_note, note: grdecl.coord_count }
+
+  - id: grdecl.cells.zcorn_fits_grid
+    title: ZCORN holds eight depths for every cell
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The file's ZCORN holds 8 x NX x NY x NZ depths, one for each corner of
+      each cell of the grid SPECGRID gives. A ZCORN of any other length was
+      cut short or is of another grid, and the cells have no corners. The
+      reader notes it (grdecl.zcorn_count). A file without COORD or ZCORN is
+      not judged.
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.220 ZCORN (8 x NX x
+      NY x NZ entries), Table 6.133
+    remediation: Deliver the grid again with its whole ZCORN array, written for the dimensions SPECGRID gives.
+    check: { kind: reader_note, note: grdecl.zcorn_count }
+
+  - id: grdecl.cells.no_values_past_the_grid
+    title: No property array holds more values than the grid has cells
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      No array of cell values (PORO, PERMX, NTG, ACTNUM and the rest) holds
+      more values than the grid has cells. The values past the last cell
+      belong to no cell, and an array that long is most often of a larger
+      grid, so every value in it may be on the wrong cell. The reader notes
+      how many arrays (grdecl.extra_values).
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.180 PORO, note 1 (the
+      number of entries should correspond to NX x NY x NZ, or to the cells of
+      the BOX), as for every array of cell values of the GRID section
+    remediation: Deliver the property arrays written for the grid's own dimensions.
+    check: { kind: reader_note, note: grdecl.extra_values }
+
+  - id: grdecl.cells.a_value_for_every_cell
+    title: Every property array holds a value for every cell
+    severity: error
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      No array of cell values ends, at its slash, before the grid's last
+      cell. The cells past its last value have no value of that property,
+      and an array that short is most often of a smaller grid or was cut off
+      in the transfer. The reader reads the cells past it as null and notes
+      how many arrays (grdecl.missing_values).
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.180 PORO, note 1 (the
+      number of entries should correspond to NX x NY x NZ, or to the cells of
+      the BOX), as for every array of cell values of the GRID section
+    remediation: Deliver the property arrays whole, a value for every cell.
+    check: { kind: reader_note, note: grdecl.missing_values }
+
+  - id: grdecl.cells.included_files_present
+    title: Every file the grid includes is delivered beside it
+    severity: error
+    category: structure
+    dimension: completeness
+    status: development
+    description: >
+      Every file an INCLUDE keyword names is where its path says, beside the
+      file or below it. A grid whose included file is missing lacks what
+      that file holds (often its COORD and ZCORN, or a property), and a
+      simulator stops on it. The reader notes how many are missing
+      (grdecl.include_missing).
+    reference: >
+      OPM Flow Reference Manual (2025-10), section 6.3.100 INCLUDE (input is
+      read on from the named file at the keyword's position)
+    remediation: Deliver every file the grid includes, in the folders its INCLUDE paths name.
+    check: { kind: reader_note, note: grdecl.include_missing }

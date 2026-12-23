@@ -1,0 +1,15 @@
+# How a SEG-D file is dated, for the rules and overrides a business keeps to
+# a period of files (`period`). The pack's title and description are in
+# 1-general-header.yaml.
+pack: segd
+formats: [segd]
+file_dates:
+  acquired:
+    description: >
+      The day the record was shot: General Header Block #1's year (byte 11,
+      its last two digits) and day of the year (bytes 12-13), the latest year
+      with those digits that is not after the check. A record whose day is 0
+      does not say when it was shot, and is not dated by its year alone.
+    sources: $header.`general header`.year & '-' & $header.`general header`.day_of_year
+    formats: ['%y-%j']
+    earliest: 1970

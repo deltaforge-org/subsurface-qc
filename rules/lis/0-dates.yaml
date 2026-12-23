@@ -1,0 +1,21 @@
+# How a LIS file is dated, for the rules and overrides a business keeps to a
+# period of files (`period`). The pack's title and description are in
+# 1-frames.yaml. The file header's DATE OF GENERATION is the date of the
+# software that wrote the data, never the data's, and is not read.
+pack: lis
+formats: [lis]
+file_dates:
+  acquired:
+    description: >
+      The tape header's DATE, "the date when the data was originally
+      acquired" (LIS-79 section 3.3), written Year/Month/Day as 84/12/25.
+    sources: $header.`Tape Header`.DATE
+    formats: ['%Y/%m/%d', '%y/%m/%d', '%d/%m/%y', '%d/%m/%Y']
+    earliest: 1927
+  written:
+    description: >
+      The reel header's DATE, "the date when the physical reel was created"
+      (LIS-79 section 3.2), written Year/Month/Day as 84/12/25.
+    sources: $header.`Reel Header`.DATE
+    formats: ['%Y/%m/%d', '%y/%m/%d', '%d/%m/%y', '%d/%m/%Y']
+    earliest: 1979

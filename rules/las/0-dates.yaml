@@ -1,0 +1,21 @@
+# How a LAS file is dated, for the rules and overrides a business keeps to a
+# period of files (`period`). The pack's title and description are in
+# 1-version.yaml.
+pack: las
+formats: [las]
+file_dates:
+  acquired:
+    description: >
+      The day the log was run: the ~Well section's DATE, "date logged" in
+      LAS 1.2 and 2.0 and the service date in LAS 3.0, read in the forms
+      las.well.date accepts (13-DEC-86, 1986-12-13, 13/12/1986 and the rest,
+      a day before the month where both could be either), and a month or a
+      year alone, which dates the file by the whole month or year. A two-digit
+      year is the latest year with those digits that is not after the check.
+      The first electrical log was run in 1927, so an earlier day is no date.
+      A log digitised from paper may carry the day it was digitised: a
+      business that knows its logs' run dates reads them from its own master
+      data first.
+    sources: $header.well.DATE
+    formats: ['%Y-%m-%d', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y/%m/%d', '%Y.%m.%d', '%Y%m%d', '%d-%b-%y', '%d-%b-%Y', '%d-%B-%Y', '%d-%b-%Y %H:%M:%S', '%d-%b-%Y %H:%M', '%d/%b/%Y', '%d %b %Y', '%d %B %Y', '%b %d, %Y', '%B %d, %Y', '%b %d %Y', '%B %d %Y', '%d/%m/%y', '%d/%m/%Y', '%m/%d/%Y', '%d/%m/%Y %H:%M:%S', '%m/%d/%Y %H:%M:%S', '%d/%m/%Y %H:%M', '%m/%d/%Y %H:%M', '%d.%m.%y', '%d.%m.%Y', '%d-%m-%Y', '%m-%d-%Y', '%b-%Y', '%b %Y', '%Y']
+    earliest: 1927

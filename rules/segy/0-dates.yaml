@@ -1,0 +1,19 @@
+# How a SEG-Y file is dated, for the rules and overrides a business keeps to
+# a period of files (`period`). The pack's title and description are in
+# 1-binary-header.yaml.
+pack: segy
+formats: [segy]
+file_dates:
+  acquired:
+    description: >
+      When the first trace was recorded: its trace header's year (bytes
+      157-158) and day of the year (bytes 159-160), where the file's layout
+      places them. Rev 1 and later write the year with four digits; a rev 0
+      file's two digits are read as the latest year with them that is not
+      after the check. A trace that gives no year or no day does not date
+      the file, and a processed volume may carry the day it was processed,
+      or none: a business that knows its surveys' dates reads them from its
+      own master data first.
+    sources: "$header.`first trace header`.year & '-' & $header.`first trace header`.day_of_year"
+    formats: ['%Y-%j', '%y-%j']
+    earliest: 1950

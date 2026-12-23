@@ -168,3 +168,71 @@ rules:
       part: {group: CDIA}
       that: number(CDIA_DPTH) > 0
       where: "matches(text(CDIA_DPTH), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')"
+
+  - id: ags4.extended.hole_section_hole_listed
+    title: Every drilled section is of a hole the LOCA group lists
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      Every LOCA_ID of the HDPH group, the hole a section was drilled in by
+      one method, is a LOCA_ID of the LOCA group. Rule 10c of the AGS4 rules
+      links a row to its parent by its key fields and has every entry of a
+      group's key fields given in its parent group, which the file must
+      include; the parent group of HDPH is LOCA (section 3.6), linked by
+      LOCA_ID. A row of a hole LOCA does not list is data of no location:
+      nothing gives its position, its ground level or its final depth. So is
+      every row of a file without a LOCA group. A row that gives no LOCA_ID is
+      not judged here.
+    reference: >
+      AGS4 4.1.1 (March 2022), section 4.1.1, Rule 10c (every entry made in
+      the KEY fields in any group must have an equivalent entry in its parent
+      group, which must be included in the data file), and section 3.6 (the
+      parent group of HDPH is LOCA); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Add the hole to the LOCA group, or correct the LOCA_ID of its sections.
+    check:
+      kind: reference_resolves
+      part: {group: HDPH}
+      columns: [LOCA_ID]
+      target: {part: {group: LOCA}, column: LOCA_ID}
+
+  - id: ags4.extended.hole_section_within_hole
+    title: No drilled section ends below the final depth of its hole
+    severity: warning
+    category: data
+    dimension: consistency
+    description: >
+      On every row of the HDPH group, the depth to the base of a section
+      drilled by one method, HDPH_BASE, is at most the final depth of its
+      hole, LOCA_FDEP: the sections are of the hole, and the deepest ends
+      where it does. The final depth is the LOCA row's of the same LOCA_ID,
+      read beside each row by its key. The two are taken to metres where both
+      units are lengths QC knows, and compared as written where the two
+      declare one unit. A row of a hole LOCA does not list, or lists without a
+      final depth (as LOCA does for a location that is not a hole), a value
+      that is not written as a number, and two units that differ and are not
+      both lengths QC knows, are not judged.
+    reference: >
+      AGS4 4.1.1 (March 2022), group LOCA, heading LOCA_FDEP (final depth,
+      2DP, m), group HDPH, heading HDPH_BASE (depth to base of section, KEY,
+      2DP, m), Rule 8 (values in the units the group's UNIT row declares) and
+      Rule 10c (a row linked to its LOCA row by LOCA_ID); inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check the section depths and the hole's final depth, and the units the two groups declare.
+    check:
+      kind: row_assert
+      part: {group: HDPH}
+      pair:
+        part: {group: LOCA}
+        keys: LOCA_ID
+        columns: {HOLE_FDEP: LOCA_FDEP}
+      that: >-
+        iif(unitDimension(unitOf(HDPH_BASE)) = 'length' and unitDimension(unitOf(HOLE_FDEP)) = 'length',
+        convert(number(HDPH_BASE), unitOf(HDPH_BASE), 'm') - convert(number(HOLE_FDEP), unitOf(HOLE_FDEP), 'm'),
+        number(HDPH_BASE) - number(HOLE_FDEP)) <= 0
+      where: >-
+        matches(text(HDPH_BASE), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and matches(text(HOLE_FDEP), '^ *[-+]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)? *$')
+        and (upper(trim(unitOf(HDPH_BASE))) = upper(trim(unitOf(HOLE_FDEP)))
+        or (unitDimension(unitOf(HDPH_BASE)) = 'length' and unitDimension(unitOf(HOLE_FDEP)) = 'length'))

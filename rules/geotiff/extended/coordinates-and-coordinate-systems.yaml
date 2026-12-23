@@ -52,3 +52,114 @@ rules:
       columns: [epsg]
       max: 0
       where: {column: directory_index, in: [0]}
+
+  # The rules below read the header view (header = 'true'): the
+  # GeoKeyDirectoryTag's own header, and the GeoKeys by name, each with the
+  # name GeoTIFF gives its code where it gives one (ModelTypeProjected,
+  # user-defined). A TIFF without a GeoKeyDirectoryTag is not judged here;
+  # the GeoTIFF rule geotiff.georeferencing.key_directory reports it.
+  - id: geotiff.extended.key_directory_version
+    title: The GeoKey directory is of the version GeoTIFF defines
+    severity: warning
+    category: header
+    dimension: conformity
+    description: >
+      The header of the first image's GeoKeyDirectoryTag gives KeyDirectoryVersion
+      1, KeyRevision 1, and MinorRevision 0 (GeoTIFF 1.0) or 1 (GeoTIFF 1.1).
+      A directory of another version is laid out by rules no published
+      GeoTIFF gives, so a reader that follows the standard cannot be sure it
+      reads its keys as they were meant.
+    reference: >
+      OGC GeoTIFF 1.1 (19-008r4), Requirements 2.5 (KeyDirectoryVersion
+      shall be 1), 2.7 (KeyRevision shall be 1) and 2.9 (MinorRevision shall
+      be 0 for GeoTIFF 1.0 or 1 for GeoTIFF 1.1); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write the GeoTIFF again with software that writes GeoTIFF 1.0 or 1.1 keys.
+    when: not empty($header.GeoKeyDirectoryTag.KeyDirectoryVersion)
+    check:
+      kind: assert
+      that: >-
+        number($header.GeoKeyDirectoryTag.KeyDirectoryVersion) = 1
+        and number($header.GeoKeyDirectoryTag.KeyRevision) = 1
+        and number($header.GeoKeyDirectoryTag.MinorRevision) in [0, 1]
+
+  - id: geotiff.extended.model_type_declared
+    title: The GeoKeys say what kind of coordinate system the raster is in
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The first image's GeoKeys hold GTModelTypeGeoKey (1024), which says
+      whether the raster's model coordinate system is projected, geographic
+      or geocentric, or one the file defines itself. Without it a reader
+      cannot tell eastings from longitudes, nor which of the other keys
+      names the system.
+    reference: >
+      OGC GeoTIFF 1.1 (19-008r4), Requirement 8.1 (a GeoTIFF file shall
+      include a GTModelTypeGeoKey); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the raster's model type in GTModelTypeGeoKey.
+    when: not empty($header.GeoKeyDirectoryTag.KeyDirectoryVersion)
+    check:
+      kind: assert
+      that: not empty($header.GeoKeys.GTModelTypeGeoKey)
+
+  - id: geotiff.extended.model_crs_given
+    title: The GeoKeys give the coordinate system their model type calls for
+    severity: warning
+    category: header
+    dimension: completeness
+    description: >
+      The key that names the raster's coordinate system is the one its model
+      type calls for: a projected model gives ProjectedCRSGeoKey (3072,
+      ProjectedCSTypeGeoKey in GeoTIFF 1.0), a geographic or geocentric one
+      GeodeticCRSGeoKey (2048, GeographicTypeGeoKey in GeoTIFF 1.0), and a
+      model the file defines itself (user-defined, 32767) a GTCitationGeoKey
+      that says what it is. The key may itself say user-defined;
+      crs_named_by_code asks for a registered code. A raster whose model
+      type is undefined, or that gives none (model_type_declared), is not
+      judged here.
+    reference: >
+      OGC GeoTIFF 1.1 (19-008r4), Requirements 8.7 (a projected model type
+      shall have a ProjectedCRSGeoKey), 8.8 and 8.9 (a geographic or
+      geocentric one a GeodeticCRSGeoKey) and 8.10 (a user-defined one a
+      populated GTCitationGeoKey); inspired by the data-quality rules of
+      industry standards such as PPDM
+    remediation: Write the key of the raster's coordinate system, or its citation where the file defines the system itself.
+    when: >-
+      $header.GeoKeys.GTModelTypeGeoKey in
+      ['ModelTypeProjected', 'ModelTypeGeographic', 'ModelTypeGeocentric', 'user-defined']
+    check:
+      kind: assert
+      that: >-
+        ($header.GeoKeys.GTModelTypeGeoKey = 'ModelTypeProjected'
+        and not empty($header.GeoKeys.ProjectedCRSGeoKey))
+        or ($header.GeoKeys.GTModelTypeGeoKey in ['ModelTypeGeographic', 'ModelTypeGeocentric']
+        and not empty($header.GeoKeys.GeodeticCRSGeoKey))
+        or ($header.GeoKeys.GTModelTypeGeoKey = 'user-defined'
+        and not empty(trim($header.GeoKeys.GTCitationGeoKey)))
+
+  - id: geotiff.extended.raster_type_declared
+    title: The GeoKeys say whether a pixel is an area or a point
+    severity: warning
+    category: header
+    dimension: completeness
+    status: development
+    description: >
+      The first image's GeoKeys hold GTRasterTypeGeoKey (1025): whether the
+      value of a pixel is of the area the pixel covers (PixelIsArea) or of
+      the point at its corner (PixelIsPoint). The two place every pixel half
+      a pixel apart, which for a depth map at 25 m spacing is 12.5 m in each
+      direction. GeoTIFF 1.1 defines the key and its values but does not
+      require it, so the rule is in development: a run asks for it (--status
+      all), or a business that takes only rasters that say it copies it with
+      status: active.
+    reference: >
+      OGC GeoTIFF 1.1 (19-008r4), Requirements class 7 (GTRasterTypeGeoKey,
+      ID 1025: 1 PixelIsArea, 2 PixelIsPoint); inspired by the data-quality
+      rules of industry standards such as PPDM
+    remediation: Write whether the raster's pixels are areas or points in GTRasterTypeGeoKey.
+    when: not empty($header.GeoKeyDirectoryTag.KeyDirectoryVersion)
+    check:
+      kind: assert
+      that: not empty($header.GeoKeys.GTRasterTypeGeoKey)
