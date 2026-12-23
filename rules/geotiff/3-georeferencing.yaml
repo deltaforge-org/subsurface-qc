@@ -26,6 +26,28 @@ rules:
       part: { tags: 'true' }
       where: { column: tag, in: [34735] }
 
+  - id: geotiff.georeferencing.geokeys_whole
+    title: Every GeoKey the key directory declares is there whole
+    severity: error
+    category: header
+    dimension: integrity
+    status: development
+    description: >
+      The GeoKeyDirectoryTag holds the NumberOfKeys key entries its header
+      declares, each of four short integers, and every key whose value is
+      in the GeoDoubleParamsTag or the GeoAsciiParamsTag has all its values
+      there: from the index its entry gives, as many as its count says. A
+      key cut short gives a coordinate reference system that is not all
+      there. The reader reads what is there and notes the keys that are not
+      whole (geotiff.geokeys_cut_short).
+    reference: >
+      OGC GeoTIFF 1.1 (OGC 19-008r4) Requirements 2.11 (NumberOfKeys key
+      entry sets), 2.12 (four unsigned short integers a key entry), 2.15
+      (the number of values of the key) and 2.16 (the key's value, or its
+      index into the tag its TIFF Tag Location names)
+    remediation: Write the GeoTIFF again with every GeoKey and its values.
+    check: { kind: reader_note, note: geotiff.geokeys_cut_short }
+
   - id: geotiff.georeferencing.raster_to_model
     title: The file ties the raster to the model space
     severity: error

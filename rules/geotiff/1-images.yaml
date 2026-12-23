@@ -8,7 +8,8 @@ group: Standard
 version: '1'
 title: GeoTIFF rasters
 description: >
-  Strips or tiles that are all present, a pixel scale that is not zero,
+  Strips or tiles that are all listed and present, image directories and
+  tag values inside the file and in order, a pixel scale that is not zero,
   coordinate reference codes outside the reserved range, and, where a
   delivery asks for the profile, tiled images.
 formats: [geotiff]
@@ -28,6 +29,119 @@ rules:
       section 15, Tiled Images (TileOffsets and TileByteCounts)
     remediation: Deliver the file again whole.
     check: { kind: data_readable }
+
+  - id: geotiff.images.blocks_listed
+    title: Every image lists an offset and a byte count for each of its strips or tiles
+    severity: critical
+    category: structure
+    dimension: completeness
+    status: development
+    description: >
+      Every image file directory lists as many StripOffsets and
+      StripByteCounts, or TileOffsets and TileByteCounts, as the image has
+      strips or tiles: one of each for every strip of RowsPerStrip rows, or
+      every tile of TileWidth by TileLength pixels. An image that lists fewer
+      has pixels no reader can find; one that lists none is a header
+      without its raster. The reader counts the strips or tiles the image
+      needs and notes an image that lists fewer
+      (geotiff.block_offsets_missing).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 8, Baseline Field Reference
+      (StripOffsets and StripByteCounts: N = StripsPerImage for
+      PlanarConfiguration 1), and section 15, Tiled Images (TileOffsets and
+      TileByteCounts: N = TilesPerImage for PlanarConfiguration 1)
+    remediation: Write the image again with every strip or tile, and its offset and byte count.
+    check: { kind: reader_note, note: geotiff.block_offsets_missing }
+
+  - id: geotiff.images.directories_in_file
+    title: The chain of image directories ends inside the file
+    severity: critical
+    category: structure
+    dimension: integrity
+    status: development
+    description: >
+      Every offset of an image file directory, the first in the header and
+      each next one at the end of a directory, points inside the file, and
+      the chain ends with an offset of 0. A directory past the end is an
+      image the file has lost: the reader stops there and notes it
+      (geotiff.directory_past_end).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 2, TIFF Structure (Image File
+      Header: the offset of the first IFD; Image File Directory: the offset
+      of the next IFD, 0 if none)
+    remediation: Deliver the file again whole.
+    check: { kind: reader_note, note: geotiff.directory_past_end }
+
+  - id: geotiff.images.directories_no_loop
+    title: The chain of image directories does not lead back to a directory already read
+    severity: critical
+    category: structure
+    dimension: integrity
+    status: development
+    description: >
+      No image file directory's next offset points back to a directory of
+      the chain, which would make the chain endless. The reader stops at the
+      first directory it has read before and notes it
+      (geotiff.directory_loop).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 2, TIFF Structure (Image File
+      Directory: the offset of the next IFD, 0 if none)
+    remediation: Write the file again with a chain of directories that ends.
+    check: { kind: reader_note, note: geotiff.directory_loop }
+
+  - id: geotiff.images.values_in_file
+    title: Every tag's values lie inside the file
+    severity: error
+    category: structure
+    dimension: integrity
+    status: development
+    description: >
+      The values of every tag, inside its entry or at the offset it gives,
+      lie inside the file. A tag whose values run past the end has lost
+      some of them: the reader reads what is there and notes it
+      (geotiff.values_past_end).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 2, TIFF Structure (IFD Entry:
+      the Value Offset, the file offset of the field's values)
+    remediation: Deliver the file again whole.
+    check: { kind: reader_note, note: geotiff.values_past_end }
+
+  - id: geotiff.images.tags_in_order
+    title: The entries of every image directory are in ascending order of tag
+    severity: warning
+    category: structure
+    dimension: conformity
+    status: development
+    description: >
+      The entries of every image file directory are sorted in ascending
+      order of tag number, each after the one before it, so a tag written
+      again is out of that order too. A reader that looks a tag up by that
+      order misses one out of place. The reader reads every entry and notes
+      a directory out of order (geotiff.tags_out_of_order).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 2, TIFF Structure (Image File
+      Directory: "The entries in an IFD must be sorted in ascending order by
+      Tag")
+    remediation: Write the file again with a TIFF writer that sorts the entries of each directory.
+    check: { kind: reader_note, note: geotiff.tags_out_of_order }
+
+  - id: geotiff.images.tags_once
+    title: No tag is written twice in one image directory
+    severity: warning
+    category: structure
+    dimension: uniqueness
+    status: development
+    description: >
+      No image file directory has two entries for one tag: entries sorted in
+      ascending order of tag, as TIFF 6.0 requires, give each tag once, and
+      of a tag written twice, which value holds is not said. The reader
+      reads both and notes the directory (geotiff.duplicate_tags).
+    reference: >
+      TIFF Revision 6.0 (June 1992), section 2, TIFF Structure (Image File
+      Directory: "The entries in an IFD must be sorted in ascending order by
+      Tag")
+    remediation: Write the file again with each tag once in each directory.
+    check: { kind: reader_note, note: geotiff.duplicate_tags }
 
   - id: geotiff.images.pixel_scale
     title: No pixel scale is zero
