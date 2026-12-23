@@ -1,0 +1,29 @@
+# How a UKOOA P1/90 or IOGP P1/11 file is dated, for the rules and overrides
+# a business keeps to a period of files (`period`). The pack's title and
+# description are in 1-positions.yaml.
+pack: ukooa
+formats: [ukooa]
+file_dates:
+  acquired:
+    description: >
+      When the survey was shot: the H0200 record of a P1/90 file, "Date of
+      survey", which the standard leaves free text in columns 33-80, read as
+      a day or a month where it is one (15.06.90, JUNE 1990), else as the
+      first year it names. A P1/11 file says when it was shot only in its
+      position records, which a file's date is not read from.
+    sources:
+      - "$header.H0200.*"
+      - "capture($header.H0200.*, '(?P<year>(19|20)[0-9]{2})', 'year')"
+    formats: ['%d.%m.%y', '%d.%m.%Y', '%d/%m/%y', '%d/%m/%Y', '%d-%b-%y', '%d-%b-%Y', '%d %B %Y', '%d %b %Y', '%B %Y', '%b %Y', '%b-%Y', '%Y']
+    earliest: 1950
+  written:
+    description: >
+      When the file was written: the File Identification Record (OGP) of a
+      P1/11 file, its sixth field, the date the file was written
+      (YYYY:MM:DD); or the H0201 record of a P1/90 file, the date of issue
+      of the post-plot tape (d.m.y.).
+    sources:
+      - "capture($header.OGP.*, '^(?:[^,]*,){4}(?P<day>[0-9]{4}:[0-9]{2}:[0-9]{2})', 'day')"
+      - "$header.H0201.*"
+    formats: ['%Y:%m:%d', '%d.%m.%y', '%d.%m.%Y', '%d/%m/%y', '%d/%m/%Y']
+    earliest: 1984

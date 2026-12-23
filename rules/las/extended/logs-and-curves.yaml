@@ -684,3 +684,31 @@ rules:
         - ($param.flat_tail_rows + 0.5) * abs(number($header.well.STEP)) <= `$first`
         and (not isUnit(unitOf(`$first`)) or not isUnit($unit.well.STRT)
          or unitSymbol(unitOf(`$first`)) = unitSymbol($unit.well.STRT))
+
+  - id: las.extended.every_depth_has_a_reading
+    title: Every depth of the log has a reading of at least one curve
+    severity: warning
+    category: data
+    dimension: completeness
+    status: development
+    description: >
+      Every data line of the log gives a reading of at least one of its
+      curves of numbers beside the index. A line on which every curve is the
+      declared NULL carries a depth and nothing measured at it: over the top
+      or the base of a log it is a depth no tool reached, and inside the log
+      a gap where every curve dropped out together, as where two runs were
+      joined. Curves of text are not counted, and a log with no curve of
+      numbers but its index is not judged. Kept in development: LAS writes a
+      missing reading as the NULL, and the depths a tool did not log are
+      rightly written that way (no_flat_tail_at_top and no_flat_tail_at_base
+      ask for it), so such a line is a sound line of the file.
+    reference: >
+      CWLS LAS 2.0 (update February 2017) section 5.4 (NULL, the value of a
+      missing reading) and section 5.8 (the ~A section); LAS 3.0 File
+      Structure (June 2000), Column Data sections; inspired by the
+      data-quality rules of industry standards such as PPDM
+    remediation: Check whether the curves were read at those depths; trim the depths no tool logged.
+    when: 'hasColumn(`$numeric_except_first`)'
+    check:
+      kind: row_assert
+      that: 'countValues(`$numeric_except_first`) >= 1'

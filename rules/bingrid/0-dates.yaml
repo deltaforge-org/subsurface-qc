@@ -1,0 +1,14 @@
+# How an IOGP P6/11 file is dated, for the rules and overrides a business
+# keeps to a period of files (`period`). The pack's title and description are
+# in 1-format.yaml.
+pack: bingrid
+formats: [bingrid]
+file_dates:
+  written:
+    description: >
+      When the file was written: the File Identification Record (OGP), its
+      sixth field, the date the file was written (YYYY:MM:DD). A UKOOA P6/98
+      file has no such record, and no date.
+    sources: "capture($header.OGP.*, '^(?:[^,]*,){4}(?P<day>[0-9]{4}:[0-9]{2}:[0-9]{2})', 'day')"
+    formats: ['%Y:%m:%d']
+    earliest: 2010

@@ -1,0 +1,22 @@
+# How a DLIS file is dated, for the rules and overrides a business keeps to a
+# period of files (`period`). The pack's title and description are in
+# 1-storage-unit-label.yaml.
+pack: dlis
+formats: [dlis]
+file_dates:
+  written:
+    description: >
+      When the file was written: the ORIGIN set's CREATION-TIME, "the date
+      and time at which the Parent File was created" (RP66 V1 section 5.2),
+      the first logical file's.
+    sources: $header.ORIGIN.`CREATION-TIME`
+    earliest: 1980
+  acquired:
+    description: >
+      The ORIGIN set's CREATION-TIME, as no attribute of the ORIGIN set says
+      when the data was acquired: the day the log was run for a file written
+      at the wellsite, and a later day for one processed, merged or converted
+      after. A business that knows its logs' run dates reads them from its own
+      master data first.
+    sources: $header.ORIGIN.`CREATION-TIME`
+    earliest: 1980
